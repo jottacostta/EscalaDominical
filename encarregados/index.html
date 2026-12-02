@@ -13,10 +13,11 @@
 <meta name="apple-mobile-web-app-title" content="Encarregados">
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <!-- V82: correção da validação de navegação; usa o estado global real `equipe`, não `window.equipe`. -->
-<title>Escala 2×1 — Encarregados V235</title>
+<title>Escala 2×1 — Encarregados V236</title>
 <!-- V129: V128 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original. -->
 <!-- V130: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- HISTÓRICO DE VERSÕES
+V236 [Claude] — 📅 5×2 OBRIGATÓRIO A PARTIR DE 14/12/2026 (decisão da empresa): o corte obrigatório do 6×1 para o 5×2 passou de 16/12 para 14/12/2026 — 6×1 até 13/12, 5×2 a partir de 14/12. A empresa adotou o 5×2 antes da vigência da EC 141 (16/12/2026); como 14/12 é uma segunda-feira, o corte alinha com a virada da semana (não parte semana no meio). Só mudam as datas de corte (const CORTE no escalaMotor, no motor5x2 e no v322ModeloEscala) e os textos da tela e do Gabriel; motor, auditoria, geração e histórico não mudam. O aviso "6×1 só com CCT" (V235) continua valendo e pode aparecer em dezembro/2026 (mês misto). Testes de corte atualizados.
 V235 [Claude] — ⚠️ 6×1 SÓ COM CCT NA VIGÊNCIA DA EC 141 (aviso de conformidade — Portaria MTE 2.041/2026): quando o mês já está no 5×2 (a partir de 16/12/2026) e a caixa "Desativar a 2ª folga" (6×1, 1 folga por semana) está MARCADA SEM a "Compensação mensal (somente com CCT)", o quadro "📅 Folgas do 5×2" passa a mostrar um aviso de que, na vigência da EC 141, 1 folga por semana só vale sob regime compensatório autorizado por CCT — orientando a marcar a CCT (se houver convenção) ou voltar ao 5×2 (2 folgas). É só aviso na tela: não bloqueia a geração e não muda o motor. Antes de 16/12/2026 (6×1 ainda vigente) o aviso não aparece. Novo elemento #v194Aviso6x1Cct no renderStatus do motor 5×2. Desenvolvido com TDD (teste testarAviso6x1Cct). Só o Encarregados. NOTA PARA O MANUS: a conferência QUANTITATIVA do piso mensal de folgas (⌈dias×2÷7⌉) com a CCT ligada continua pendente — depende de o motor modelar/distribuir os 2 repousos semanais; o núcleo window.v362Compensatorio (V231) calcula e confere, mas o app ainda não produz os repousos nesse formato (medição: 4–6 repousos/mês numa escala 5×2, abaixo do mínimo 9). Essa é a próxima etapa de motor.
 V234 [Claude] — 🗂️ HISTÓRICO COM AS 2 ÚLTIMAS ESCALAS (Encarregados): o 💾 "Salvar histórico do mês" passa a guardar, além do mês atual, a escala do mês ANTERIOR (campo registrosPainel = [anterior, atual]). Ao abrir o histórico, as duas escalas entram no cache do painel (window.encFeedRegistrosPainel → dbGuardarRegistro), então o cartão "Esta semana / próximos 7 dias" continua funcional na virada do mês mesmo quando só se tem o arquivo (aparelho novo, app limpo). Additivo e compatível: arquivos antigos de 1 mês só continuam abrindo normalmente. Teste testarHistoricoDoisMeses.
 V233 [Claude] — 🤝 DUPLA DO DOMINGO, ajuste de precisão (Encarregados): o bônus agora premia o setor âncora (Açougue) só quando ele é a 2ª ÂNCORA — o complementar Enc/Sub do Laticínio —, e não quando cai na 3ª vaga que roda. Assim o par do domingo é sempre Laticínio + Açougue como dupla Enc+Sub: Laticínio Enc (ex.: Maria) → Açougue Sub; Laticínio Sub (ex.: Cintia) → Açougue Enc (ex.: William). Se o Açougue não puder como complementar naquele domingo, ninguém ganha o bônus e o motor abre a vaga sozinho (fallback). Corrige a V232, que premiava o Açougue em qualquer das 3 vagas.
@@ -2228,7 +2229,7 @@ table.v196-tab td.v196-trab{color:var(--muted,#64748b)}
 <button type="button" role="menuitem" data-action="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
 <hr/>
 <button data-action="reset" role="menuitem" type="button"><span class="mi">🔄</span> Recomeçar do zero</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V234 · Histórico guarda as 2 últimas escalas (painel na virada do mês)</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V236 · 5×2 obrigatório a partir de 14/12/2026 (empresa adotou antes da EC 141 de 16/12)</div>
 </nav>
 
 <div aria-label="Etapas da escala" class="stepper" role="tablist">
@@ -2321,12 +2322,12 @@ table.v196-tab td.v196-trab{color:var(--muted,#64748b)}
   <div class="v286-motor-options" role="list" aria-label="Motores da escala">
     <div class="v286-motor-option" data-motor-option="6x1" role="listitem">
       <strong>6×1</strong>
-      <small>Usado até 15/12/2026.</small>
+      <small>Usado até 13/12/2026.</small>
       <span class="v286-motor-status">Calculando</span>
     </div>
     <div class="v286-motor-option" data-motor-option="5x2" role="listitem">
       <strong>5×2</strong>
-      <small>Usado a partir de 16/12/2026, com duas folgas.</small>
+      <small>Usado a partir de 14/12/2026, com duas folgas.</small>
       <span class="v286-motor-status">Calculando</span>
     </div>
   </div>
@@ -2334,7 +2335,7 @@ table.v196-tab td.v196-trab{color:var(--muted,#64748b)}
   <section id="v196Teste5x2Card" class="v196-teste-card" aria-labelledby="v196Teste5x2Titulo" data-v273-ignorar="1">
     <h3 id="v196Teste5x2Titulo">🧪 Testar 5×2 — sem validade real</h3>
     <p id="v196Teste5x2Aviso"><b>Não altera a escala oficial nem os domingos 2×1.</b><br>Não altera feriados, histórico, Excel nem dados guardados.</p>
-    <p>Usa cópias da equipe, do mês e do ano escolhidos.<br>Força 5×2 só no teste, mesmo antes de 16/12/2026.<br>Domingos ficam fora e continuam no 2×1 oficial.</p>
+    <p>Usa cópias da equipe, do mês e do ano escolhidos.<br>Força 5×2 só no teste, mesmo antes de 14/12/2026.<br>Domingos ficam fora e continuam no 2×1 oficial.</p>
     <label class="v196-teste-habilitar" for="v196Teste5x2Habilitar"><input id="v196Teste5x2Habilitar" type="checkbox" autocomplete="off" aria-describedby="v196Teste5x2Aviso"><span>Habilitar ensaio 5×2 (não guarda no aparelho)</span></label>
     <div class="v196-teste-acoes">
       <button id="v196Teste5x2Simular" class="btn" type="button" disabled>🧪 Simular 5×2</button>
@@ -6779,8 +6780,8 @@ $('btnWhats').onclick=async (ev)=>{
     p.planejamento={grupos:clone(grupos),datasBalanco:clone(datasBalanco),feriasProgramadas:clone(window.feriasProgramadas||[])};   // V215: férias programadas também vão no histórico do mês
     p.resultado={previsoesDomingo:clone(previsoesDomingo),trabalhoDomingo:clone(trabalhoDomingo),trabalhoFeriado:clone(trabalhoFeriado),descansosDomingo:clone(descansosDomingo),estadoFinalMes:clone(estadoFinalMes),ultimaEscala:clone(ultimaEscala),folgasCompensatorias:clone(folgasCompensatorias),sugestoesFolgasFeriado:clone(sugestoesFolgasFeriado)};
     try{ const m5=window.motor5x2?.estado?.()||{}; const plano=JSON.parse(JSON.stringify(m5.plano||estadoFinalMes?.motor5x2||null));
-      p.config.motor5x2={v:1,cctMensal:!!m5.cctMensal,desativarSegundaFolga:m5.desativarSegundaFolga!==false,umaFolgaSemana:m5.umaFolgaSemana!==false,corte5x2:m5.corte5x2||'2026-12-16',domingoPolicy:m5.domingoPolicy||'2x1',geracaoPendente:!!m5.geracaoPendente};
-      p.resultado.motor5x2=plano; p.resultado.motorPolicy=JSON.parse(JSON.stringify(estadoFinalMes?.motorPolicy||{regime:'5x2',corte5x2:'2026-12-16',cctMensal:!!m5.cctMensal}));
+      p.config.motor5x2={v:1,cctMensal:!!m5.cctMensal,desativarSegundaFolga:m5.desativarSegundaFolga!==false,umaFolgaSemana:m5.umaFolgaSemana!==false,corte5x2:m5.corte5x2||'2026-12-14',domingoPolicy:m5.domingoPolicy||'2x1',geracaoPendente:!!m5.geracaoPendente};
+      p.resultado.motor5x2=plano; p.resultado.motorPolicy=JSON.parse(JSON.stringify(estadoFinalMes?.motorPolicy||{regime:'5x2',corte5x2:'2026-12-14',cctMensal:!!m5.cctMensal}));
       p.resultado.engineSegments=JSON.parse(JSON.stringify(window.escalaMotor?.historico?.()?.segmentos||[])); p.politicaDominical=m5.domingoPolicy||'2x1';
     }catch(e){}   // V288/V194: plano 5×2, CCT e política dominical vão no histórico guardado.
     p.historico=clone(historico);
@@ -10956,13 +10957,13 @@ function perguntarOrientacaoImpressao(cb){
   /* ═════ V286/V190 — ⚙️ DOIS MOTORES POR DATA ═════
      O motor 6×1 antigo permanece intacto. Esta camada só decide qual motor
      deve ser usado em cada data e mostra o plano na área Configurações.
-     01–15/12/2026 = 6×1; 16/12/2026 em diante = 5×2.
+     01–13/12/2026 = 6×1; 14/12/2026 em diante = 5×2.
      No app de Encarregados, domingo continua sendo uma política 2×1 separada.
   */
   const APP=(window.v265Chat&&window.v265Chat.interno&&window.v265Chat.interno.APP)||'';
   const NAMESPACE=APP==='setores'?'escalaSetores':'enc';
   const CH=NAMESPACE+'.motoresEscala';
-  const CORTE='2026-12-16';
+  const CORTE='2026-12-14';
   const DOMINGOS_ENC=APP==='enc'?'2x1':'';
   const PADRAO=Object.freeze({v:1,corte5x2:CORTE,motorAntes:'6x1',motorDepois:'5x2',domingosEncarregados:DOMINGOS_ENC,modo:'automatico'});
   const pad=n=>String(n).padStart(2,'0');
@@ -10997,7 +10998,7 @@ function perguntarOrientacaoImpressao(cb){
     const iso=normalizarData(data);
     if(!iso) return '6x1';
     if(APP==='enc'&&domingo(iso)) return '2x1';
-    return (window.v322ModeloEscala?window.v322ModeloEscala.eh5x2(iso):iso>=CORTE)?'5x2':'6x1';   // V322/V202: de 01/11 a 15/12/2026 vale o modelo escolhido
+    return (window.v322ModeloEscala?window.v322ModeloEscala.eh5x2(iso):iso>=CORTE)?'5x2':'6x1';   // V322/V202: de 01/11 a 13/12/2026 vale o modelo escolhido
   }
   function planoPeriodo(inicio,fim){
     const a=normalizarData(inicio),b=normalizarData(fim),ia=paraData(a),ib=paraData(b);
@@ -11028,9 +11029,9 @@ function perguntarOrientacaoImpressao(cb){
   }
   function resumoAtual(){
     const atual=motorParaData(hoje());
-    if(hoje()>=CORTE) return 'Regime em vigor: <b>5×2</b> desde <b>16/12/2026</b> (o 6×1 foi desligado). Os domingos dos Encarregados continuam no <b>2×1</b>.';
-    if(hoje()>='2026-11-01') return 'Regime em vigor: de <b>01/11</b> a <b>15/12/2026</b> você escolhe o modelo de cada mês — <b>6×1</b> (1 folga por semana) ou <b>5×2</b> (2 folgas por semana). A partir de <b>16/12/2026</b> fica só o <b>5×2</b>.';
-    return 'Regime em vigor: <b>6×1</b> até <b>31/10/2026</b>. De <b>01/11</b> a <b>15/12/2026</b> você escolhe 6×1 ou 5×2; a partir de <b>16/12/2026</b> fica só o <b>5×2</b>.';
+    if(hoje()>=CORTE) return 'Regime em vigor: <b>5×2</b> desde <b>14/12/2026</b> (o 6×1 foi desligado). Os domingos dos Encarregados continuam no <b>2×1</b>.';
+    if(hoje()>='2026-11-01') return 'Regime em vigor: de <b>01/11</b> a <b>13/12/2026</b> você escolhe o modelo de cada mês — <b>6×1</b> (1 folga por semana) ou <b>5×2</b> (2 folgas por semana). A partir de <b>14/12/2026</b> fica só o <b>5×2</b>.';
+    return 'Regime em vigor: <b>6×1</b> até <b>31/10/2026</b>. De <b>01/11</b> a <b>13/12/2026</b> você escolhe 6×1 ou 5×2; a partir de <b>14/12/2026</b> fica só o <b>5×2</b>.';
   }
   function historico(){
     return {schema:1,corte5x2:CORTE,motores:{antes:'6x1',depois:'5x2'},domingosEncarregados:DOMINGOS_ENC,segmentos:periodoAtual()};
@@ -11050,7 +11051,7 @@ function perguntarOrientacaoImpressao(cb){
       const s=el.querySelector('.v286-motor-status');
       if(s)s.textContent=ativo?(usados.size>1?'Usado neste período':'Selecionado'):'Fora deste período';
     });
-    box.innerHTML=resumoPeriodo()+`<br><small>6×1 até 31/10/2026 · de 01/11 a 15/12/2026 você escolhe 6×1 ou 5×2 (passo 5, “📅 Modelo da escala”) · só 5×2 a partir de 16/12/2026.</small>`;   // V322/V202
+    box.innerHTML=resumoPeriodo()+`<br><small>6×1 até 31/10/2026 · de 01/11 a 13/12/2026 você escolhe 6×1 ou 5×2 (passo 5, “📅 Modelo da escala”) · só 5×2 a partir de 14/12/2026.</small>`;   // V322/V202
   }
   const api={estado,motorParaData,planoPeriodo,periodoAtual,historico,resumo:resumoPeriodo,render, corte5x2:CORTE};
   window.escalaMotor=api;
@@ -11094,7 +11095,7 @@ function perguntarOrientacaoImpressao(cb){
   const NAMESPACE=SETORES?'escalaSetores':'enc';
   const CH=NAMESPACE+'.motor5x2';
   const STORE=CH+'.planos';
-  const CORTE='2026-12-16';
+  const CORTE='2026-12-14';
   // V199: parâmetros de cada regime num lugar só (motor parametrizado 6×1/5×2).
   const REGIMES=Object.freeze({'6x1':Object.freeze({descansos:1,maxSeguidos:6}),'5x2':Object.freeze({descansos:2,maxSeguidos:5})});
   const parametros=r=>REGIMES[r]||REGIMES['6x1'];
@@ -11110,7 +11111,7 @@ function perguntarOrientacaoImpressao(cb){
     const mes=Number(document.getElementById('mes')?.value),ano=Number(document.getElementById('ano')?.value);
     return Number.isInteger(mes)&&Number.isInteger(ano)&&mes>=0&&mes<12&&ano>=1900&&ano<=2200?{mes,ano}:null;
   };
-  const baseRegime=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))&&(window.v322ModeloEscala?window.v322ModeloEscala.eh5x2(String(s)):String(s)>=CORTE)?'5x2':'6x1';   // V202: de 01/11 a 15/12/2026 vale o modelo escolhido
+  const baseRegime=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))&&(window.v322ModeloEscala?window.v322ModeloEscala.eh5x2(String(s)):String(s)>=CORTE)?'5x2':'6x1';   // V202: de 01/11 a 13/12/2026 vale o modelo escolhido
   const equipeAtual=()=>{try{return Array.isArray(equipe)?equipe:[];}catch(e){return Array.isArray(window.equipe)?window.equipe:[];}};
   const domingosAtuais=()=>{try{return trabalhoDomingo||{};}catch(e){return{};}};
   const feriadosAtuais=()=>{const m=dataHojeMes();try{return m?feriados(m.ano,m.mes)||{}:{};}catch(e){return{};}};
@@ -11455,7 +11456,7 @@ function perguntarOrientacaoImpressao(cb){
     const a=extra||planoAtual?.auditoria||ultimaAuditoria;
     const umaFolga=(!SETORES&&cfg.umaFolgaSemana!==false), nomeReg=umaFolga?'6×1':'5×2';   // V229
     const descTxt=umaFolga?'1 folga por semana (quem trabalha o domingo tira 1 folga)':'2 descansos por semana (o domingo de folga conta como 1)';
-    let texto=geracaoPendente?'⚠️ Você mudou a opção. Gere a escala novamente antes de conferir ou guardar.':(mesTem5x2()?(a?.erros?.length?`⚠️ O plano foi recusado: ${a.erros.length} aviso(s) para revisar.`:(planoAtual?`✅ Plano ${nomeReg} pronto: ${descTxt}.`:`Depois de tocar em “Gerar escala”, o app monta ${descTxt}${umaFolga?'':', em dias separados quando possível'}.`)):'O motor 6×1 continua valendo até 15/12/2026.');
+    let texto=geracaoPendente?'⚠️ Você mudou a opção. Gere a escala novamente antes de conferir ou guardar.':(mesTem5x2()?(a?.erros?.length?`⚠️ O plano foi recusado: ${a.erros.length} aviso(s) para revisar.`:(planoAtual?`✅ Plano ${nomeReg} pronto: ${descTxt}.`:`Depois de tocar em “Gerar escala”, o app monta ${descTxt}${umaFolga?'':', em dias separados quando possível'}.`)):'O motor 6×1 continua valendo até 13/12/2026.');
     if(a?.erros?.length&&!geracaoPendente)texto=`⚠️ O plano foi recusado: ${a.erros.slice(0,2).join(' · ')}`;
     const avisoCompensatorio=(!SETORES&&cfg.umaFolgaSemana!==false&&mesTem5x2()&&!cfg.cctMensal)?`<div id="${PREFIX}Aviso6x1Cct" class="alert bad" style="margin-top:8px;font-size:12px;font-weight:700;line-height:1.45">⚠️ A partir de <b>16/12/2026</b> (EC 141 / Portaria MTE 2.041/2026), <b>1 folga por semana (6×1)</b> só vale com regime compensatório autorizado por <b>CCT</b>. Marque “Compensação mensal (somente com CCT)” se houver convenção, ou desmarque “Desativar a 2ª folga” para usar o 5×2 (2 folgas por semana).</div>`:'';   // V235: 6×1 na vigência da EC 141 exige CCT
     box.innerHTML=`<b>📅 Folgas do 5×2</b><br><small>${texto}</small><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}CctMensal" type="checkbox" aria-label="Compensação mensal autorizada por CCT" style="width:18px;height:18px;accent-color:var(--brand)"><span>Compensação mensal (somente com CCT)<br><small id="${PREFIX}CctAviso" style="font-weight:400">Use somente se houver CCT aprovada. Ao mudar, gere a escala de novo.</small></span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}DesativarSegundaFolga" type="checkbox" aria-label="Desativar a 2ª folga (usar 6×1, 1 folga por semana)" style="width:18px;height:18px;accent-color:var(--brand)"><span>Desativar a 2ª folga (6×1: 1 folga por semana)<br><small style="font-weight:400">Marcada: quem trabalha o domingo tira 1 folga na semana (6×1, até 6 dias seguidos). Desmarcada: 5×2 com 2 folgas, em dias separados e sem duas pessoas do mesmo setor no mesmo dia. Domingo é exceção.</small></span></label>${avisoCompensatorio}`;
@@ -11604,7 +11605,7 @@ function perguntarOrientacaoImpressao(cb){
     const r=resultado,a=r.auditoria,n=a.resumo;
     const lista=itens=>itens.length?'<ul>'+itens.map(t=>`<li>${escapar(t)}</li>`).join('')+'</ul>':'<p>Nenhum erro na distribuição experimental.</p>';
     saida.innerHTML=`<h4>🧪 Resultado de ${escapar(r.periodo)} — sem validade real</h4>
-      <p>5×2 forçado somente neste ensaio, inclusive antes de 16/12/2026.</p>
+      <p>5×2 forçado somente neste ensaio, inclusive antes de 14/12/2026.</p>
       <p><b>${n.pessoas} pessoas · ${n.semanas} semanas · ${n.pessoasSemanas} combinações pessoa/semana.</b></p>
       <p>${n.folgas} folgas no teste (${n.folgasNoMes} dentro do mês escolhido).</p>
       <p><b>Folgas separadas: ${n.paresSeparados} pares (${n.paresSeparados*2} folgas).</b><br>Último recurso (folgas juntas): ${n.ultimoRecurso} pares.</p>
@@ -11756,10 +11757,10 @@ function perguntarOrientacaoImpressao(cb){
 .v322-janela .v322-caixa{background:var(--surface,#fff);color:var(--ink,#111);max-width:460px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 </style>
 <script>
-/* V322 (Setores) / V202 (Encarregados) — 📅 MODELO DA ESCALA: 6×1 até 31/10/2026; de 01/11 a 15/12/2026 o usuário escolhe 6×1 ou 5×2
-   (por setor e por mês; no app de Encarregados, por mês); a partir de 16/12/2026 só 5×2 (o 6×1 é desligado). Sem escolha, o 🚀 Gerar pergunta antes. */
+/* V322 (Setores) / V202 (Encarregados) — 📅 MODELO DA ESCALA: 6×1 até 31/10/2026; de 01/11 a 13/12/2026 o usuário escolhe 6×1 ou 5×2
+   (por setor e por mês; no app de Encarregados, por mês); a partir de 14/12/2026 só 5×2 (o 6×1 é desligado). Sem escolha, o 🚀 Gerar pergunta antes. */
 (function(){
-  const INICIO='2026-11-01', CORTE='2026-12-16';
+  const INICIO='2026-11-01', CORTE='2026-12-14';
   const $i=id=>document.getElementById(id);
   const pad=n=>String(n).padStart(2,'0');
   const SETORES=!!$i('setorSelecionado');
@@ -11769,7 +11770,7 @@ function perguntarOrientacaoImpressao(cb){
   const setor=()=>{ if(!SETORES) return 'enc'; const v=String($i('setorSelecionado')?.value||''); try{ return norm(v); }catch(e){ return v.toLowerCase(); } };
   const chave=(ano,mes)=>setor()+'|'+ano+'-'+pad(mes+1);
   const NOMES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-  // o mês tem algum dia de 01/11 a 15/12/2026?
+  // o mês tem algum dia de 01/11 a 13/12/2026?
   function precisa(ano,mes){ const ini=`${ano}-${pad(mes+1)}-01`, fim=`${ano}-${pad(mes+1)}-${pad(new Date(ano,mes+1,0).getDate())}`; return fim>=INICIO&&ini<CORTE; }
   function escolha(ano,mes){ const v=ler()[chave(ano,mes)]; return v==='5x2'||v==='6x1'?v:null; }
   function definir(ano,mes,v){ const o=ler(); if(v) o[chave(ano,mes)]=v; else delete o[chave(ano,mes)]; gravar(o); }
@@ -11780,14 +11781,14 @@ function perguntarOrientacaoImpressao(cb){
   const mesAtual=()=>({ano:+$i('ano')?.value, mes:+$i('mes')?.value});
   function textoMes(ano,mes){ return `${NOMES[mes]}/${ano}`; }
   function htmlBotoes(ano,mes,idPref){ const e=escolha(ano,mes), dez=mes===11&&ano===2026;
-    return `<div class="v322-botoes"><button type="button" id="${idPref}6x1" data-v322="6x1" aria-pressed="${e==='6x1'}"><b>6×1</b><small>1 folga por semana${dez?' (de 01 a 15/12; a partir de 16/12 é 5×2)':''}</small></button>
+    return `<div class="v322-botoes"><button type="button" id="${idPref}6x1" data-v322="6x1" aria-pressed="${e==='6x1'}"><b>6×1</b><small>1 folga por semana${dez?' (de 01 a 13/12; a partir de 14/12 é 5×2)':''}</small></button>
       <button type="button" id="${idPref}5x2" data-v322="5x2" aria-pressed="${e==='5x2'}"><b>5×2</b><small>2 folgas por semana${dez?' (o mês inteiro)':''}</small></button></div>`; }
   function render(){
     const box=$i('v322Modelo'); if(!box) return; const {ano,mes}=mesAtual();
     if(!Number.isInteger(ano)||!Number.isInteger(mes)||!precisa(ano,mes)){ box.innerHTML=''; return; }
     const e=escolha(ano,mes);
     box.innerHTML=`<div class="v322-caixa"><h3>📅 Modelo da escala de ${textoMes(ano,mes)}</h3>
-      <p>De <b>01/11</b> a <b>15/12/2026</b> você escolhe. A partir de <b>16/12/2026</b> fica só o <b>5×2</b>. A semana que começa num mês segue o modelo dele até o domingo.${e?` Escolhido: <b>${e==='5x2'?'5×2':'6×1'}</b>.`:' <b>Escolha antes de gerar.</b>'}</p>${htmlBotoes(ano,mes,'v322Modelo')}</div>`;
+      <p>De <b>01/11</b> a <b>13/12/2026</b> você escolhe. A partir de <b>14/12/2026</b> fica só o <b>5×2</b>. A semana que começa num mês segue o modelo dele até o domingo.${e?` Escolhido: <b>${e==='5x2'?'5×2':'6×1'}</b>.`:' <b>Escolha antes de gerar.</b>'}</p>${htmlBotoes(ano,mes,'v322Modelo')}</div>`;
     box.querySelectorAll('[data-v322]').forEach(b=>b.onclick=()=>{ const ant=escolha(ano,mes); definir(ano,mes,b.dataset.v322); render(); try{ window.escalaMotor?.render?.(); }catch(err){}
       if(ant&&ant!==b.dataset.v322) window.showToast?.(`Modelo de ${textoMes(ano,mes)}: ${b.dataset.v322==='5x2'?'5×2':'6×1'}. Toque em 🚀 Gerar escala para refazer a escala.`,'info'); });
   }
@@ -11795,7 +11796,7 @@ function perguntarOrientacaoImpressao(cb){
   function abrirJanela(ano,mes){
     fechar(); const j=document.createElement('div'); j.id='v322Janela'; j.className='v322-janela';
     j.innerHTML=`<div class="v322-caixa" role="dialog" aria-modal="true" aria-labelledby="v322JanelaTit"><h3 id="v322JanelaTit">📅 Qual modelo para ${textoMes(ano,mes)}?</h3>
-      <p>De <b>01/11</b> a <b>15/12/2026</b> você escolhe. A partir de <b>16/12/2026</b> fica só o <b>5×2</b>.</p>${htmlBotoes(ano,mes,'v322Janela')}
+      <p>De <b>01/11</b> a <b>13/12/2026</b> você escolhe. A partir de <b>14/12/2026</b> fica só o <b>5×2</b>.</p>${htmlBotoes(ano,mes,'v322Janela')}
       <p style="margin:10px 0 0"><button type="button" class="btn secondary sm" id="v322JanelaVoltar">↩️ Voltar</button></p></div>`;
     document.body.appendChild(j);
     j.querySelectorAll('[data-v322]').forEach(b=>b.onclick=()=>{ definir(ano,mes,b.dataset.v322); fechar(); render(); try{ window.escalaMotor?.render?.(); }catch(err){} $i('btnGerar')?.click(); });
@@ -11813,7 +11814,7 @@ function perguntarOrientacaoImpressao(cb){
 
 <script>
 /* V202 — COM O 5×2 OFICIAL, AS ÁREAS DE TESTE E DE ENSAIO DEIXAM DE EXISTIR (pedido do Gerente).
-   O 5×2 de verdade é escolhido no passo 5 (“📅 Modelo da escala”) de 01/11 a 15/12/2026 e é o único a partir de 16/12/2026. */
+   O 5×2 de verdade é escolhido no passo 5 (“📅 Modelo da escala”) de 01/11 a 13/12/2026 e é o único a partir de 14/12/2026. */
 (function(){
   const tirar=()=>{ ['v196Teste5x2Card','v196Manual5x2Card'].forEach(id=>document.getElementById(id)?.remove()); ['v196Teste5x2','v196Manual5x2'].forEach(k=>{ try{ delete window[k]; }catch(e){ window[k]=undefined; } }); };
   tirar(); document.addEventListener('DOMContentLoaded',tirar); window.addEventListener('load',tirar);
@@ -11860,7 +11861,7 @@ function perguntarOrientacaoImpressao(cb){
   function faltam(){ return lista().filter(f=>precisaPessoa(f)&&!dia(f)); }
   function mesUsa5x2(){ const ano=+$i('ano')?.value, mes=+$i('mes')?.value; if(!Number.isInteger(ano)||!Number.isInteger(mes)) return false;
     const M=window.v322ModeloEscala, ult=new Date(ano,mes+1,0).getDate(), p=n=>String(n).padStart(2,'0');
-    for(let d=1;d<=ult;d++){ const iso=`${ano}-${p(mes+1)}-${p(d)}`; if(M?M.eh5x2(iso):iso>='2026-12-16') return true; } return false; }
+    for(let d=1;d<=ult;d++){ const iso=`${ano}-${p(mes+1)}-${p(d)}`; if(M?M.eh5x2(iso):iso>='2026-12-14') return true; } return false; }
   // Sugere a 2ª folga: diferente da 1ª, de preferência sem encostar nela, e espalhada entre os dias (primeiro no mesmo cargo).
   function sugerir(pessoas){
     const todos=lista().filter(precisaPessoa), cont={}, contCargo={};
