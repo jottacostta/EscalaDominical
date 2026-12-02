@@ -2070,9 +2070,9 @@ async function testarFeriadoNaoEDsr(browser, app, nome, abrir, versaoMin, ensaio
   await p.close();
 }
 
-async function testarModeloEscala(browser, app, nome, abrir, versaoMin){   // V322/V202: de 01/11 a 15/12/2026 o usuário escolhe 6×1 ou 5×2; a partir de 16/12 só 5×2
+async function testarModeloEscala(browser, app, nome, abrir, versaoMin){   // V322/V202: de 01/11 a 13/12/2026 o usuário escolhe 6×1 ou 5×2; a partir de 14/12 só 5×2
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < versaoMin) return;
-  console.log('\n▶ ' + nome + ' — 📅 modelo da escala: 6×1 ou 5×2 de 01/11 a 15/12/2026');
+  console.log('\n▶ ' + nome + ' — 📅 modelo da escala: 6×1 ou 5×2 de 01/11 a 13/12/2026');
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => { window.__v322Manual = true; }); await abrir(p); await p.waitForTimeout(800);
   if(nome==='Encarregados') await p.evaluate(()=>{ try{ window.motor5x2?.configurar?.({umaFolgaSemana:false}); window.__v323Manual=true; window.v323Folga2?.sugerir?.(equipe.slice()); }catch(e){} });   // V229: por padrão o Encarregados usa 1 folga (6×1); este teste confere o 5×2 (2 folgas). umaFolgaSemana controla a quantidade, sem ligar a validação.
@@ -2094,8 +2094,8 @@ async function testarModeloEscala(browser, app, nome, abrir, versaoMin){   // V3
   await p.evaluate(() => document.getElementById('v322Modelo6x1').click()); await p.waitForTimeout(300);
   ok(!(await clicarGerar()), nome + ': com o modelo já escolhido, o 🚀 Gerar não pergunta de novo');
   await p.waitForTimeout(3500);
-  const b = await p.evaluate(() => ({ motor: window.escalaMotor?.motorParaData?.('2026-11-10'), m16: window.escalaMotor?.motorParaData?.('2026-12-16'), m15: window.escalaMotor?.motorParaData?.('2026-12-15') }));
-  ok(b.motor === '6x1' && b.m15 === '6x1' && b.m16 === '5x2', nome + ': trocando para 6×1, novembro volta ao 6×1; 16/12/2026 continua 5×2 (' + JSON.stringify(b) + ')');
+  const b = await p.evaluate(() => ({ motor: window.escalaMotor?.motorParaData?.('2026-11-10'), m14: window.escalaMotor?.motorParaData?.('2026-12-14'), m11: window.escalaMotor?.motorParaData?.('2026-12-11') }));
+  ok(b.motor === '6x1' && b.m11 === '6x1' && b.m14 === '5x2', nome + ': trocando para 6×1, novembro volta ao 6×1; 14/12/2026 começa o 5×2 (' + JSON.stringify(b) + ')');
   await mudarMes(p, 0, 2027); await p.waitForTimeout(600);
   ok(!(await clicarGerar()) && (await p.evaluate(() => window.escalaMotor?.motorParaData?.('2027-01-12'))) === '5x2', nome + ': janeiro/2027 não pergunta — só 5×2 (o 6×1 foi desligado)');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
@@ -2207,7 +2207,7 @@ async function testarSetorForaDaEscala(browser, app, nome){   // V325: setor for
     const sesmt = te.filter(f => /sesmt/i.test(String(f.setor || '')));
     const semGrupo = te.filter(f => !grupoDoSetor(f.setor));
     const cards = [...document.querySelectorAll('[data-home-setor]')].map(b => b.dataset.homeSetor);
-    const kpiQuadro = (() => { try { renderHomeSetores(); } catch(e) {} const k = [...document.querySelectorAll('#homeKpis .home-kpi')].find(x => /Pessoas no quadro/i.test(x.textContent)); return k ? +(k.querySelector('b')?.textContent || 0) : -1; })();
+    const kpiQuadro = (() => { try { renderHomeSetores(); renderVisaoLoja(true); } catch(e) {} const k = [...document.querySelectorAll('#homeKpis .home-kpi')].find(x => /Pessoas no quadro/i.test(x.textContent)); return k ? +(k.querySelector('b')?.textContent || 0) : -1; })();
     return { total: te.length, sesmtN: sesmt.length, sesmtApto: sesmt.filter(f => !foraDom(f)).length, semGrupoN: semGrupo.length, temCardSesmt: cards.some(c => /sesmt|ger[eê]ncia/i.test(c)), kpiQuadro };
   });
   ok(r.sesmtN >= 1, nome + ': a pessoa do SESMT (TST) entra no quadro (' + r.sesmtN + ')');
@@ -4866,8 +4866,8 @@ async function testarRegime274(browser, app, nome, abrir, versaoMin){
   // 5) Gabriel
   await p.reload(); await p.waitForTimeout(1500); await abrir(p); await p.waitForTimeout(1000);
   const g = await p.evaluate(() => { const t = h => String(h).replace(/<[^>]+>/g, ''), C = window.v265Chat; return { a: t(C.responder('qual regime está valendo?')), b: t(C.responder('a escala 5x2 já está ligada?')), c: t(C.responder('como funciona o 6x1')) }; });
-  if(semEnsaio(app))   // V322/V202: de 01/11 a 15/12/2026 o usuário escolhe 6×1 ou 5×2; a partir de 16/12/2026 só 5×2
-    ok([g.a, g.b].every(x => /6×1/.test(x) && /01\/11/.test(x) && /16\/12\/2026/.test(x) && /5×2/.test(x)), `Gabriel diz qual regime vale: 6×1 até 31/10, escolha de 01/11 a 15/12 e só 5×2 a partir de 16/12/2026: “${g.a.slice(0, 80)}…”`);
+  if(semEnsaio(app))   // V322/V202: de 01/11 a 13/12/2026 o usuário escolhe 6×1 ou 5×2; a partir de 14/12/2026 só 5×2
+    ok([g.a, g.b].every(x => /6×1/.test(x) && /01\/11/.test(x) && /14\/12\/2026/.test(x) && /5×2/.test(x)), `Gabriel diz qual regime vale: 6×1 até 31/10, escolha de 01/11 a 13/12 e só 5×2 a partir de 14/12/2026: “${g.a.slice(0, 80)}…”`);
   else ok(/6×1/.test(g.a) && /desligada/.test(g.a) && /desligada/.test(g.b), `Gabriel diz qual regime vale e que a 5×2 está desligada: “${g.a.slice(0, 80)}…”`);
   ok(/6 dias seguidos/.test(g.c) && !/desligada/.test(g.c), 'a pergunta de regra “como funciona o 6x1” continua com a resposta de sempre');
   // 6) o histórico anota o regime, mas abrir histórico NÃO liga nem desliga o regime
@@ -4886,7 +4886,7 @@ async function testarRegime274(browser, app, nome, abrir, versaoMin){
   ok(!erros.length, 'sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : '')); await ctx.close();
 }
 
-/* V286/V190 — ⚙️ dois motores por data: 6×1 até 15/12/2026, 5×2 a partir de 16/12/2026; domingo dos Encarregados continua 2×1 */
+/* V286/V190 — ⚙️ dois motores por data: 6×1 até 13/12/2026, 5×2 a partir de 14/12/2026; domingo dos Encarregados continua 2×1 */
 async function testarMotoresPorData(browser, app, nome, versaoMin){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < versaoMin) return;
   const enc=nome==='Encarregados';
@@ -4899,15 +4899,15 @@ async function testarMotoresPorData(browser, app, nome, versaoMin){
     const domingo=[...Array(31)].map((_,i)=>i+1).find(d=>new Date(2026,11,d).getDay()===0);
     const iso=domingo?`2026-12-${String(domingo).padStart(2,'0')}`:'';
     return {exists:!!M,card:!!document.getElementById('motorEscalaCard'),resumo:document.getElementById('motorEscalaResumo')?.innerText||'',
-      antes:M?.motorParaData('2026-12-15'),inicio:M?.motorParaData('2026-12-16'),invalida:M?.motorParaData('31/02/2026'),
+      antes:M?.motorParaData('2026-12-11'),inicio:M?.motorParaData('2026-12-14'),invalida:M?.motorParaData('31/02/2026'),
       domingo:iso?M?.motorParaData(iso):'',plan,tem6:plan.some(x=>x.motor==='6x1'),tem5:plan.some(x=>x.motor==='5x2'),tem21:plan.some(x=>x.motor==='2x1'),enc};
   },enc);
   ok(r.exists&&r.card,'a área Configurações mostra os dois motores');
-  ok(r.antes==='6x1'&&r.inicio==='5x2'&&r.invalida==='6x1',`${nome}: 6×1 até 15/12, 5×2 a partir de 16/12 e data inválida volta ao padrão`);
+  ok(r.antes==='6x1'&&r.inicio==='5x2'&&r.invalida==='6x1',`${nome}: 6×1 até 13/12, 5×2 a partir de 14/12 e data inválida volta ao padrão`);
   ok(r.tem6&&r.tem5,`${nome}: dezembro/2026 é dividido em dois períodos (${r.plan.map(x=>x.motor+':'+x.inicio+'–'+x.fim).join(', ')})`);
   if(enc) ok(r.tem21&&r.domingo==='2x1','Encarregados: domingo continua separado no 2×1 após o corte');
-  ok(/15\/12\/2026/.test(r.resumo)||/16\/12\/2026/.test(r.resumo),'o resumo da configuração explica a data de troca');
-  const legado=await p.evaluate(()=>{ window.v274Regime?.configurar({ativo:true,regime:'5x2',maxSeguidos:5}); const x=window.escalaMotor.motorParaData('2026-12-15'); window.v274Regime?.restaurar(); return x; });
+  ok(/13\/12\/2026/.test(r.resumo)||/14\/12\/2026/.test(r.resumo),'o resumo da configuração explica a data de troca');
+  const legado=await p.evaluate(()=>{ window.v274Regime?.configurar({ativo:true,regime:'5x2',maxSeguidos:5}); const x=window.escalaMotor.motorParaData('2026-12-11'); window.v274Regime?.restaurar(); return x; });
   ok(legado==='6x1','uma configuração legada V274 não antecipa o motor 5×2');
   const cct=await p.evaluate(()=>{
     const api=window.motor5x2, cb=document.querySelector('input[id$="CctMensal"]');
@@ -4945,23 +4945,23 @@ async function testarMotor5x2Nucleo(browser, app, nome, abrir, versaoMin){
     const api=window.motor5x2; api.configurar({cctMensal:false,umaFolgaSemana:false});   // V229: confere o 5×2 (2 folgas); por padrão o Encarregados usa 1 folga (6×1). umaFolgaSemana controla a quantidade, sem ligar a validação.
     const plano=api.construir(), aud=api.auditar(plano);
     const semanas=Object.values(plano.pessoas||{}).flatMap(p=>(p.semanas||[])).filter(w=>w.regime==='5x2');
-    const distribuicao=semanas.length>0&&semanas.every(w=>{const fs=w.folgas||[],a=fs[0]&&new Date(fs[0]+'T12:00:00'),b=fs[1]&&new Date(fs[1]+'T12:00:00'),consecutivas=a&&b&&Math.abs((a-b)/86400000)===1;return fs.length===(v303?w.alvo:2)&&fs.every(s=>s>='2026-12-16'&&new Date(s+'T12:00:00').getDay()!==0)&&(!consecutivas||w.modoFolga==='ultimo-recurso');});
+    const distribuicao=semanas.length>0&&semanas.every(w=>{const fs=w.folgas||[],a=fs[0]&&new Date(fs[0]+'T12:00:00'),b=fs[1]&&new Date(fs[1]+'T12:00:00'),consecutivas=a&&b&&Math.abs((a-b)/86400000)===1;return fs.length===(v303?w.alvo:2)&&fs.every(s=>s>='2026-12-14'&&new Date(s+'T12:00:00').getDay()!==0)&&(!consecutivas||w.modoFolga==='ultimo-recurso');});
     const ultimoRecurso=semanas.filter(w=>w.modoFolga==='ultimo-recurso').length;
     const serial=JSON.parse(JSON.stringify(plano));
-    return {plano,aud,semanas:semanas.length,distribuicao,ultimoRecurso,serializavel:!!serial.pessoas&&!!serial.pessoas[Object.keys(serial.pessoas)[0]]?.semanas,limite:api.limiteDias(),motorAntes:window.escalaMotor?.motorParaData('2026-12-15'),motorDepois:window.escalaMotor?.motorParaData('2026-12-16')};
+    return {plano,aud,semanas:semanas.length,distribuicao,ultimoRecurso,serializavel:!!serial.pessoas&&!!serial.pessoas[Object.keys(serial.pessoas)[0]]?.semanas,limite:api.limiteDias(),motorAntes:window.escalaMotor?.motorParaData('2026-12-11'),motorDepois:window.escalaMotor?.motorParaData('2026-12-14')};
   },v303);
   const fallback=await p.evaluate((v303)=>{
     const ns=window.v265Chat?.interno?.APP==='setores'?'escalaSetores':'enc';
     const save={equipe,trabalhoDomingo,trabalhoFeriado,feriados,folgasCompensatorias,store:localStorage.getItem(ns+'.motor5x2.planos')};
     localStorage.removeItem(ns+'.motor5x2.planos');
-    equipe=[{nome:'Pessoa teste',matricula:'fallback-5x2',situacao:'A',folgaFixa:0}]; trabalhoDomingo=v303?{20:[0]}:{}; trabalhoFeriado={16:[0],19:[0]}; folgasCompensatorias={};
-    const feriadosOriginal=feriados; feriados=function(ano,mes){const f=feriadosOriginal(ano,mes)||{};if(ano===2026&&mes===11){f[16]='Feriado de teste';f[19]='Feriado de teste';}return f;};
+    equipe=[{nome:'Pessoa teste',matricula:'fallback-5x2',situacao:'A',folgaFixa:0}]; trabalhoDomingo=v303?{20:[0]}:{}; trabalhoFeriado={14:[0],15:[0],16:[0],19:[0]}; folgasCompensatorias={};
+    const feriadosOriginal=feriados; feriados=function(ano,mes){const f=feriadosOriginal(ano,mes)||{};if(ano===2026&&mes===11){f[14]='Feriado de teste';f[15]='Feriado de teste';f[16]='Feriado de teste';f[19]='Feriado de teste';}return f;};
     const plano=window.motor5x2.construir(),wk=Object.values(plano.pessoas||{})[0]?.semanas?.find(x=>x.inicio==='2026-12-14'),aud=window.motor5x2.auditar(plano),folgas=wk?.folgas||[];
     equipe=save.equipe; trabalhoDomingo=save.trabalhoDomingo; trabalhoFeriado=save.trabalhoFeriado; feriados=save.feriados; folgasCompensatorias=save.folgasCompensatorias; if(save.store===null)localStorage.removeItem(ns+'.motor5x2.planos');else localStorage.setItem(ns+'.motor5x2.planos',save.store);
     return {folgas,modo:wk?.modoFolga,consecutivas:!!wk?.consecutivas,aud};
   },v303);
   ok(fallback.folgas.length===2&&fallback.consecutivas&&fallback.modo==='ultimo-recurso'&&fallback.aud.ok&&fallback.aud.avisos?.some(x=>/último recurso/i.test(x)),`${nome}: tenta separar as folgas e só aceita dias consecutivos como último recurso`);
-  ok(dec.motorAntes==='6x1'&&dec.motorDepois==='5x2',`${nome}: o corte automático preserva 6×1 até 15/12 e liga 5×2 em 16/12`);
+  ok(dec.motorAntes==='6x1'&&dec.motorDepois==='5x2',`${nome}: o corte automático preserva 6×1 até 13/12 e liga 5×2 em 14/12`);
   ok(dec.limite===6,`${nome}: dezembro misto mantém o limite antigo antes da fronteira (limite observado: ${dec.limite})`);
   ok(dec.semanas>0&&dec.distribuicao&&dec.aud.ok,`${nome}: plano serializável por funcionário/semana tem duas folgas e só usa consecutivas como último recurso (${dec.semanas} semanas; ${dec.ultimoRecurso} fallback(s))`);
   const aplicado=await p.evaluate(plano=>window.motor5x2.aplicar(plano),dec.plano);
@@ -5223,7 +5223,7 @@ async function testarDialogosGabriel(browser, app, nome){
   ok([intentPairs.salary,intentPairs.holidayPay,intentPairs.vacationRights].every(a=>normCheck(a).includes('subgerente administrativo')),`${nome}: salário, pagamento por feriado e direitos de férias encaminham ao subgerente administrativo`);
   ok(!normCheck(intentPairs.holidayComp).includes('subgerente administrativo'),`${nome}: folga compensatória não é confundida com remuneração pelo feriado`);
   ok(normCheck(intentPairs.holidaySchedule).includes('folga')&&normCheck(intentPairs.holidaySchedule).includes('feriado')&&!normCheck(intentPairs.holidaySchedule).includes('subgerente administrativo'),`${nome}: regra de folga de feriado continua sendo respondida pelo app`);
-  if(semEnsaio(app)) ok(/regime em vigor/.test(normCheck(identity.regime))&&/01\/11/.test(identity.regime)&&/16\/12\/2026/.test(identity.regime)&&/5×2/.test(identity.regime),`${nome}: explica 6×1 até 31/10, a escolha de 01/11 a 15/12 e só 5×2 a partir de 16/12/2026`);   // V322/V202
+  if(semEnsaio(app)) ok(/regime em vigor/.test(normCheck(identity.regime))&&/01\/11/.test(identity.regime)&&/14\/12\/2026/.test(identity.regime)&&/5×2/.test(identity.regime),`${nome}: explica 6×1 até 31/10, a escolha de 01/11 a 13/12 e só 5×2 a partir de 14/12/2026`);   // V322/V202
   else ok(/regime em vigor/.test(normCheck(identity.regime))&&/6/.test(identity.regime)&&/5/.test(identity.regime)&&/desligad/.test(normCheck(identity.regime)),`${nome}: explica 6×1 vigente e 5×2 preparada/desligada`);
   const ferias=await p.evaluate(()=>{const f=equipe[0],sit=f.situacao,det=f.situacaoDetalhe;f.situacao='AF';f.situacaoDetalhe='FERIAS TESTE';window.v270Gabriel?.reset();const a=String(window.v265Chat.responder('Quem está de férias?')||'');f.situacao=sit;f.situacaoDetalhe=det;return {a,n:f.nome};});
   ok(normCheck(ferias.a).includes(normCheck(ferias.n.split(/\s+/)[0]))&&normCheck(ferias.a).includes('ferias teste')&&!normCheck(ferias.a).includes('subgerente administrativo'),`${nome}: quem está de férias continua sendo respondido a partir do status da equipe`);
