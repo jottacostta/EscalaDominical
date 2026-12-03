@@ -11,3 +11,6 @@ testes/screenshots/
 .claude/*
 # ...menos os comandos do projeto (ex.: /banca), que são versionados para todos
 !.claude/commands/
+
+# Config pessoal do Claude Code (permissões locais) — não versionar
+.claude/settings.local.json

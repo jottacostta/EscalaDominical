@@ -13,10 +13,11 @@
 <meta name="apple-mobile-web-app-title" content="Encarregados">
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <!-- V82: correção da validação de navegação; usa o estado global real `equipe`, não `window.equipe`. -->
-<title>Escala 2×1 — Encarregados V236</title>
+<title>Escala 2×1 — Encarregados V237</title>
 <!-- V129: V128 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original. -->
 <!-- V130: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- HISTÓRICO DE VERSÕES
+V237 [Claude] — ☁️ BACKUP E SINCRONIZAÇÃO DO HISTÓRICO NA NUVEM (opcional, offline-first): mesma camada da Escala de Setores (V364). Com login (⋮ → Conta e sincronização), os meses do histórico sobem para um backend Supabase e podem ser abertos em outro aparelho. O app segue 100% igual offline e sem login — o supabase-js só é baixado sob demanda. Ao "Guardar histórico do mês", o mês entra numa fila que sincroniza quando há internet (RPC idempotente salvar_escala; RLS por loja). Motor, geração, auditoria e histórico em JSON não mudam.
 V236 [Claude] — 📅 5×2 OBRIGATÓRIO A PARTIR DE 14/12/2026 (decisão da empresa): o corte obrigatório do 6×1 para o 5×2 passou de 16/12 para 14/12/2026 — 6×1 até 13/12, 5×2 a partir de 14/12. A empresa adotou o 5×2 antes da vigência da EC 141 (16/12/2026); como 14/12 é uma segunda-feira, o corte alinha com a virada da semana (não parte semana no meio). Só mudam as datas de corte (const CORTE no escalaMotor, no motor5x2 e no v322ModeloEscala) e os textos da tela e do Gabriel; motor, auditoria, geração e histórico não mudam. O aviso "6×1 só com CCT" (V235) continua valendo e pode aparecer em dezembro/2026 (mês misto). Testes de corte atualizados.
 V235 [Claude] — ⚠️ 6×1 SÓ COM CCT NA VIGÊNCIA DA EC 141 (aviso de conformidade — Portaria MTE 2.041/2026): quando o mês já está no 5×2 (a partir de 16/12/2026) e a caixa "Desativar a 2ª folga" (6×1, 1 folga por semana) está MARCADA SEM a "Compensação mensal (somente com CCT)", o quadro "📅 Folgas do 5×2" passa a mostrar um aviso de que, na vigência da EC 141, 1 folga por semana só vale sob regime compensatório autorizado por CCT — orientando a marcar a CCT (se houver convenção) ou voltar ao 5×2 (2 folgas). É só aviso na tela: não bloqueia a geração e não muda o motor. Antes de 16/12/2026 (6×1 ainda vigente) o aviso não aparece. Novo elemento #v194Aviso6x1Cct no renderStatus do motor 5×2. Desenvolvido com TDD (teste testarAviso6x1Cct). Só o Encarregados. NOTA PARA O MANUS: a conferência QUANTITATIVA do piso mensal de folgas (⌈dias×2÷7⌉) com a CCT ligada continua pendente — depende de o motor modelar/distribuir os 2 repousos semanais; o núcleo window.v362Compensatorio (V231) calcula e confere, mas o app ainda não produz os repousos nesse formato (medição: 4–6 repousos/mês numa escala 5×2, abaixo do mínimo 9). Essa é a próxima etapa de motor.
 V234 [Claude] — 🗂️ HISTÓRICO COM AS 2 ÚLTIMAS ESCALAS (Encarregados): o 💾 "Salvar histórico do mês" passa a guardar, além do mês atual, a escala do mês ANTERIOR (campo registrosPainel = [anterior, atual]). Ao abrir o histórico, as duas escalas entram no cache do painel (window.encFeedRegistrosPainel → dbGuardarRegistro), então o cartão "Esta semana / próximos 7 dias" continua funcional na virada do mês mesmo quando só se tem o arquivo (aparelho novo, app limpo). Additivo e compatível: arquivos antigos de 1 mês só continuam abrindo normalmente. Teste testarHistoricoDoisMeses.
@@ -2229,7 +2230,7 @@ table.v196-tab td.v196-trab{color:var(--muted,#64748b)}
 <button type="button" role="menuitem" data-action="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
 <hr/>
 <button data-action="reset" role="menuitem" type="button"><span class="mi">🔄</span> Recomeçar do zero</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V236 · 5×2 obrigatório a partir de 14/12/2026 (empresa adotou antes da EC 141 de 16/12)</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V237 · Backup e sincronização do histórico na nuvem (opcional; offline continua igual)</div>
 </nav>
 
 <div aria-label="Etapas da escala" class="stepper" role="tablist">
@@ -6801,7 +6802,7 @@ $('btnWhats').onclick=async (ev)=>{
     try{ const r=window.v274Regime?.estado?.(); if(r) p.regime={regime:r.regime,ativo:r.ativo,maxSeguidos:window.v274Regime.maxSeguidos(),vigenciaInicio:r.vigenciaInicio}; }catch(e){}   // V274: só registro do regime do mês
     try{ const m=window.v273Memoria?.exportar?.(); if(m) p.memoriaGabriel=m; }catch(e){}   // V273: memória do Gabriel vai no histórico
     const mes=String((Number(val('mes'))||0)+1).padStart(2,'0'), ano=val('ano')||'projeto';
-    baixarJSON(p,`Historico_Encarregados_${mes}_${ano}.json`); window.v161MarcarGuardado?.();   // V153 (antes: escala_ENCARREGADOS_mês_ano.json)
+    baixarJSON(p,`Historico_Encarregados_${mes}_${ano}.json`); window.v161MarcarGuardado?.(); try{window.escalaSync&&window.escalaSync.capturar&&window.escalaSync.capturar({app:'encarregados',setor:null,ano:val('ano'),mes:(Number(val('mes'))||0)+1,payload:p,versao:projetoBase().appVersion});}catch(e){}   // V153 (antes: escala_ENCARREGADOS_mês_ano.json)
     { const _m=$('mes'); const _nm=_m?.options?.[_m.selectedIndex]?.text||'do mês'; window.showToast?.(`✅ Histórico de ${String(_nm).toLowerCase()} guardado na pasta Downloads. No mês que vem, abra este arquivo em ⋮ → Abrir histórico guardado: ele vira o “mês passado”.`,'ok',true); }
   }
   window.exportarProjetoEnc=exportarProjeto;   // V142: usado pelo botão do passo 5
@@ -12802,5 +12803,340 @@ window.v210Regime=(function(){
   };
 })();
 </script>
+<!-- camada de sync: adaptador do app (define ANTES do módulo) -->
+<script>
+window.escalaSyncAdapter = { app:'encarregados', restaurar:function(p){ var f=window.v194RestaurarProjeto||window.restaurarProjeto; if(!f) throw new Error('restauração indisponível'); return f(p); } };
+</script>
+<!-- ===== Camada de sincronização na nuvem (Supabase) — offline-first, aditiva =====
+     Novidade desta versão. NÃO muda a escala, o motor, o histórico em JSON nem o uso offline.
+     O supabase-js só é baixado quando o gestor abre "Conta e sincronização" ou faz login:
+     sem internet / sem login, o app funciona exatamente como antes.
+     O "Guardar histórico do mês" chama window.escalaSync.capturar(...) com o payload exato.
+     Cada app define window.escalaSyncAdapter = { app, restaurar } ANTES deste script. -->
+<script>
+(function(){
+  'use strict';
+  var AD = window.escalaSyncAdapter;
+  if(!AD || !AD.app){ return; }                 // sem adaptador = camada inerte
+  var APP = AD.app;                               // 'setores' | 'encarregados'
+
+  // ---- Config pública (chave publishable é pública por design; RLS protege os dados) ----
+  var SUPA_URL = 'https://hyptbwebjoqfcjzobuoy.supabase.co';
+  var SUPA_KEY = 'sb_publishable_FCkgV3Axtnp6WMygwb9eeg_g7EoOLFO';
+  var SUPA_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js';
+
+  var LSK_FILA = 'escalaSync.fila.' + APP;        // fila offline (por app)
+  var LSK_META = 'escalaSync.loja.' + APP;        // {id, nome} da loja vinculada
+  var LSK_DEV  = 'escalaSync.device';             // id do aparelho (anônimo)
+
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
+  function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+  function jget(k){ try{ return JSON.parse(lsGet(k)||'null'); }catch(e){ return null; } }
+  function jset(k,v){ return lsSet(k, JSON.stringify(v)); }
+
+  function deviceId(){
+    var d = lsGet(LSK_DEV);
+    if(!d){ d = 'dev-' + Math.random().toString(36).slice(2) + Date.now().toString(36); lsSet(LSK_DEV, d); }
+    return d;
+  }
+
+  var ST = { supa:null, carregando:null, user:null, loja: jget(LSK_META) };
+
+  // ---- fila offline: chave local = app|setor|ano-mes (sem loja, p/ gravar antes do login) ----
+  function filaLer(){ return jget(LSK_FILA) || {}; }
+  function filaGravar(o){ jset(LSK_FILA, o); atualizarBadge(); }
+  function filaCount(){ return Object.keys(filaLer()).length; }
+  function filaAdd(item){ var f = filaLer(); f[item.localKey] = item; filaGravar(f); }
+  function filaDel(localKey){ var f = filaLer(); if(f[localKey]){ delete f[localKey]; filaGravar(f); } }
+
+  function toast(msg, tipo){ try{ (window.showToast||function(){})(msg, tipo||'ok', true); }catch(e){} }
+
+  // ---- gravar: o app chama isto no "Guardar histórico do mês", com o payload exato ----
+  function capturar(item){
+    try{
+      if(!item || !item.payload || !item.ano || !item.mes) return;
+      var setor = item.setor ? String(item.setor) : '';
+      var localKey = APP + '|' + setor + '|' + item.ano + '-' + item.mes;
+      filaAdd({ localKey:localKey, setor:(setor||null), ano:Number(item.ano), mes:Number(item.mes),
+                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:Date.now() });
+      flush({ silencioso:true });                 // tenta já, se der (logado + online)
+    }catch(e){}
+  }
+
+  // ---- carregar supabase-js sob demanda ----
+  function carregarSupa(){
+    if(ST.supa) return Promise.resolve(ST.supa);
+    if(ST.carregando) return ST.carregando;
+    ST.carregando = new Promise(function(res, rej){
+      if(!navigator.onLine){ ST.carregando=null; return rej(new Error('offline')); }
+      var s = document.createElement('script');
+      s.src = SUPA_CDN; s.async = true;
+      s.onload = function(){
+        try{
+          var lib = window.supabase;
+          if(!lib || !lib.createClient){ ST.carregando=null; return rej(new Error('lib')); }
+          ST.supa = lib.createClient(SUPA_URL, SUPA_KEY, { auth:{ persistSession:true, autoRefreshToken:true } });
+          res(ST.supa);
+        }catch(e){ ST.carregando=null; rej(e); }
+      };
+      s.onerror = function(){ ST.carregando=null; rej(new Error('cdn')); };
+      document.head.appendChild(s);
+    });
+    return ST.carregando;
+  }
+
+  function sessaoAtual(){
+    return carregarSupa().then(function(c){
+      return c.auth.getSession().then(function(r){ ST.user = r && r.data && r.data.session ? r.data.session.user : null; return ST.user; });
+    });
+  }
+
+  // ---- enviar a fila (idempotente no servidor via RPC salvar_escala) ----
+  function flush(opts){
+    opts = opts || {};
+    if(filaCount() === 0) return Promise.resolve({ enviados:0 });
+    if(!navigator.onLine || !ST.loja || !ST.loja.id){ return Promise.resolve({ enviados:0, motivo:'sem-rede-ou-loja' }); }
+    return carregarSupa().then(function(c){
+      return c.auth.getUser().then(function(u){
+        if(!u || !u.data || !u.data.user){ return { enviados:0, motivo:'deslogado' }; }
+        var itens = filaLer(), chaves = Object.keys(itens), enviados = 0, i = 0;
+        function passo(){
+          if(i >= chaves.length){ if(!opts.silencioso) toast('☁️ Histórico sincronizado na nuvem ('+enviados+').'); atualizarBadge(); return { enviados:enviados }; }
+          var k = chaves[i++], it = itens[k];
+          var id = APP + '|' + ST.loja.id + '|' + (it.setor||'') + '|' + it.ano + '-' + it.mes;
+          return c.rpc('salvar_escala', { p_id:id, p_loja_id:ST.loja.id, p_app:APP, p_setor:it.setor,
+                    p_ano:it.ano, p_mes:it.mes, p_payload:it.payload, p_versao:it.versao, p_device:it.device })
+            .then(function(r){
+              if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
+              filaDel(k); enviados++; return passo();
+            });
+        }
+        return passo();
+      });
+    }).catch(function(){ return { enviados:0, motivo:'falha' }; });
+  }
+
+  // ---- puxar da nuvem: lista os meses guardados da loja ----
+  function puxar(){
+    return carregarSupa().then(function(c){
+      return c.from('escala_historico').select('id,setor,ano,mes,payload,updated_at')
+        .eq('app', APP).order('ano',{ascending:false}).order('mes',{ascending:false})
+        .then(function(r){ if(r.error) throw r.error; return r.data || []; });
+    });
+  }
+
+  // ---- auth / loja ----
+  function entrar(email, senha){
+    return carregarSupa().then(function(c){
+      return c.auth.signInWithPassword({ email:email, password:senha }).then(function(r){
+        if(r.error) throw r.error; ST.user = r.data.user; return ST.user;
+      });
+    });
+  }
+  function cadastrar(email, senha){
+    return carregarSupa().then(function(c){
+      return c.auth.signUp({ email:email, password:senha }).then(function(r){ if(r.error) throw r.error; ST.user = r.data.user; return r.data; });
+    });
+  }
+  function criarLoja(nome){
+    return carregarSupa().then(function(c){
+      return c.rpc('minha_loja', { p_nome:nome }).then(function(r){
+        if(r.error) throw r.error; ST.loja = { id:r.data.id, nome:r.data.nome }; jset(LSK_META, ST.loja); return ST.loja;
+      });
+    });
+  }
+  function carregarLoja(){                           // já logado: descobre a loja vinculada
+    return carregarSupa().then(function(c){
+      return c.rpc('minha_loja', {}).then(function(r){
+        if(r.error){ return null; }
+        if(r.data && r.data.id){ ST.loja = { id:r.data.id, nome:r.data.nome }; jset(LSK_META, ST.loja); }
+        return ST.loja;
+      }).catch(function(){ return null; });
+    });
+  }
+  function sair(){
+    return carregarSupa().then(function(c){
+      return c.auth.signOut().then(function(){ ST.user=null; ST.loja=null; lsDel(LSK_META); });
+    });
+  }
+
+  // =================== UI (modal simples, "entende uma criança de 10 anos") ===================
+  var modal;
+  function garantirCss(){
+    if(document.getElementById('sync-css')) return;
+    var st = document.createElement('style'); st.id='sync-css';
+    st.textContent =
+      '#syncOverlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:99999;align-items:center;justify-content:center;padding:16px}'+
+      '#syncOverlay.on{display:flex}'+
+      '#syncBox{background:var(--surface,#fff);color:var(--text,#111);max-width:440px;width:100%;border-radius:18px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.3);max-height:90vh;overflow:auto;font-size:15px;line-height:1.5}'+
+      '#syncBox h2{margin:0 0 4px;font-size:20px}'+
+      '#syncBox p.dica{color:var(--muted,#667);font-size:13px;margin:2px 0 14px}'+
+      '#syncBox label{display:block;font-weight:600;margin:10px 0 4px}'+
+      '#syncBox input{width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid var(--border,#cdd);border-radius:12px;font-size:16px;background:var(--surface,#fff);color:var(--text,#111)}'+
+      '#syncBox .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}'+
+      '#syncBox button{flex:1;min-width:120px;padding:12px;border-radius:12px;border:0;font-size:15px;font-weight:700;cursor:pointer}'+
+      '#syncBox .pri{background:var(--brand,#2563eb);color:#fff}'+
+      '#syncBox .sec{background:var(--chip,#eef2ff);color:var(--brand,#2563eb)}'+
+      '#syncBox .lista{margin:10px 0;border:1px solid var(--border,#e5e7eb);border-radius:12px;overflow:hidden}'+
+      '#syncBox .lista .it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--border,#eee)}'+
+      '#syncBox .lista .it:first-child{border-top:0}'+
+      '#syncBox .it button{flex:0 0 auto;min-width:0;padding:7px 12px;font-size:13px}'+
+      '#syncBox .st{background:var(--chip,#f1f5f9);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px}'+
+      '#syncBox .err{color:#b91c1c;font-size:13px;margin-top:8px;min-height:16px}';
+    document.head.appendChild(st);
+  }
+  function abrir(){
+    garantirCss();
+    if(!modal){
+      modal = document.createElement('div'); modal.id='syncOverlay';
+      modal.innerHTML = '<div id="syncBox"></div>';
+      modal.addEventListener('click', function(e){ if(e.target===modal) fechar(); });
+      document.body.appendChild(modal);
+    }
+    modal.classList.add('on');
+    if(!navigator.onLine && !ST.user){ render(); return; }
+    render({ carregando:true });
+    sessaoAtual().then(function(u){ if(u && !ST.loja) return carregarLoja(); }).then(function(){ return flush({silencioso:true}); }).then(function(){ render(); }).catch(function(){ render(); });
+  }
+  function fechar(){ if(modal) modal.classList.remove('on'); }
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function nomeMes(m){ return ['','janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][Number(m)]||('mês '+m); }
+
+  function render(opts){
+    opts = opts || {};
+    var box = modal.querySelector('#syncBox'); if(!box) return;
+    var pend = filaCount();
+    var topo = '<h2>☁️ Conta e sincronização</h2>'+
+      '<p class="dica">Opcional. Guarda o histórico dos meses na nuvem para você abrir em outro aparelho. Sem login, o app funciona igual, só neste aparelho.</p>';
+
+    if(opts.carregando){ box.innerHTML = topo + '<div class="st">Carregando…</div>'; return; }
+
+    if(!navigator.onLine && !ST.user){
+      box.innerHTML = topo + '<div class="st">📴 Sem internet agora. O que você guardar fica salvo neste aparelho e sobe para a nuvem quando a internet voltar.'+
+        (pend? ' <b>'+pend+'</b> mês(es) esperando para subir.':'')+'</div>'+
+        '<div class="row"><button class="sec" id="syncFechar">Fechar</button></div>';
+      liga(); return;
+    }
+
+    if(!ST.user){
+      box.innerHTML = topo +
+        '<label for="syncEmail">E-mail</label><input id="syncEmail" type="email" autocomplete="username" placeholder="voce@exemplo.com">'+
+        '<label for="syncSenha">Senha</label><input id="syncSenha" type="password" autocomplete="current-password" placeholder="sua senha">'+
+        '<div class="err" id="syncErr"></div>'+
+        '<div class="row"><button class="pri" id="syncEntrar">Entrar</button><button class="sec" id="syncCriar">Criar conta</button></div>'+
+        '<div class="row"><button class="sec" id="syncFechar">Agora não</button></div>';
+      liga(); return;
+    }
+
+    if(!ST.loja || !ST.loja.id){
+      box.innerHTML = topo +
+        '<div class="st">✅ Você entrou como <b>'+esc(ST.user.email)+'</b>.</div>'+
+        '<label for="syncLoja">Nome da sua loja</label><input id="syncLoja" type="text" placeholder="Ex.: Guanabara Centro">'+
+        '<p class="dica">É só um nome para identificar. Depois, os históricos ficam guardados nessa loja.</p>'+
+        '<div class="err" id="syncErr"></div>'+
+        '<div class="row"><button class="pri" id="syncCriarLoja">Criar minha loja</button></div>'+
+        '<div class="row"><button class="sec" id="syncSair">Sair da conta</button><button class="sec" id="syncFechar">Fechar</button></div>';
+      liga(); return;
+    }
+
+    box.innerHTML = topo +
+      '<div class="st">✅ <b>'+esc(ST.user.email)+'</b> · loja <b>'+esc(ST.loja.nome)+'</b>'+
+        (pend? '<br>⏳ <b>'+pend+'</b> mês(es) esperando para subir.' : '<br>Tudo sincronizado.')+'</div>'+
+      '<div class="err" id="syncErr"></div>'+
+      '<div class="row"><button class="pri" id="syncEnviar">Enviar agora</button><button class="sec" id="syncBaixar">Baixar da nuvem</button></div>'+
+      '<div id="syncListaWrap"></div>'+
+      '<div class="row"><button class="sec" id="syncSair">Sair da conta</button><button class="sec" id="syncFechar">Fechar</button></div>';
+    liga();
+  }
+
+  function setErr(m){ var e = modal.querySelector('#syncErr'); if(e) e.textContent = m||''; }
+
+  function liga(){
+    var q = function(id){ return modal.querySelector('#'+id); };
+    if(q('syncFechar')) q('syncFechar').onclick = fechar;
+    if(q('syncEntrar')) q('syncEntrar').onclick = function(){
+      var em=(q('syncEmail').value||'').trim(), pw=q('syncSenha').value||''; setErr('');
+      if(!em||!pw){ setErr('Preencha e-mail e senha.'); return; }
+      q('syncEntrar').textContent='Entrando…';
+      entrar(em,pw).then(function(){ return carregarLoja(); }).then(function(){ return flush({silencioso:true}); }).then(function(){ render(); })
+        .catch(function(e){ render(); setErr('Não entrou: '+(e&&e.message||e)); });
+    };
+    if(q('syncCriar')) q('syncCriar').onclick = function(){
+      var em=(q('syncEmail').value||'').trim(), pw=q('syncSenha').value||''; setErr('');
+      if(!em||pw.length<6){ setErr('Para criar conta, use um e-mail e uma senha de 6+ letras/números.'); return; }
+      q('syncCriar').textContent='Criando…';
+      cadastrar(em,pw).then(function(r){
+        if(r && r.user && !r.session){ render(); setErr('Conta criada. Confirme o e-mail (se pedido) e toque em Entrar.'); }
+        else { carregarLoja().then(function(){ render(); }); }
+      }).catch(function(e){ render(); setErr('Não criou: '+(e&&e.message||e)); });
+    };
+    if(q('syncCriarLoja')) q('syncCriarLoja').onclick = function(){
+      var nm=(q('syncLoja').value||'').trim(); setErr('');
+      if(!nm){ setErr('Dê um nome para a loja.'); return; }
+      q('syncCriarLoja').textContent='Criando…';
+      criarLoja(nm).then(function(){ return flush({silencioso:true}); }).then(function(){ render(); toast('🏪 Loja criada e sincronização ligada.'); })
+        .catch(function(e){ render(); setErr('Não criou a loja: '+(e&&e.message||e)); });
+    };
+    if(q('syncEnviar')) q('syncEnviar').onclick = function(){
+      setErr(''); q('syncEnviar').textContent='Enviando…';
+      flush({}).then(function(r){ render(); if(r && r.erro) setErr('Parou num item: '+r.erro); });
+    };
+    if(q('syncBaixar')) q('syncBaixar').onclick = function(){
+      setErr(''); q('syncBaixar').textContent='Baixando…';
+      puxar().then(function(rows){ mostrarLista(rows); }).catch(function(e){ render(); setErr('Não baixou: '+(e&&e.message||e)); });
+    };
+    if(q('syncSair')) q('syncSair').onclick = function(){ sair().then(function(){ render(); }); };
+  }
+
+  function mostrarLista(rows){
+    var wrap = modal.querySelector('#syncListaWrap'); if(!wrap) return;
+    if(!rows.length){ wrap.innerHTML = '<div class="st">Nenhum mês guardado na nuvem ainda.</div>'; return; }
+    var html = '<div class="lista">';
+    rows.forEach(function(r, i){
+      var rot = (r.setor? esc(r.setor)+' · ':'') + nomeMes(r.mes) + '/' + r.ano;
+      html += '<div class="it"><span>'+rot+'</span><button class="sec" data-ab="'+i+'">Abrir</button></div>';
+    });
+    html += '</div>';
+    wrap.innerHTML = html;
+    wrap.querySelectorAll('[data-ab]').forEach(function(b){
+      b.onclick = function(){
+        var r = rows[Number(b.getAttribute('data-ab'))];
+        try{ AD.restaurar(r.payload); fechar(); toast('📂 Histórico aberto da nuvem.'); }
+        catch(e){ setErr('Não abriu: '+(e&&e.message||e)); }
+      };
+    });
+  }
+
+  // ---- item no menu ⋮ + badge de pendentes ----
+  function atualizarBadge(){
+    var b = document.getElementById('menuSyncConta'); if(!b) return;
+    var n = filaCount();
+    var base = '<span class="mi">☁️</span> Conta e sincronização';
+    b.innerHTML = n ? base + ' <b style="margin-left:4px;background:#f59e0b;color:#fff;border-radius:999px;padding:0 7px;font-size:11px">'+n+'</b>' : base;
+  }
+  function instalarMenu(){
+    var menu = document.getElementById('mainMenu');
+    if(menu && !document.getElementById('menuSyncConta')){
+      var b = document.createElement('button'); b.type='button'; b.id='menuSyncConta'; b.setAttribute('role','menuitem');
+      b.innerHTML = '<span class="mi">☁️</span> Conta e sincronização';
+      b.addEventListener('click', abrir);
+      menu.appendChild(b);
+    }
+    atualizarBadge();
+  }
+
+  function init(){ instalarMenu(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();
+  setTimeout(instalarMenu, 600);   // o menu pode ser montado depois do load; reinstala uma vez (idempotente)
+  window.addEventListener('online', function(){ flush({silencioso:true}); });
+
+  // API pública (usada pelo app no "Guardar histórico" e pelos testes)
+  window.escalaSync = { capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
+                        _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
+})();
+</script>
+<!-- ===== fim da camada de sincronização ===== -->
 </body>
 </html>
