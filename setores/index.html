@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V364</title>
+<title>Escala de Setores — V365</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V365 [Claude] — ⚗️ DISTRIBUIÇÃO DE FOLGAS AUTOMÁTICA (VENDA FORTE 28→07 + SAZONALIDADE), EXPERIMENTAL, DESLIGADA POR PADRÃO: nova opção na área "Folgas do 5×2". Ligada, o motor 5×2 prioriza dar as folgas na VENDA FRACA (dias 08 a 27) e mantém a VENDA FORTE coberta — por padrão, do dia 28 ao 7 (virada de cartão + pagamento de salário e VR) —, respeitando a folga fixa; domingos 2×1 e feriados seguem como hoje. Nova tela "📈 Sazonalidade" em Configurações para o gestor cadastrar outros períodos fortes que valem todo ano (ex.: semana de São Jorge, pré-Natal). Desligada, o motor é IDÊNTICO ao de hoje (nada muda). Só distribui o "melhor dia" preferindo a venda fraca; não mexe no limite de dias seguidos nem no domingo (o rodízio 2×1 dos domingos já vem do cartão "Mês passado"). Próxima etapa: limite ≤6 dias seguidos + compensação mensal da Portaria (1 a 3 folgas por semana, fechando o mínimo do mês).
 V364 [Claude] — ☁️ BACKUP E SINCRONIZAÇÃO DO HISTÓRICO NA NUVEM (opcional, offline-first): nova camada que, quando o gestor faz login (⋮ → Conta e sincronização), guarda os meses do histórico num backend Supabase e permite abrir em outro aparelho. O app continua 100% igual offline e sem login — o supabase-js só é baixado sob demanda. Ao "Guardar histórico do mês", além do JSON, o mês entra numa fila que sobe para a nuvem quando há internet (RPC idempotente salvar_escala; RLS por loja). Nada muda no motor, na geração, na auditoria nem no histórico em JSON. Mesma adição na Escala de Encarregados (V237).
 V363 [Claude] — 📅 5×2 OBRIGATÓRIO A PARTIR DE 14/12/2026 (decisão da empresa): o corte obrigatório do 6×1 para o 5×2 passou de 16/12 para 14/12/2026 — 6×1 até 13/12, 5×2 a partir de 14/12. A empresa adotou o 5×2 antes da vigência da EC 141 (16/12/2026); como 14/12 é uma segunda-feira, o corte alinha com a virada da semana (não parte semana no meio). Só mudam as datas de corte (const CORTE no escalaMotor, no motor5x2 e no v322ModeloEscala) e os textos da tela e do Gabriel; motor, auditoria, geração e histórico não mudam. Testes de corte atualizados.
 V362 [Claude] — ⚖️ REGIME COMPENSATÓRIO MENSAL (Portaria MTE 2.041/2026, EC 141): base legal preparada e DESLIGADA por padrão. O app passa a calcular o MÍNIMO de folgas que cada mês exige (dias do mês × 2 ÷ 7, arredondado pra cima: 9 na maioria dos meses, 8 no fevereiro de 28 dias), com teto de 6 dias seguidos de trabalho e domingo de folga pelo menos 1x a cada 3 semanas no comércio. Nova função window.v362Compensatorio (minimoFolgasMes, domingosDoMes, verificar) e o Gabriel responde "quantas folgas o mês precisa". Ligar este regime no gerador é a próxima etapa. Mesma adição na Escala de Encarregados (V231).
@@ -3136,7 +3137,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V364 · Backup e sincronização do histórico na nuvem (opcional; offline continua igual)</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V365 · Distribuição de folgas automática (venda forte 28→07 + sazonalidade) — experimental</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -17405,12 +17406,14 @@ function domingosQuantidadeForaDoSugerido(){
   const domingosAtuais=()=>{if(v292ContextoTeste)return v292ContextoTeste.domingos;try{return trabalhoDomingo||{};}catch(e){return{};}};
   const feriadosAtuais=()=>{if(v292ContextoTeste)return v292ContextoTeste.feriados;const m=dataHojeMes();try{return m?feriados(m.ano,m.mes)||{}:{};}catch(e){return{};}};
   const trabalhoFeriadoAtual=()=>{if(v292ContextoTeste)return v292ContextoTeste.trabalhoFeriado;try{return trabalhoFeriado||{};}catch(e){return{};}};
-  const configPadrao={v:1,cctMensal:false};
+  const configPadrao={v:1,cctMensal:false,folgaMoavi:false};   // V365: folgaMoavi = motor de folgas automático estilo Moavi (venda forte 28→07)
   let cfg=Object.assign({},configPadrao);
   try{
     const salvo=JSON.parse(localStorage.getItem(CH)||'null');
-    if(salvo&&typeof salvo==='object'&&!Array.isArray(salvo))cfg={v:1,cctMensal:salvo.cctMensal===true};
+    if(salvo&&typeof salvo==='object'&&!Array.isArray(salvo))cfg={v:1,cctMensal:salvo.cctMensal===true,folgaMoavi:salvo.folgaMoavi===true};
   }catch(e){}
+  // V365: calendário de venda — forte do dia 28 ao 07 (virada de cartão + pagamento/VR), fraca de 08 a 27, mais os períodos de sazonalidade que o gestor cadastrar. Folga preferida na venda fraca.
+  const vendaForte=dt=>{try{if(window.v365Sazonalidade&&typeof window.v365Sazonalidade.ehForte==='function')return window.v365Sazonalidade.ehForte(dt);}catch(e){}const d=dt.getDate();return d>=28||d<=7;};
   let planoAtual=null,ultimaAuditoria=null,persistidosCache=null,persistidosAssinatura='',geracaoPendente=false;
   const salvarCfg=()=>{try{localStorage.setItem(CH,JSON.stringify(cfg));}catch(e){}};
   const periodoChave=()=>{const m=dataHojeMes();return m?`${m.ano}-${pad(m.mes+1)}`:'';};
@@ -17600,7 +17603,8 @@ function domingosQuantidadeForaDoSugerido(){
     let corrida=0;
     for(let k=1;k<=7;k++){const p=new Date(dt);p.setDate(dt.getDate()-k);if(descansoExistente(i,p)||pessoaDesignadas.has(dataKey(p)))break;corrida++;}
     const urgencia=corrida>=5?2200+corrida*20:corrida*8;
-    return preferencia+urgencia-(carga[dataKey(dt)]||0)*12-perto*3-dt.getDate()/10000;
+    const demanda=cfg.folgaMoavi?(vendaForte(dt)?-400:120):0;   // V365: na venda forte (28→07) evita folga; na fraca (08→27) prefere. Não quebra o limite de dias seguidos (urgência domina).
+    return preferencia+urgencia+demanda-(carga[dataKey(dt)]||0)*12-perto*3-dt.getDate()/10000;
   }
   function custoCombinacao(i,base,datas,carga,pessoaDesignadas){
     const todas=[...base,...datas].map(dataDe).filter(Boolean);let adj=0;
@@ -17751,8 +17755,9 @@ function domingosQuantidadeForaDoSugerido(){
     const a=extra||planoAtual?.auditoria||ultimaAuditoria;
     let texto=geracaoPendente?'⚠️ Você mudou a opção. Gere a escala novamente antes de conferir ou guardar.':(mesTem5x2()?(a?.erros?.length?`⚠️ O plano foi recusado: ${a.erros.length} aviso(s) para revisar.`:(planoAtual?'✅ Plano 5×2 pronto: 2 descansos por semana (o domingo de folga conta como 1).':'Depois de tocar em “Gerar escala”, o app monta 2 descansos por semana (o domingo de folga conta como 1), em dias separados quando possível.')):'O motor 6×1 continua valendo até 13/12/2026.');
     if(a?.erros?.length&&!geracaoPendente)texto=`⚠️ O plano foi recusado: ${a.erros.slice(0,2).join(' · ')}`;
-    box.innerHTML=`<b>📅 Folgas do 5×2</b><br><small>${texto}</small><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}CctMensal" type="checkbox" aria-label="Compensação mensal autorizada por CCT" style="width:18px;height:18px;accent-color:var(--brand)"><span>Compensação mensal (somente com CCT)<br><small id="${PREFIX}CctAviso" style="font-weight:400">Use somente se houver CCT aprovada. Ao mudar, gere a escala de novo.</small></span></label>`;
+    box.innerHTML=`<b>📅 Folgas do 5×2</b><br><small>${texto}</small><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}CctMensal" type="checkbox" aria-label="Compensação mensal autorizada por CCT" style="width:18px;height:18px;accent-color:var(--brand)"><span>Compensação mensal (somente com CCT)<br><small id="${PREFIX}CctAviso" style="font-weight:400">Use somente se houver CCT aprovada. Ao mudar, gere a escala de novo.</small></span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}FolgaMoavi" type="checkbox" aria-label="Motor de folgas automático estilo Moavi" style="width:18px;height:18px;accent-color:var(--brand)"><span>⚗️ Distribuição de folgas automática (venda forte 28→07) — experimental<br><small style="font-weight:400">Ligada, o motor prioriza as folgas na venda fraca (dias 08 a 27) e mantém a venda forte (28 ao 07) coberta, respeitando a folga fixa. Confira antes de usar na escala real. Ao mudar, gere de novo.</small></span></label>`;
     const cb=document.getElementById(PREFIX+'CctMensal');if(cb){cb.checked=!!cfg.cctMensal;cb.onchange=()=>{cfg.cctMensal=!!cb.checked;salvarCfg();invalidar();window.showToast?.(cfg.cctMensal?'CCT ligada. Gere a escala de novo.':'CCT desligada. Gere a escala de novo.','info',true);};}
+    const cbM=document.getElementById(PREFIX+'FolgaMoavi');if(cbM){cbM.checked=!!cfg.folgaMoavi;cbM.onchange=()=>{cfg.folgaMoavi=!!cbM.checked;salvarCfg();invalidar();window.showToast?.(cfg.folgaMoavi?'Distribuição automática ligada. Gere a escala de novo.':'Distribuição automática desligada. Gere a escala de novo.','info',true);};}
     if(extra){let p=document.getElementById(PREFIX+'Motor5x2Extra');if(!p){p=document.createElement('div');p.id=PREFIX+'Motor5x2Extra';box.appendChild(p);}p.innerHTML=extra;}
   }
   function renderResultado(){try{const m=dataHojeMes();if(!m||typeof ultimaEscala==='undefined'||!ultimaEscala)return;if(typeof renderTabela==='function')renderTabela(m.mes,m.ano,typeof balancoDoMes==='function'?balancoDoMes(m.ano,m.mes):0);}catch(e){console.warn('[5×2] render',e);}}
@@ -17764,8 +17769,8 @@ function domingosQuantidadeForaDoSugerido(){
     else{const box=document.getElementById('validacao');if(box){box.className='alert bad';box.textContent='⚠️ A escala 5×2 não foi guardada porque há folgas inválidas. '+a.erros.slice(0,3).join(' ');}}
   }
   const api={
-    estado:()=>({v:2,cctMensal:!!cfg.cctMensal,plano:copia(planoAtual),auditoria:copia(planoAtual?.auditoria||ultimaAuditoria),corte5x2:CORTE,domingoPolicy:SETORES?'existente':'2x1',geracaoPendente:!!geracaoPendente}),
-    configurar:o=>{if(o&&typeof o==='object'){cfg.cctMensal=o.cctMensal===true;salvarCfg();invalidar();}return api.estado();},
+    estado:()=>({v:2,cctMensal:!!cfg.cctMensal,folgaMoavi:!!cfg.folgaMoavi,plano:copia(planoAtual),auditoria:copia(planoAtual?.auditoria||ultimaAuditoria),corte5x2:CORTE,domingoPolicy:SETORES?'existente':'2x1',geracaoPendente:!!geracaoPendente}),
+    configurar:o=>{if(o&&typeof o==='object'){if('cctMensal' in o)cfg.cctMensal=o.cctMensal===true;if('folgaMoavi' in o)cfg.folgaMoavi=o.folgaMoavi===true;salvarCfg();invalidar();renderStatus();}return api.estado();},
     construir,aplicar,auditar,limiteDias:d=>{const dt=dataDe(d);return parametros(dt?baseRegime(d):(mesInteiro5x2()?'5x2':'6x1')).maxSeguidos;},parametros:r=>Object.assign({},parametros(r)),regimes:()=>copia(REGIMES),alvoSemana:(i,inicio)=>{const sem=semanasDoMes().find(w=>dataKey(w[0])===inicio);return sem?alvoSemana(i,sem,!!cfg.cctMensal):null;},mesTem5x2,folgas:i=>copia(planoAtual?.pessoas?.[String(i)]?.folgas||[]),plano:()=>copia(planoAtual),render:renderStatus
   };
   planoAtual=null;
@@ -17780,7 +17785,7 @@ function domingosQuantidadeForaDoSugerido(){
   if(typeof originalGerar==='function')window[gerador]=function(...args){limpar();const r=originalGerar.apply(this,args);try{const modoManual=!SETORES&&['manual','misto'].includes(window.v167Api?.modo?.());if(!modoManual){const t0=Date.now(),esperar=()=>{const ov=document.getElementById('v45Progress');if(ov&&!ov.hidden&&Date.now()-t0<120000)return setTimeout(esperar,60);try{depoisDeGerar();}catch(e){console.error('[5×2] erro no planejamento',e);window.showToast?.('O motor 5×2 não conseguiu distribuir todas as folgas. Confira os avisos.','warn',true);}};setTimeout(esperar,60);}}catch(e){ // V303: o Gerar do Setores roda depois (setTimeout); o plano espera os domingos ficarem prontos
         console.error('[5×2] erro no planejamento',e);window.showToast?.('O motor 5×2 não conseguiu distribuir todas as folgas. Confira os avisos.','warn',true);}return r;};
   const restaurar=window.v290RestaurarProjeto||window.v147RestaurarProjeto||window.restaurarProjeto;
-  if(typeof restaurar==='function'){const restaurarComMotor=function(p){const r=restaurar.apply(this,arguments);const c=p?.config?.motor5x2||p?.motor5x2||p?.resultado?.motorPolicy;if(c&&typeof c==='object'){cfg={v:1,cctMensal:c.cctMensal===true};salvarCfg();}const saved=p?.resultado?.motor5x2||p?.resultado?.estadoFinalMes?.motor5x2||p?.config?.motor5x2?.plano;if(saved&&auditar(saved).erros.length===0)aplicar(saved);else if(saved){ultimaAuditoria=auditar(saved);limpar();renderStatus(ultimaAuditoria);}else limpar();renderStatus();return r;};window.v290RestaurarProjeto=restaurarComMotor;window.restaurarProjeto=restaurarComMotor;}
+  if(typeof restaurar==='function'){const restaurarComMotor=function(p){const r=restaurar.apply(this,arguments);const c=p?.config?.motor5x2||p?.motor5x2||p?.resultado?.motorPolicy;if(c&&typeof c==='object'){cfg={v:1,cctMensal:c.cctMensal===true,folgaMoavi:cfg.folgaMoavi===true};salvarCfg();}const saved=p?.resultado?.motor5x2||p?.resultado?.estadoFinalMes?.motor5x2||p?.config?.motor5x2?.plano;if(saved&&auditar(saved).erros.length===0)aplicar(saved);else if(saved){ultimaAuditoria=auditar(saved);limpar();renderStatus(ultimaAuditoria);}else limpar();renderStatus();return r;};window.v290RestaurarProjeto=restaurarComMotor;window.restaurarProjeto=restaurarComMotor;}
   ['mes','ano'].forEach(id=>document.getElementById(id)?.addEventListener('change',()=>{persistidosCache=null;persistidosAssinatura='';limpar();}));
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>renderStatus(),{once:true});else renderStatus();
 })();
@@ -19635,5 +19640,63 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v1
 })();
 </script>
 <!-- ===== fim da camada de sincronização ===== -->
+<script>
+(function(){
+  'use strict';
+  /* ═════ V365 [Claude] — 📈 SAZONALIDADE (venda forte) do motor de folgas automático ═════
+     Lista de períodos (dd/mm a dd/mm, todo ano) de venda forte, somados ao padrão 28→07.
+     Só afeta a escala com a flag "Distribuição de folgas automática" ligada. Nada muda com ela desligada. */
+  const CH='setores.v365Sazonalidade', pad=n=>String(n).padStart(2,'0');
+  function periodos(){ try{const a=JSON.parse(localStorage.getItem(CH)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];} }
+  function salvar(a){ try{localStorage.setItem(CH,JSON.stringify(a));}catch(e){} }
+  const mmdd=(m,d)=>m*100+d;
+  function ehForte(dt){
+    const d=dt.getDate();
+    if(d>=28||d<=7) return true;   // padrão: virada de cartão (28) + pagamento de salário e VR (até 7)
+    const md=mmdd(dt.getMonth()+1,d);
+    return periodos().some(p=>{ const a=Number(p.ini),b=Number(p.fim); if(!a||!b) return false; return a<=b?(md>=a&&md<=b):(md>=a||md<=b); });
+  }
+  window.v365Sazonalidade={ ehForte, periodos, CH };
+  const fmt=n=>pad(n%100)+'/'+pad(Math.floor(n/100));   // MMDD -> dd/mm
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function parseDM(v){ const m=String(v||'').trim().match(/^(\d{1,2})\/(\d{1,2})$/); if(!m) return 0; const d=+m[1], mo=+m[2]; if(d<1||d>31||mo<1||mo>12) return 0; return mmdd(mo,d); }
+  function render(){
+    const lista=document.getElementById('v365SazLista'); if(!lista) return;
+    const ps=periodos().map((p,i)=>({p,i})).sort((a,b)=>a.p.ini-b.p.ini);
+    lista.innerHTML = ps.length ? ps.map(({p,i})=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;margin-bottom:4px"><span>📈 <b>${fmt(Number(p.ini))} a ${fmt(Number(p.fim))}</b>${p.motivo?' — '+esc(p.motivo):''} <small style="color:var(--muted)">(todo ano)</small></span><button type="button" class="btn secondary sm" data-saz-del="${i}" style="padding:2px 8px">🗑️</button></div>`).join('') : '<p style="font-size:12px;color:var(--muted);margin:0">Nenhum período extra. Já valem, por padrão, os dias <b>28 a 7</b> (virada de cartão + pagamento de salário e VR).</p>';
+  }
+  function montarCard(){
+    const cfg=document.getElementById('configCard'); if(!cfg || document.getElementById('v365SazCard')) return;
+    const estilo='padding:8px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--surface,#fff);color:var(--ink,#0f172a)';
+    cfg.insertAdjacentHTML('beforeend', `
+    <div class="card" id="v365SazCard" style="margin:14px 0 0;background:var(--surface-2,#f8fafc);border:1px solid var(--border)">
+      <h3 style="margin:0 0 6px;font-size:15px">📈 Sazonalidade — dias de venda forte</h3>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 10px">Com a <b>distribuição de folgas automática</b> ligada, o motor <b>evita dar folga</b> nos dias de venda forte (precisa de mais gente trabalhando). Já são fortes por padrão: <b>do dia 28 ao 7</b> (virada de cartão + pagamento de salário e VR). Adicione aqui outros períodos fortes da sua loja — valem <b>todo ano</b> (ex.: semana de São Jorge, pré-Natal).</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">
+        <label style="font-size:12px;font-weight:600;flex:1 1 90px">De (dd/mm)<input type="text" inputmode="numeric" id="v365SazIni" placeholder="16/04" style="${estilo};width:100%;margin-top:3px"></label>
+        <label style="font-size:12px;font-weight:600;flex:1 1 90px">Até (dd/mm)<input type="text" inputmode="numeric" id="v365SazFim" placeholder="23/04" style="${estilo};width:100%;margin-top:3px"></label>
+        <label style="font-size:12px;font-weight:600;flex:2 1 140px">Motivo (opcional)<input type="text" id="v365SazMot" placeholder="São Jorge" style="${estilo};width:100%;margin-top:3px"></label>
+        <button type="button" class="btn success" id="v365SazAdd" style="flex:0 0 auto">➕ Adicionar</button>
+      </div>
+      <div id="v365SazLista"></div>
+    </div>`);
+    render();
+    document.getElementById('v365SazAdd')?.addEventListener('click',()=>{
+      const ini=parseDM(document.getElementById('v365SazIni')?.value), fim=parseDM(document.getElementById('v365SazFim')?.value);
+      const mot=String(document.getElementById('v365SazMot')?.value||'').trim().slice(0,40);
+      if(!ini||!fim){ window.showToast?.('Escreva as datas no formato dd/mm (ex.: 16/04).','warn',true); return; }
+      const ps=periodos(); ps.push({ini,fim,motivo:mot}); salvar(ps); render();
+      ['v365SazIni','v365SazFim','v365SazMot'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+      window.showToast?.('Período de venda forte adicionado. Gere a escala de novo.','ok',true);
+    });
+    document.getElementById('v365SazLista')?.addEventListener('click',e=>{
+      const b=e.target.closest('[data-saz-del]'); if(!b) return;
+      const i=+b.getAttribute('data-saz-del'); const ps=periodos(); ps.splice(i,1); salvar(ps); render();
+      window.showToast?.('Período removido. Gere a escala de novo.','info',true);
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',montarCard,{once:true});else montarCard();
+})();
+</script>
 </body>
 </html>
