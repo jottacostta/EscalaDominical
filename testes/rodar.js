@@ -4385,6 +4385,37 @@ async function testarAviso6x1Cct(browser){
   await ctx.close();
 }
 
+async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribuição de folgas automática (venda forte 28→07 + sazonalidade); só com a flag ligada
+  console.log('\n▶ ' + nome + ' — ⚗️ distribuição de folgas automática (venda forte)');
+  const { p, erros } = await novaPagina(browser);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(300);
+  await mudarMes(p, 0, 2027);   // jan/2027: 5×2, com semanas que misturam venda forte (28–07) e fraca (08–27)
+  await p.waitForTimeout(300);
+  await p.evaluate(() => window.gerarSetores && window.gerarSetores()); await p.waitForTimeout(2500);
+  const r = await p.evaluate(() => {
+    const out = {}, S = window.v365Sazonalidade;
+    out.temModulo = !!(S && S.ehForte);
+    out.cardExiste = !!document.getElementById('v365SazCard');
+    out.sazAntes = S ? S.ehForte(new Date(2027, 3, 20)) : null;   // 20/04 fraca por padrão
+    try{ localStorage.setItem(S.CH, JSON.stringify([{ ini: 416, fim: 423, motivo: 'São Jorge' }])); }catch(e){}
+    out.sazDepois = S ? S.ehForte(new Date(2027, 3, 20)) : null;  // vira forte após cadastrar São Jorge
+    try{ localStorage.removeItem(S.CH); }catch(e){}
+    const forte = plano => Object.values(plano.pessoas || {}).reduce((n, pp) => n + (pp.folgas || []).filter(s => s.startsWith('2027-01') && +s.slice(8, 10) >= 28).length, 0);
+    const tot = plano => Object.values(plano.pessoas || {}).reduce((n, pp) => n + (pp.folgas || []).filter(s => s.startsWith('2027-01')).length, 0);
+    window.motor5x2.configurar({ folgaMoavi: false }); const off = window.motor5x2.construir();
+    window.motor5x2.configurar({ folgaMoavi: true });  const on  = window.motor5x2.construir();
+    window.motor5x2.configurar({ folgaMoavi: false });
+    return Object.assign(out, { forteOff: forte(off), forteOn: forte(on), totOff: tot(off), totOn: tot(on), errosOff: (off.auditoria?.erros || []).length, errosOn: (on.auditoria?.erros || []).length });
+  });
+  ok(r.temModulo && r.cardExiste, nome + ': a tela de Sazonalidade aparece em Configurações e o módulo responde');
+  ok(r.sazAntes === false && r.sazDepois === true, nome + ': um período de sazonalidade cadastrado vira venda forte (São Jorge 16–23/04)');
+  ok(r.errosOff === 0 && r.errosOn === 0, nome + ': a escala continua válida (0 erros) com a flag ligada e desligada');
+  ok(r.totOn > 0 && Math.abs(r.totOn - r.totOff) <= 15, nome + ': a quantidade total de folgas fica próxima, muda só o dia (ligada ' + r.totOn + ' × desligada ' + r.totOff + ')');
+  ok(r.forteOn < r.forteOff, nome + ': ligada, caem menos folgas na venda forte de janeiro (28–31): ' + r.forteOn + ' < ' + r.forteOff);
+  ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
+  await p.close();
+}
+
 (async () => {
   const t0 = Date.now();
   // os endereços fixos do site (setores/ e encarregados/) precisam ser a cópia da versão atual
@@ -4424,6 +4455,7 @@ async function testarAviso6x1Cct(browser){
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 297) await testarFeriados(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarFeriadoDomingo5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDomingoPorFuncao5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarRodizio2x1Automatico(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaio2x1MesPassado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarLiderancaDuplas5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaioUsaEscolhas6x1(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarAcougueSemFixo(browser, APP_SETORES, 'Setores'); await testarConfirmadosPorCargo(browser, APP_SETORES, 'Setores'); await testarMesPassadoGuardado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDuplaPorCargo(browser, APP_SETORES, 'Setores'); await testarVagaUnicaSemTurno(browser, APP_SETORES, 'Setores'); await testarAvisoTetoPorCargo(browser, APP_SETORES, 'Setores'); await testarConcordoCenarioLimpar(browser, APP_SETORES, 'Setores'); await testarDomingosEquilibrados2x1(browser, APP_SETORES, 'Setores');
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 297) await testarImprimirMensal(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 298) await testarCenariosVariados(browser, APP_SETORES, 'Setores', abrirSetoresFL);
+       if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 365) await testarFolgaMoavi(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_ENC.match(/V(\d+)\.html$/)[1] >= 197) await testarTabelaEManual5x2(browser, APP_ENC, 'Encarregados', abrirEnc15, 'v196');
        if(+APP_ENC.match(/V(\d+)\.html$/)[1] >= 198) await testarCobertura5x2(browser, APP_ENC, 'Encarregados', abrirEnc15);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 246) await testarBalancos(browser, APP_SETORES, 'Setores', 'v246', 'escalaSetores.v246Balancos');
