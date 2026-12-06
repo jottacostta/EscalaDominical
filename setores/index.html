@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V365</title>
+<title>Escala de Setores — V366</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V366 [ChatGPT] — FPRE815 E HISTÓRICO POR FILIAL: confere cabeçalho e matrículas no Setores. No 5×2, até uma folga fixa; o motor distribui as demais. O histórico da filial fica na nuvem.
 V365 [Claude] — ⚗️ DISTRIBUIÇÃO DE FOLGAS AUTOMÁTICA (VENDA FORTE 28→07 + SAZONALIDADE), EXPERIMENTAL, DESLIGADA POR PADRÃO: nova opção na área "Folgas do 5×2". Ligada, o motor 5×2 prioriza dar as folgas na VENDA FRACA (dias 08 a 27) e mantém a VENDA FORTE coberta — por padrão, do dia 28 ao 7 (virada de cartão + pagamento de salário e VR) —, respeitando a folga fixa; domingos 2×1 e feriados seguem como hoje. Nova tela "📈 Sazonalidade" em Configurações para o gestor cadastrar outros períodos fortes que valem todo ano (ex.: semana de São Jorge, pré-Natal). Desligada, o motor é IDÊNTICO ao de hoje (nada muda). Só distribui o "melhor dia" preferindo a venda fraca; não mexe no limite de dias seguidos nem no domingo (o rodízio 2×1 dos domingos já vem do cartão "Mês passado"). Próxima etapa: limite ≤6 dias seguidos + compensação mensal da Portaria (1 a 3 folgas por semana, fechando o mínimo do mês).
 V364 [Claude] — ☁️ BACKUP E SINCRONIZAÇÃO DO HISTÓRICO NA NUVEM (opcional, offline-first): nova camada que, quando o gestor faz login (⋮ → Conta e sincronização), guarda os meses do histórico num backend Supabase e permite abrir em outro aparelho. O app continua 100% igual offline e sem login — o supabase-js só é baixado sob demanda. Ao "Guardar histórico do mês", além do JSON, o mês entra numa fila que sobe para a nuvem quando há internet (RPC idempotente salvar_escala; RLS por loja). Nada muda no motor, na geração, na auditoria nem no histórico em JSON. Mesma adição na Escala de Encarregados (V237).
 V363 [Claude] — 📅 5×2 OBRIGATÓRIO A PARTIR DE 14/12/2026 (decisão da empresa): o corte obrigatório do 6×1 para o 5×2 passou de 16/12 para 14/12/2026 — 6×1 até 13/12, 5×2 a partir de 14/12. A empresa adotou o 5×2 antes da vigência da EC 141 (16/12/2026); como 14/12 é uma segunda-feira, o corte alinha com a virada da semana (não parte semana no meio). Só mudam as datas de corte (const CORTE no escalaMotor, no motor5x2 e no v322ModeloEscala) e os textos da tela e do Gabriel; motor, auditoria, geração e histórico não mudam. Testes de corte atualizados.
@@ -3137,7 +3138,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V365 · Distribuição de folgas automática (venda forte 28→07 + sazonalidade) — experimental</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V366 · Folgas automáticas e histórico por filial — experimental</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -5022,9 +5023,12 @@ function domingoForaDoMesTrabalhado(i,dt){
   if(dias!==0 && dias!==7) return false;
   const h=historicoManual(i); return dias===0 ? !!h.ultimo : !!h.penultimo;
 }
+function semFolgaFixa5x2(f,dt){
+  return !!f && (f.folgaPendente || f.folgaFixa == null || f.folgaFixa === '') && window.escalaMotor?.motorParaData?.(chaveData(dt))==='5x2';
+}
 function feriadoFixaObrigatoria(i,dt){
   const f=equipe[i];
-  if(!f || Number(f.folgaFixa)!==dt.getDay()) return false;
+  if(!f || semFolgaFixa5x2(f,dt) || Number(f.folgaFixa)!==dt.getDay()) return false;
   // Regra especial: quando o feriado cai na segunda-feira imediatamente após um domingo,
   // a folga fixa da segunda só é obrigatória se o funcionário trabalhou naquele domingo.
   // Se NÃO trabalhou no domingo que antecede o feriado, ele pode trabalhar no feriado.
@@ -5043,7 +5047,7 @@ function feriadoFixaObrigatoria(i,dt){
 // geração/auditoria: o dia normal (não feriado) e o cálculo das folgas da semana continuam iguais ao V339.
 function feriadoFixaBloqueiaOFeriado(i,dt){
   const f=equipe[i];
-  if(!f || Number(f.folgaFixa)!==dt.getDay()) return false;   // não é o dia da folga fixa dele
+  if(!f || semFolgaFixa5x2(f,dt) || Number(f.folgaFixa)!==dt.getDay()) return false;   // não é o dia da folga fixa dele
   const mes=+$('mes').value, ano=+$('ano').value;
   const trabalhaNoDomingo=dom=>(dom.getMonth()===mes && dom.getFullYear()===ano)
     ? (trabalhoDomingo[dom.getDate()]||[]).includes(i)
@@ -6201,6 +6205,7 @@ function registrarDescansosDoDomingo(d,i){
     : [{dt:dataDescansoAnterior(d,fixa),tipo:'ANTERIOR'},
        {dt:(modoGeracao==='manual'?dataPosteriorManual(i,d):dataDescansoPosterior(d,fixa)),tipo:(modoGeracao==='manual' && antecipacoesFolgaManual?.[chaveAntecipacaoManual(d,i)]?'ANTECIPADA_POSTERIOR':'POSTERIOR')}];
   datas.forEach(({dt,tipo})=>{
+    if(semFolgaFixa5x2(f,dt))return; // V366: não vincula o descanso normal ao dia provisório.
     const k=chaveData(dt);
     if(!descansosDomingo[k])descansosDomingo[k]=[];
     if(!descansosDomingo[k].some(x=>x.i===i))descansosDomingo[k].push({i,origem:d,tipo});
@@ -10119,6 +10124,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function montarProjeto(){
     const p=projetoBase(); p.system='SETORES';
     p.config={mes:val('mes'),ano:val('ano'),setor:val('setorSelecionado'),modoCobertura:val('modoCobertura'),modoGeracao:val('modoGeracao'),tituloXlsx:val('tituloXlsxEmpresa'),diasDsrPermitidos:clone(diasDsrPermitidos),perfilHorarioDomingo:clone(perfilHorarioDomingo),liderancaManualDomingo:clone(liderancaManualDomingo),horariosOficiaisDomingo:clone(HORARIOS_OFICIAIS_DOMINGO),horariosOficiaisFeriado:clone(HORARIOS_OFICIAIS_FERIADO)};
+    p.config.filialFPRE=window.escalaSync?.filialFPRE?.()||null; // V366: não inferir pela loja em cache.
     try{ p.config.liderModo=modoLideranca(); p.config.liderMeta=qtdLiderVarias(); const T=liderTurno(); if(T) p.config.liderTurno=T; }catch(e){}   /* V241: + por turno */   // V209: o modo da liderança vai no arquivo
     p.equipe={todas:clone(todasEquipes),atual:clone(equipe),naoAptosDomingo:[...naoAptosDomingo],soSetor:true};   // V203: só as pessoas do setor
     try{ const qi=window.v219QuadroInfo?.(); const quadro=Array.isArray(todasEquipes)?todasEquipes:[];   // V219: quadro da loja inteira (tempo de serviço, situação, folgas…)
@@ -10129,7 +10135,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     p.planejamento={grupos:clone(grupos),selecaoManualDomingo:clone(selecaoManualDomingo),horariosManuaisDomingo:clone(horariosManuaisDomingo),horariosManuaisFeriado:clone(horariosManuaisFeriado),antecipacoesFolgaManual:clone(antecipacoesFolgaManual),datasBalanco:clone(datasBalanco),feriasProgramadas:clone(window.feriasProgramadas||[])};   // V349: férias programadas também vão no histórico do mês
     p.resultado={periodosSemFolgaFeriado:clone(periodosSemFolgaFeriado),previsoesDomingo:clone(previsoesDomingo),trabalhoDomingo:clone(trabalhoDomingo),trabalhoFeriado:clone(trabalhoFeriado),descansosDomingo:clone(descansosDomingo),alvosPorDomingo:clone(alvosPorDomingo),estadoFinalMes:clone(estadoFinalMes),ultimaEscala:clone(ultimaEscala),folgasCompensatorias:clone(folgasCompensatorias),sugestoesFolgasFeriado:clone(sugestoesFolgasFeriado)};
     try{ const m5=window.motor5x2?.estado?.()||{}; const plano=JSON.parse(JSON.stringify(m5.plano||estadoFinalMes?.motor5x2||null));
-      p.config.motor5x2={v:1,cctMensal:!!m5.cctMensal,corte5x2:m5.corte5x2||'2026-12-14',domingoPolicy:m5.domingoPolicy||'existente',geracaoPendente:!!m5.geracaoPendente};
+      p.config.motor5x2={v:1,cctMensal:!!m5.cctMensal,folgaMoavi:!!m5.folgaMoavi,corte5x2:m5.corte5x2||'2026-12-14',domingoPolicy:m5.domingoPolicy||'existente',geracaoPendente:!!m5.geracaoPendente};
       p.resultado.motor5x2=plano; p.resultado.motorPolicy=JSON.parse(JSON.stringify(estadoFinalMes?.motorPolicy||{regime:'5x2',corte5x2:'2026-12-14',cctMensal:!!m5.cctMensal}));
       p.resultado.engineSegments=JSON.parse(JSON.stringify(window.escalaMotor?.historico?.()?.segmentos||[])); p.politicaDominical=m5.domingoPolicy||'existente';
     }catch(e){}   // V290/V192: plano 5×2, CCT e política dominical vão no histórico guardado.
@@ -10145,8 +10151,14 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const setor=(val('setorSelecionado')||'escala').replace(/[^\\wÀ-ÿ-]+/g,'_');
     const mes=String((Number(val('mes'))||0)+1).padStart(2,'0');
     const ano=val('ano')||'projeto';
-    baixarJSON(p,`Historico_${String(val('setorSelecionado')||'Setor').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'')}_${mes}_${ano}.json`); window.v217MarcarGuardado?.(); try{window.escalaSync&&window.escalaSync.capturar&&window.escalaSync.capturar({app:'setores',setor:(val('setorSelecionado')||null),ano:val('ano'),mes:(Number(val('mes'))||0)+1,payload:p,versao:projetoBase().appVersion});}catch(e){}   // V211: Historico_Frente_de_Loja_11_2026.json (antes: Escala_CPD_11_2026.json)
-    { const _m=$('mes'); const _nm=_m?.options?.[_m.selectedIndex]?.text||'do mês'; window.showToast?.(`✅ Histórico de ${String(_nm).toLowerCase()} guardado na pasta Downloads. No mês que vem, abra este arquivo em ⋮ → Abrir histórico guardado: ele vira o “mês passado”.`,'ok',true); }
+    // V366: a cópia de trabalho continua local, mas o histórico oficial exige a nuvem.
+    if(window.motor5x2?.mesTem5x2?.()&&!p.resultado.motor5x2){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
+    const item={setor:val('setorSelecionado')||null,ano:val('ano'),mes:Number(val('mes'))+1,payload:p,versao:p.appVersion};
+    if(window.escalaSync?.capturar?.(item)){
+      window.showToast?.('Histórico na fila. Aguarde a confirmação da nuvem.','info',true);
+    }else{
+      window.showToast?.('Histórico não guardado na nuvem. Valide a FPRE815 da filial e tente de novo.','warn',true);
+    }
   }
   function restaurarProjeto(p){
     if(!p || p.schema!==PROJECT_SCHEMA || !p.system || p.system!=='SETORES') throw new Error('Arquivo não é um projeto JSON compatível com Escala de Setores.');
@@ -10536,6 +10548,38 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   const reHor=/(\d{1,2}):(\d{2})\s*(?:[-–]|às|as|a)\s*(\d{1,2}):(\d{2})/i;
   const reStatus=/^(?:(?:A|AF|EP)(?:\s*[-–—].*)?|(?:ATIVO|AFASTAD|EMPRESTADO|TRABALHANDO|F[ÉE]RIAS|SUSPENS|AUX[IÍ]LIO|LICEN|LIC\.|ACIDENTE|APOSENTAD|DESLIGAD)\w*.*)$/i;   // V184: ancorado (antes qualquer texto começando com “A” contava como situação)
   const pad2=n=>String(n).padStart(2,'0');
+  // V366: o nome do arquivo não determina a filial. Lê todos os marcadores estruturais.
+  function filialDoRelatorio(linhas){
+    const normId=v=>String(v??'').replace(/^0+(?=\d)/,'');
+    const rel=linhas.some(c=>/^\s*FPRE815(?:[.\s]|$)/i.test(String(c.A??'')));
+    const ids=new Set();
+    for(const c of linhas){
+      const a=String(c.A??'').trim();
+      if(c.B||!/^\d{2}(\.\d+)+\s*,/.test(a))continue;
+      for(const m of a.matchAll(/(?:^|,)\s*FL\s*(\d{1,6})\s*[-–—]/gi)){
+        const id=normId(m[1]); if(id!=='0')ids.add(id);
+      }
+    }
+    return rel&&ids.size===1?[...ids][0].padStart(2,'0'):null;
+  }
+  let leituraFPRE=0;
+  const verificacoesFPRE=new WeakMap();
+  function iniciarLeituraFPRE(){
+    window.escalaSync?.limparFilialFPRE?.();
+    return ++leituraFPRE;
+  }
+  async function conferirFPRE(an, id){
+    if(!an.codigoFilial)throw new Error('A planilha precisa ser FPRE815 e indicar uma única filial.');
+    const matriculas=[...new Set([...an.pessoas,...an.foraDasAreas].map(p=>p.mat))];
+    const r=await window.escalaSync?.validarFPRE?.(an.codigoFilial,matriculas);
+    if(id!==leituraFPRE)return false;
+    if(r?.status==='filial-invalida')throw new Error('Esta planilha não corresponde à filial '+an.codigoFilial+'.');
+    if(r?.status==='revisao-necessaria')throw new Error('Há matrículas a conferir. A equipe não foi atualizada.');
+    if(r?.status==='arquivo-invalido')throw new Error('Não foi possível validar as matrículas da planilha.');
+    verificacoesFPRE.set(an,{id,r});
+    if(r?.status!=='valido')window.showToast?.('Sem validação na nuvem. Esta planilha só pode ser usada como rascunho local.','warn',true);
+    return true;
+  }
   function analisar(linhas){
     const ehMat=v=>/^\d{3,}$/.test(String(v||'').trim());
     const emp=linhas.filter(c=>ehMat(c.A)&&c.B&&/[A-Za-zÀ-ú]/.test(c.B));
@@ -10585,7 +10629,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       setoresErp[setorAtual]=(setoresErp[setorAtual]||0)+1;
       (setorApp?pessoas:foraDasAreas).push(p);
     });
-    const resultado={pessoas,foraDasAreas,duplicados,setoresErp,filial,emissao,colunas:{hor:colHor,sta:colSta,fun:colFun,adm:colAdm},total:emp.length};
+    const resultado={pessoas,foraDasAreas,duplicados,setoresErp,filial,codigoFilial:filialDoRelatorio(linhas),emissao,colunas:{hor:colHor,sta:colSta,fun:colFun,adm:colAdm},total:emp.length};
     try{ resultado.inv=window.v271Planilha?.inventariar?.(linhas,resultado); }catch(e){ console.warn('[V271]',e); }   // V271: inventário da planilha inteira
     return resultado;
   }
@@ -10659,6 +10703,8 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
 
   /* ---------- aplicar ---------- */
   function aplicar(op){
+    const conf=verificacoesFPRE.get(ANALISE?.an);
+    if(!conf||conf.id!==leituraFPRE)throw new Error('Importe novamente a planilha antes de aplicar.');
     const {an,cmp}=ANALISE, atual=Array.isArray(todasEquipes)?todasEquipes:[], porMat=new Map(atual.map(f=>[String(f.matricula||'').trim(),f]));
     const saem=new Set(op.removerSaidas?cmp.saidas.map(f=>String(f.matricula).trim()):[]);
     const linhas=['Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo'];
@@ -10688,6 +10734,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     }
     const ok=parseEquipe(linhas.join('\n'));
     if(ok===false) throw new Error('A lista gerada foi recusada pelo app.');
+    if(conf.r?.status==='valido')window.escalaSync?.usarFilialFPRE?.(conf.r);
     todasEquipes.forEach(f=>{ const mat=String(f.matricula||'').trim(); if(pendentes.has(mat)) f.folgaPendente=true; if(inaptos.has(mat)) marcarNaoAptoDomingo(f); });
     const porMatP=new Map(an.pessoas.map(p=>[p.mat,p]));      // V160: situação detalhada do ERP
     todasEquipes.forEach(f=>{ const p=porMatP.get(String(f.matricula||'').trim()); if(!p) return; f.statusErp=p.statusErp||f.statusErp||''; const r=situacaoRotulo(p.statusErp); f.situacaoDetalhe=r||f.situacaoDetalhe||''; f.admissao=p.admissao||f.admissao||''; if(f.situacao!=='A') f.situacaoDetalhe=f.situacaoDetalhe||r; });
@@ -10739,7 +10786,8 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(!inp){ inp=document.createElement('input'); inp.type='file'; inp.accept='.xlsx,.xlsm'; inp.style.display='none'; document.body.appendChild(inp);
       inp.addEventListener('change',async()=>{
         const f=inp.files&&inp.files[0]; if(!f) return;
-        try{ const linhas=await lerPlanilha(f); abrirPrevia(analisar(linhas),f.name); }
+        const id=iniciarLeituraFPRE();
+        try{ const an=analisar(await lerPlanilha(f)); if(await conferirFPRE(an,id))abrirPrevia(an,f.name); }
         catch(e){ console.error(e); window.showToast?.('Não consegui ler o arquivo: '+(e.message||e),'danger',true); }
         finally{ inp.value=''; }
       }); }
@@ -10915,7 +10963,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   window.v153QuadroERP={salvarQuadro,carregarQuadroSalvo,kvGet,kvDel,kvGetVersoes,restaurarVersao,abrirVersoes};
   /* V188: aplica uma análise sem abrir a prévia (usado pela “fonte da base” no modo automático) */
   function aplicarDireto(an,nomeArq,op){ const cmp=comparar(an); ANALISE={an,cmp,nomeArq}; aplicar(op||{removerSaidas:false,segSab:true,afastados:true,aprendizes:true}); }
-  window.v152ImportarERP={lerPlanilha,analisar,comparar,abrirPrevia,aplicarDireto};
+  window.v152ImportarERP={lerPlanilha,analisar,comparar,abrirPrevia,aplicarDireto,filialDoRelatorio,iniciarLeituraFPRE,conferirFPRE};
   setInterval(()=>{ try{ atualizarPendentes(); }catch(e){} },1000);
 })();
 </script>
@@ -11796,7 +11844,8 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       if(!op.forcar&&!op.gesto&&S.ignoradas.has(sig)){ S.status='pendente'; return; }
       const api=window.v152ImportarERP; if(!api) throw new Error('O importador do ERP ainda não carregou.');
       let linhas,an,cmp;
-      try{ linhas=await api.lerPlanilha(file); an=api.analisar(linhas); cmp=api.comparar(an); }
+      const id=api.iniciarLeituraFPRE();
+      try{ linhas=await api.lerPlanilha(file); an=api.analisar(linhas); if(!await api.conferirFPRE(an,id))return; cmp=api.comparar(an); }
       catch(e){ S.status='erro'; S.msg='Li o arquivo “'+nome+'”, mas ele não parece o relatório de funcionários do ERP ('+((e&&e.message)||e)+').'; await registrar('Arquivo não reconhecido: '+nome,'erro'); return; }
       const mudou=cmp.novos.length||cmp.alterados.length||cmp.saidas.length;
       if(!mudou){ S.leitura={...(S.leitura||{}),sigAplicada:sig,quando:Date.now(),arquivo:nome,resumo:'sem mudanças'}; await kvSet('leitura',S.leitura); S.status='emdia'; S.msg='Arquivo novo, mas sem nenhuma mudança no quadro.'; await registrar('Lido '+nome+': sem mudanças'); return; }
@@ -12821,11 +12870,12 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function hash(s){ let h=5381; for(let k=0;k<s.length;k++) h=((h<<5)+h+s.charCodeAt(k))|0; return String(h>>>0); }
   /* forma canônica: chaves em ordem, listas ordenadas, vazios fora (abrir/recarregar não conta como mudança) */
   function canon(o){ const r={}; Object.keys(o||{}).sort().forEach(k=>{ let v=o[k]; if(Array.isArray(v)){ v=[...new Set(v.map(Number))].sort((a,b)=>a-b); if(!v.length) return; } else if(v===''||v==null) return; r[k]=v; }); return r; }
-  function assinatura(){ try{ return hash(JSON.stringify([canon(trabalhoDomingo),canon(trabalhoFeriado),canon(typeof folgasCompensatorias!=='undefined'?folgasCompensatorias:null)])); }catch(e){ return ''; } }
+  function assinatura(r,pessoas){ try{ return hash(JSON.stringify([canon(r.trabalhoDomingo),canon(r.trabalhoFeriado),canon(r.folgasCompensatorias),r.motor5x2?.designadas||null,(pessoas||[]).map(f=>[f.matricula,f.folgaPendente?null:f.folgaFixa??null])])); }catch(e){ return ''; } }
   function temEscala(){ try{ return Object.values(trabalhoDomingo||{}).some(a=>Array.isArray(a)&&a.length); }catch(e){ return false; } }
   function ler(){ try{ return JSON.parse(localStorage.getItem(CH)||'{}')||{}; }catch(e){ return {}; } }
-  window.v217MarcarGuardado=function(){
-    try{ const m=ler(); m[chave()]={em:new Date().toISOString(),h:assinatura()};
+  window.v217MarcarGuardado=function(p){
+    if(!p?.config?.filialFPRE||!p.resultado)return;
+    try{ const m=ler(),c=p.config; m[(c.setor||'')+'|'+c.ano+'-'+c.mes]={em:new Date().toISOString(),h:assinatura(p.resultado,p.equipe?.atual),filial:c.filialFPRE};
       const ks=Object.keys(m).sort((a,b)=>String(m[b].em).localeCompare(String(m[a].em))); ks.slice(60).forEach(k=>delete m[k]);
       localStorage.setItem(CH,JSON.stringify(m)); }catch(e){}
     setTimeout(render,50);
@@ -12839,10 +12889,10 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     let box=$id('v217Lembrete');
     if(!box){ box=document.createElement('div'); box.id='v217Lembrete'; box.className='v217-lembra'; box.setAttribute('role','status'); box.hidden=true; acoes.insertAdjacentElement('afterend',box); }
     if(!temEscala()){ if(!box.hidden){ box.hidden=true; ultimo=''; } return; }
-    const reg=ler()[chave()], h=assinatura();
+    const f=window.escalaSync?.filialFPRE?.(), salvo=ler()[chave()], reg=f&&salvo?.filial===f?salvo:null, h=assinatura({trabalhoDomingo,trabalhoFeriado,folgasCompensatorias,motor5x2:window.motor5x2?.plano?.()},equipe);
     let cls,txt,bt='';
-    if(reg && reg.h===h){ cls='ok'; txt=`✅ Histórico de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) guardado ${quando(reg.em)}. No mês que vem, abra este arquivo em ⋮ → Abrir histórico guardado.`; }
-    else if(reg){ cls='falta'; txt=`📦 A escala de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) mudou depois do último histórico guardado (${quando(reg.em)}). Guarde de novo para o arquivo ficar igual à escala.`; bt='Guardar de novo'; }
+    if(reg && reg.h===h){ cls='ok'; txt=`✅ Histórico de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) guardado na nuvem ${quando(reg.em)}. Para abrir, use ⋮ → Conta e sincronização.`; }
+    else if(reg){ cls='falta'; txt=`📦 A escala de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) mudou depois do último histórico guardado (${quando(reg.em)}). Guarde de novo para atualizar a nuvem.`; bt='Guardar de novo'; }
     else { cls='falta'; txt=`📦 <b>Falta guardar o histórico de ${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}). Sem ele, no mês que vem o app não sabe quem trabalhou nos últimos domingos (a cópia deste aparelho dura no máximo 2 meses e não vai para outro aparelho).`; bt='📦 Guardar agora'; }
     const sig=cls+'|'+txt; if(sig===ultimo && !box.hidden) return; ultimo=sig;
     box.className='v217-lembra '+cls; box.innerHTML=`<span>${txt}</span>`+(bt?`<button type="button" class="btn secondary sm">${bt}</button>`:'');
@@ -13538,7 +13588,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     finally{ window.preencherHorarioLiderancaManual=orig; }
     try{ const ano=+$id('ano').value, mes=+$id('mes').value;   // V228: um aviso por domingo, com a data (ideia do ChatGPT)
       Object.entries(selecaoManualDomingo||{}).forEach(([d,arr])=>{ const data=`${String(d).padStart(2,'0')}/${String(mes+1).padStart(2,'0')}/${ano}`;
-        [...new Set((arr||[]).map(Number))].forEach(i=>{ const f=equipe[i]; if(f?.folgaPendente) lista.push(`${data}: ${f.nome}: folga fixa a definir (escolha no cartão do domingo).`); }); }); }catch(e){}
+        [...new Set((arr||[]).map(Number))].forEach(i=>{ const f=equipe[i]; if(f?.folgaPendente&&!semFolgaFixa5x2(f,new Date(ano,mes,Number(d),12))) lista.push(`${data}: ${f.nome}: folga fixa a definir (escolha no cartão do domingo).`); }); }); }catch(e){}
     const r=[], y=[]; [...new Set(lista)].forEach(t=>(PEND.test(t)?y:r).push(t));
     return {r,y};
   }
@@ -17493,7 +17543,7 @@ function domingosQuantidadeForaDoSugerido(){
       const c=v292ContextoTeste,k=dataKey(dt),f=c.equipe[i];
       if((c.descansos[k]||[]).some(x=>Number(x.i)===Number(i)))return true;
       if(Object.entries(c.compensatorias).some(([id,s])=>Number(id.split('_')[1])===Number(i)&&s===k))return true;
-      if(f&&dt.getDay()>=1&&dt.getDay()<=6&&Number(f.folgaFixa)===dt.getDay())return true;
+      if(f&&!semFolgaFixa5x2(f,dt)&&dt.getDay()>=1&&dt.getDay()<=6&&Number(f.folgaFixa)===dt.getDay())return true;
       const noMes=dt.getFullYear()===c.ano&&dt.getMonth()===c.mes;
       if(noMes&&c.feriados[dt.getDate()]&&!(c.trabalhoFeriado[dt.getDate()]||[]).map(Number).includes(Number(i)))return true;
       if(dt.getDay()===0)return !(noMes?(c.domingos[dt.getDate()]||[]):(c.anteriores[k]||[])).map(Number).includes(Number(i));
@@ -17503,7 +17553,7 @@ function domingosQuantidadeForaDoSugerido(){
     if(indicePlanosGuardados().has(chave))return true;
     try{if(typeof originalEh==='function'&&originalEh(i,dt))return true;}catch(e){}
     try{if(typeof originalFixa==='function'&&originalFixa(i,dt))return true;}catch(e){}
-    if(f&&dt.getDay()>=1&&dt.getDay()<=6&&Number(f.folgaFixa)===dt.getDay())return true;
+    if(f&&!semFolgaFixa5x2(f,dt)&&dt.getDay()>=1&&dt.getDay()<=6&&Number(f.folgaFixa)===dt.getDay())return true;
     const m=dataHojeMes(),fer=feriadosAtuais(),tf=trabalhoFeriadoAtual();
     if(m&&dt.getMonth()===m.mes&&dt.getFullYear()===m.ano&&fer[dt.getDate()]&&!(tf[dt.getDate()]||[]).map(Number).includes(Number(i)))return true;
     try{if(typeof originalComp==='function'&&originalComp(i,dt))return true;}catch(e){}
@@ -17544,15 +17594,6 @@ function domingosQuantidadeForaDoSugerido(){
     if(typeof v292ContextoTeste!=='undefined'&&v292ContextoTeste){ const c=v292ContextoTeste; return dt.getFullYear()===c.ano&&dt.getMonth()===c.mes&&!!c.feriados[dt.getDate()]&&!(c.trabalhoFeriado[dt.getDate()]||[]).map(Number).includes(Number(i)); }
     const m=dataHojeMes(),fer=feriadosAtuais(),tf=trabalhoFeriadoAtual();
     return !!(m&&dt.getMonth()===m.mes&&dt.getFullYear()===m.ano&&fer[dt.getDate()]&&!(tf[dt.getDate()]||[]).map(Number).includes(Number(i)));
-  }
-  // V323: dia da 2ª folga fixa (5×2) nesta semana, se puder ser folga (não é descanso já marcado nem feriado trabalhado).
-  function folga2Data(i,sem){
-    if(typeof v292ContextoTeste!=='undefined'&&v292ContextoTeste) return null;
-    const api=window.v323Folga2, f=equipeAtual()[i]; if(!api||!f) return null; const dia=Number(api.dia(f)); if(!(dia>=1&&dia<=6)) return null;
-    const dt=sem.find(d=>d.getDay()===dia); if(!dt||!dataGerenciada(dt)||descansoExistente(i,dt)) return null;
-    const m=dataHojeMes(),fer=feriadosAtuais(),tf=trabalhoFeriadoAtual();
-    if(m&&dt.getMonth()===m.mes&&dt.getFullYear()===m.ano&&fer[dt.getDate()]&&(tf[dt.getDate()]||[]).map(Number).includes(Number(i))) return null;
-    return dt;
   }
   function ehCompensatoria(i,dt){
     const k=dataKey(dt);
@@ -17598,13 +17639,15 @@ function domingosQuantidadeForaDoSugerido(){
   }
   function pontuar(i,dt,carga,pessoaDesignadas){
     const dia=dt.getDay(),preferencia=dia>=1&&dia<=4?100:dia===5?45:10;
-    const f=equipeAtual()[i],fixa=Number(f?.folgaFixa);
+    const f=equipeAtual()[i],fixa=semFolgaFixa5x2(f,dt)?-1:Number(f?.folgaFixa);
     const perto=fixa>=1&&fixa<=6?Math.min(Math.abs(fixa-dia),7-Math.abs(fixa-dia)):0;
     let corrida=0;
     for(let k=1;k<=7;k++){const p=new Date(dt);p.setDate(dt.getDate()-k);if(descansoExistente(i,p)||pessoaDesignadas.has(dataKey(p)))break;corrida++;}
     const urgencia=corrida>=5?2200+corrida*20:corrida*8;
     const demanda=cfg.folgaMoavi?(vendaForte(dt)?-400:120):0;   // V365: na venda forte (28→07) evita folga; na fraca (08→27) prefere. Não quebra o limite de dias seguidos (urgência domina).
-    return preferencia+urgencia+demanda-(carga[dataKey(dt)]||0)*12-perto*3-dt.getDate()/10000;
+    // V366: desempate variável por pessoa e data, sem sobrepor cobertura.
+    let sorteio=0;for(const c of funcionarioChave(f,i)+'|'+dataKey(dt))sorteio=Math.imul(sorteio^c.charCodeAt(0),16777619);
+    return preferencia+urgencia+demanda-(carga[dataKey(dt)]||0)*12-perto*3+(sorteio>>>0)/4294967296/1000;
   }
   function custoCombinacao(i,base,datas,carga,pessoaDesignadas){
     const todas=[...base,...datas].map(dataDe).filter(Boolean);let adj=0;
@@ -17653,7 +17696,6 @@ function domingosQuantidadeForaDoSugerido(){
         if(selecionadas.size!==alvo&&!herdada){
           selecionadas=new Set();
           const existentes=sem.filter(dt=>dt.getDay()>=1&&dt.getDay()<=6&&dataGerenciada(dt)&&descansoExistente(i,dt)&&!ehCompensatoria(i,dt)&&!feriadoDeFolga(i,dt)).sort((a,b)=>pontuar(i,b,carga,pessoaDesignadas)-pontuar(i,a,carga,pessoaDesignadas));   // V321/V201: o feriado de folga é descanso a mais (Lei 605, art. 1º), não é 1 das 2 folgas da semana
-          { const d2=alvo>=2?folga2Data(i,sem):null; if(d2&&!existentes.some(x=>dataKey(x)===dataKey(d2))) existentes.splice(Math.min(1,existentes.length),0,d2); }   // V323: domingo trabalhado → 1ª + 2ª folga fixa
           existentes.slice(0,alvo).forEach(dt=>selecionadas.add(dataKey(dt)));
           const escolha=escolherFolgas(i,sem,selecionadas,alvo,pessoaDesignadas,carga);
           if(!escolha)erros.push(`${f?.nome||'Pessoa '+(i+1)}: não encontrei ${cctMensal?'uma':'duas'} folga(s) possíveis na semana de ${inicio}.`);
@@ -17667,7 +17709,7 @@ function domingosQuantidadeForaDoSugerido(){
         semanasPessoa.push({inicio,fim:dataKey(sem[6]),regime:'5x2',folgas,designadas:folgas.slice(),modoFolga,consecutivas,alvo,domingoFolga:domingoDeFolga(i,sem),cctMensal:!!cctMensal});
         if((!cctMensal&&(folgas.length<alvo||folgas.length>3))||(cctMensal&&folgas.length<1))erros.push(`${f?.nome||'Pessoa '+(i+1)}: a semana de ${inicio} ficou com ${folgas.length} folga(s), mas a regra escolhida não foi atendida.`);
       });
-      pessoas[String(i)]={chave,nome:String(f?.nome||''),matricula:String(f?.matricula||''),folgas:Array.from(pessoaDesignadas).sort(),semanas:semanasPessoa};
+      pessoas[String(i)]={chave,nome:String(f?.nome||''),matricula:String(f?.matricula||''),folgaFixa:f?.folgaPendente||f?.folgaFixa==null||f.folgaFixa===''?null:Number(f.folgaFixa),folgas:Array.from(pessoaDesignadas).sort(),semanas:semanasPessoa};
     });
     const plano={schema:2,regime:'5x2',corte5x2:CORTE,periodo:periodoChave(),domingoPolicy:SETORES?'existente':'2x1',cctMensal:!!cctMensal,pessoas,designadas,semanas:semanas.map(sem=>({inicio:dataKey(sem[0]),fim:dataKey(sem[6]),regime:semanaTem5x2(sem)?'5x2':'6x1'})),erros};
     memoDescanso=null;plano.parametros=copia(REGIMES);plano.adicionadas=copia(designadas);plano.auditoria=auditar(plano);return plano;
@@ -17755,7 +17797,7 @@ function domingosQuantidadeForaDoSugerido(){
     const a=extra||planoAtual?.auditoria||ultimaAuditoria;
     let texto=geracaoPendente?'⚠️ Você mudou a opção. Gere a escala novamente antes de conferir ou guardar.':(mesTem5x2()?(a?.erros?.length?`⚠️ O plano foi recusado: ${a.erros.length} aviso(s) para revisar.`:(planoAtual?'✅ Plano 5×2 pronto: 2 descansos por semana (o domingo de folga conta como 1).':'Depois de tocar em “Gerar escala”, o app monta 2 descansos por semana (o domingo de folga conta como 1), em dias separados quando possível.')):'O motor 6×1 continua valendo até 13/12/2026.');
     if(a?.erros?.length&&!geracaoPendente)texto=`⚠️ O plano foi recusado: ${a.erros.slice(0,2).join(' · ')}`;
-    box.innerHTML=`<b>📅 Folgas do 5×2</b><br><small>${texto}</small><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}CctMensal" type="checkbox" aria-label="Compensação mensal autorizada por CCT" style="width:18px;height:18px;accent-color:var(--brand)"><span>Compensação mensal (somente com CCT)<br><small id="${PREFIX}CctAviso" style="font-weight:400">Use somente se houver CCT aprovada. Ao mudar, gere a escala de novo.</small></span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}FolgaMoavi" type="checkbox" aria-label="Motor de folgas automático estilo Moavi" style="width:18px;height:18px;accent-color:var(--brand)"><span>⚗️ Distribuição de folgas automática (venda forte 28→07) — experimental<br><small style="font-weight:400">Ligada, o motor prioriza as folgas na venda fraca (dias 08 a 27) e mantém a venda forte (28 ao 07) coberta, respeitando a folga fixa. Confira antes de usar na escala real. Ao mudar, gere de novo.</small></span></label>`;
+    box.innerHTML=`<b>📅 Folgas do 5×2</b><br><small>${texto}</small><p style="margin:6px 0;font-size:12px">Escolha até uma folga fixa em Equipe. Sem dia fixo, o app distribui os descansos conforme a cobertura.</p><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}CctMensal" type="checkbox" aria-label="Compensação mensal autorizada por CCT" style="width:18px;height:18px;accent-color:var(--brand)"><span>Compensação mensal (somente com CCT)<br><small id="${PREFIX}CctAviso" style="font-weight:400">Use somente se houver CCT aprovada. Ao mudar, gere a escala de novo.</small></span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}FolgaMoavi" type="checkbox" aria-label="Motor de folgas automático estilo Moavi" style="width:18px;height:18px;accent-color:var(--brand)"><span>⚗️ Distribuição de folgas automática (venda forte 28→07) — experimental<br><small style="font-weight:400">Ligada, o motor prioriza as folgas na venda fraca (dias 08 a 27) e mantém a venda forte (28 ao 07) coberta, respeitando a folga fixa. Confira antes de usar na escala real. Ao mudar, gere de novo.</small></span></label>`;
     const cb=document.getElementById(PREFIX+'CctMensal');if(cb){cb.checked=!!cfg.cctMensal;cb.onchange=()=>{cfg.cctMensal=!!cb.checked;salvarCfg();invalidar();window.showToast?.(cfg.cctMensal?'CCT ligada. Gere a escala de novo.':'CCT desligada. Gere a escala de novo.','info',true);};}
     const cbM=document.getElementById(PREFIX+'FolgaMoavi');if(cbM){cbM.checked=!!cfg.folgaMoavi;cbM.onchange=()=>{cfg.folgaMoavi=!!cbM.checked;salvarCfg();invalidar();window.showToast?.(cfg.folgaMoavi?'Distribuição automática ligada. Gere a escala de novo.':'Distribuição automática desligada. Gere a escala de novo.','info',true);};}
     if(extra){let p=document.getElementById(PREFIX+'Motor5x2Extra');if(!p){p=document.createElement('div');p.id=PREFIX+'Motor5x2Extra';box.appendChild(p);}p.innerHTML=extra;}
@@ -17785,7 +17827,7 @@ function domingosQuantidadeForaDoSugerido(){
   if(typeof originalGerar==='function')window[gerador]=function(...args){limpar();const r=originalGerar.apply(this,args);try{const modoManual=!SETORES&&['manual','misto'].includes(window.v167Api?.modo?.());if(!modoManual){const t0=Date.now(),esperar=()=>{const ov=document.getElementById('v45Progress');if(ov&&!ov.hidden&&Date.now()-t0<120000)return setTimeout(esperar,60);try{depoisDeGerar();}catch(e){console.error('[5×2] erro no planejamento',e);window.showToast?.('O motor 5×2 não conseguiu distribuir todas as folgas. Confira os avisos.','warn',true);}};setTimeout(esperar,60);}}catch(e){ // V303: o Gerar do Setores roda depois (setTimeout); o plano espera os domingos ficarem prontos
         console.error('[5×2] erro no planejamento',e);window.showToast?.('O motor 5×2 não conseguiu distribuir todas as folgas. Confira os avisos.','warn',true);}return r;};
   const restaurar=window.v290RestaurarProjeto||window.v147RestaurarProjeto||window.restaurarProjeto;
-  if(typeof restaurar==='function'){const restaurarComMotor=function(p){const r=restaurar.apply(this,arguments);const c=p?.config?.motor5x2||p?.motor5x2||p?.resultado?.motorPolicy;if(c&&typeof c==='object'){cfg={v:1,cctMensal:c.cctMensal===true,folgaMoavi:cfg.folgaMoavi===true};salvarCfg();}const saved=p?.resultado?.motor5x2||p?.resultado?.estadoFinalMes?.motor5x2||p?.config?.motor5x2?.plano;if(saved&&auditar(saved).erros.length===0)aplicar(saved);else if(saved){ultimaAuditoria=auditar(saved);limpar();renderStatus(ultimaAuditoria);}else limpar();renderStatus();return r;};window.v290RestaurarProjeto=restaurarComMotor;window.restaurarProjeto=restaurarComMotor;}
+  if(typeof restaurar==='function'){const restaurarComMotor=function(p){const r=restaurar.apply(this,arguments);const c=p?.config?.motor5x2||p?.motor5x2||p?.resultado?.motorPolicy;if(c&&typeof c==='object'){cfg={v:1,cctMensal:c.cctMensal===true,folgaMoavi:typeof c.folgaMoavi==='boolean'?c.folgaMoavi:cfg.folgaMoavi===true};salvarCfg();}const saved=p?.resultado?.motor5x2||p?.resultado?.estadoFinalMes?.motor5x2||p?.config?.motor5x2?.plano;if(saved&&auditar(saved).erros.length===0)aplicar(saved);else if(saved){ultimaAuditoria=auditar(saved);limpar();renderStatus(ultimaAuditoria);}else limpar();renderStatus();return r;};window.v290RestaurarProjeto=restaurarComMotor;window.restaurarProjeto=restaurarComMotor;}
   ['mes','ano'].forEach(id=>document.getElementById(id)?.addEventListener('change',()=>{persistidosCache=null;persistidosAssinatura='';limpar();}));
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>renderStatus(),{once:true});else renderStatus();
 })();
@@ -18628,13 +18670,7 @@ function domingosQuantidadeForaDoSugerido(){
       $i('v323Voltar').onclick=fechar; };
     document.body.appendChild(j); desenhar();
   }
-  // Antes de gerar um mês com 5×2: todos precisam da 2ª folga fixa.
-  document.addEventListener('click',e=>{ if(!e.target.closest?.('#btnGerar')) return; if(!mesUsa5x2()||!faltam().length) return; e.preventDefault(); e.stopImmediatePropagation(); abrir(true); },true);
-  // Ao escolher 5×2 no quadro do modelo, já pede a 2ª folga.
-  document.addEventListener('click',e=>{ const b=e.target.closest?.('#v322Modelo [data-v322="5x2"]'); if(!b) return; setTimeout(()=>{ if(faltam().length) abrir(false); },0); });
-  // Editar equipe: botão para ver e mudar a 2ª folga fixa.
-  function botaoEditor(){ const add=$i('btnAdicionarFuncionario'); if(!add||$i('v323BtnEditor')) return; const b=document.createElement('button'); b.type='button'; b.className='btn secondary'; b.id='v323BtnEditor'; b.textContent='📅 2ª folga fixa (5×2)'; b.style.marginLeft='6px'; b.onclick=()=>abrir(false); add.after(b); }
-  botaoEditor(); setTimeout(botaoEditor,800);
+  // V366: sem janela de 2ª folga. A API antiga fica para leitura de históricos.
   window.v323Folga2={dia,definir,faltam,sugerir,abrir,mesUsa5x2};
 })();
 </script>
@@ -19305,9 +19341,24 @@ window.v341Regime=(function(){
   }catch(e){}
 })();
 </script>
+<script>
+// V366: Gabriel explica a escolha; as datas vêm da escala gerada.
+(function(){
+  const chat=window.v265Chat, anterior=chat?.responder;
+  if(!anterior)return;
+  chat.responder=function(texto){
+    const q=String(texto||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const regra=/sem (um )?(dia fixo|folga fixa)|nao (escolh\w*|defin\w*|marc\w*)|automatic\w*|aleatori\w*|segunda folga|2[ªa]? folga|duas folgas/.test(q);
+    if(regra&&/\b(folga[s]?|dia fixo)\b/.test(q)&&!/\b(lei|clt|portaria|salario|direito)\b/.test(q)&&!(/6\s*[x×]\s*1/.test(q)&&!/5\s*[x×]\s*2/.test(q)))
+      return 'No <b>5×2 do Setores</b>, escolha até uma folga fixa. Sem dia fixo, o motor distribui os descansos conforme a cobertura da loja. Se houver dia fixo, o motor escolhe somente os demais descansos. O domingo de folga conta como um deles. Veja as datas na escala gerada.';
+    return anterior.call(this,texto);
+  };
+  if(window.v270Gabriel)window.v270Gabriel.responder=chat.responder;
+})();
+</script>
 <!-- camada de sync: adaptador do app (define ANTES do módulo) -->
 <script>
-window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v147RestaurarProjeto) throw new Error('restauração indisponível'); return window.v147RestaurarProjeto(p); } };
+window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaurar=window.v290RestaurarProjeto||window.v147RestaurarProjeto; if(!restaurar)throw new Error('restauração indisponível'); const r=restaurar(p); window.v324Historico?.restore?.(); return r; } };
 </script>
 <!-- ===== Camada de sincronização na nuvem (Supabase) — offline-first, aditiva =====
      Novidade desta versão. NÃO muda a escala, o motor, o histórico em JSON nem o uso offline.
@@ -19343,11 +19394,24 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v1
     return d;
   }
 
-  var ST = { supa:null, carregando:null, user:null, loja: jget(LSK_META) };
+  var ST = { supa:null, carregando:null, user:null, loja: jget(LSK_META), fpre:null };
+  var filaEmEnvio=null;
+  function limparFilialFPRE(){ ST.fpre=null; if(modal)modal.querySelector('#syncListaWrap')?.replaceChildren(); }
+  function usarFilialFPRE(r){if(r?.status==='valido'&&r.loja&&r.usuario)ST.fpre=r;}
+  async function validarFPRE(filial,matriculas){
+    if(!navigator.onLine)return {status:'indisponivel'};
+    try{const c=await carregarSupa(), {data:u}=await c.auth.getUser();
+      if(!u?.user?.id)return {status:'sem-autorizacao'};
+      const {data,error}=await c.rpc('validar_fpre815_setores',{p_filial:filial,p_matriculas:matriculas});
+      if(error||!data)return {status:'indisponivel'};
+      if(data.status==='valido'&&data.loja_id)return {status:'valido',filial,loja:data.loja_id,usuario:u.user.id,matriculas};
+      return {status:data.status};
+    }catch(e){return {status:'indisponivel'};}
+  }
 
   // ---- fila offline: chave local = app|setor|ano-mes (sem loja, p/ gravar antes do login) ----
   function filaLer(){ return jget(LSK_FILA) || {}; }
-  function filaGravar(o){ jset(LSK_FILA, o); atualizarBadge(); }
+  function filaGravar(o){ if(!jset(LSK_FILA,o))throw new Error('fila indisponível'); atualizarBadge(); }
   function filaCount(){ return Object.keys(filaLer()).length; }
   function filaAdd(item){ var f = filaLer(); f[item.localKey] = item; filaGravar(f); }
   function filaDel(localKey){ var f = filaLer(); if(f[localKey]){ delete f[localKey]; filaGravar(f); } }
@@ -19359,10 +19423,18 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v1
     try{
       if(!item || !item.payload || !item.ano || !item.mes) return;
       var setor = item.setor ? String(item.setor) : '';
-      var localKey = APP + '|' + setor + '|' + item.ano + '-' + item.mes;
+      const fpre=ST.fpre;
+      if(item.payload?.system==='SETORES'){
+        if(!fpre||item.payload.config?.filialFPRE!==fpre.filial)return false;
+        const norm=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
+        const permitidas=new Set(fpre.matriculas.map(norm));
+        const pessoas=[...(item.payload.equipe?.todas||[]),...(item.payload.equipe?.atual||[])];
+        if(!pessoas.length||pessoas.some(p=>!permitidas.has(norm(p.matricula))))return false;
+      }
+      var localKey = APP + '|' + (fpre?fpre.loja+'|':'') + setor + '|' + item.ano + '-' + item.mes;
       filaAdd({ localKey:localKey, setor:(setor||null), ano:Number(item.ano), mes:Number(item.mes),
-                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:Date.now() });
-      flush({ silencioso:true });                 // tenta já, se der (logado + online)
+                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:Date.now(), loja:fpre?.loja, usuario:fpre?.usuario });
+      flush({ silencioso:true }); return true;                 // tenta já, se der (logado + online)
     }catch(e){}
   }
 
@@ -19396,22 +19468,31 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v1
 
   // ---- enviar a fila (idempotente no servidor via RPC salvar_escala) ----
   function flush(opts){
+    const anterior=filaEmEnvio||Promise.resolve();
+    const atual=anterior.catch(()=>{}).then(()=>enviarFila(opts));
+    filaEmEnvio=atual; atual.finally(()=>{if(filaEmEnvio===atual)filaEmEnvio=null;}); return atual;
+  }
+  function enviarFila(opts){
     opts = opts || {};
     if(filaCount() === 0) return Promise.resolve({ enviados:0 });
-    if(!navigator.onLine || !ST.loja || !ST.loja.id){ return Promise.resolve({ enviados:0, motivo:'sem-rede-ou-loja' }); }
+    const fpre=ST.fpre;
+    if(!navigator.onLine||!fpre){ return Promise.resolve({ enviados:0, motivo:'sem-rede-ou-loja-validada' }); }
     return carregarSupa().then(function(c){
       return c.auth.getUser().then(function(u){
-        if(!u || !u.data || !u.data.user){ return { enviados:0, motivo:'deslogado' }; }
-        var itens = filaLer(), chaves = Object.keys(itens), enviados = 0, i = 0;
+        if(u?.data?.user?.id!==fpre.usuario||ST.fpre!==fpre){ return { enviados:0, motivo:'deslogado' }; }
+        var itens = filaLer(), chaves = Object.keys(itens).filter(k=>itens[k].loja===fpre.loja&&itens[k].usuario===fpre.usuario), enviados = 0, i = 0;
         function passo(){
           if(i >= chaves.length){ if(!opts.silencioso) toast('☁️ Histórico sincronizado na nuvem ('+enviados+').'); atualizarBadge(); return { enviados:enviados }; }
           var k = chaves[i++], it = itens[k];
-          var id = APP + '|' + ST.loja.id + '|' + (it.setor||'') + '|' + it.ano + '-' + it.mes;
-          return c.rpc('salvar_escala', { p_id:id, p_loja_id:ST.loja.id, p_app:APP, p_setor:it.setor,
+          if(ST.fpre!==fpre)return {enviados:enviados,motivo:'mudou-filial'};
+          var id = APP + '|' + fpre.loja + '|' + (it.setor||'') + '|' + it.ano + '-' + it.mes;
+          return c.rpc('salvar_escala', { p_id:id, p_loja_id:fpre.loja, p_app:APP, p_setor:it.setor,
                     p_ano:it.ano, p_mes:it.mes, p_payload:it.payload, p_versao:it.versao, p_device:it.device })
             .then(function(r){
               if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
-              filaDel(k); enviados++; return passo();
+              if(filaLer()[k]?.at===it.at)filaDel(k);
+              if(ST.fpre===fpre&&it.payload?.system==='SETORES'){window.v217MarcarGuardado?.(it.payload); if(opts.silencioso)toast('Histórico confirmado na nuvem.');}
+              enviados++; return passo();
             });
         }
         return passo();
@@ -19421,10 +19502,15 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v1
 
   // ---- puxar da nuvem: lista os meses guardados da loja ----
   function puxar(){
-    return carregarSupa().then(function(c){
-      return c.from('escala_historico').select('id,setor,ano,mes,payload,updated_at')
-        .eq('app', APP).order('ano',{ascending:false}).order('mes',{ascending:false})
-        .then(function(r){ if(r.error) throw r.error; return r.data || []; });
+    const fpre=ST.fpre;
+    if(!fpre)return Promise.reject(new Error('Importe uma FPRE815 validada para abrir o histórico da filial.'));
+    return carregarSupa().then(async c=>{
+      const {data:u}=await c.auth.getUser();
+      if(u?.user?.id!==fpre.usuario||ST.fpre!==fpre)throw new Error('Valide novamente a planilha.');
+      const {data,error}=await c.from('escala_historico').select('id,setor,ano,mes,payload,updated_at')
+        .eq('app',APP).eq('loja_id',fpre.loja).order('ano',{ascending:false}).order('mes',{ascending:false});
+      if(error||ST.fpre!==fpre)throw new Error('O histórico desta filial não pôde ser aberto.');
+      return data||[];
     });
   }
 
@@ -19459,7 +19545,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v1
   }
   function sair(){
     return carregarSupa().then(function(c){
-      return c.auth.signOut().then(function(){ ST.user=null; ST.loja=null; lsDel(LSK_META); });
+      return c.auth.signOut().then(function(){ ST.user=null; ST.loja=null; limparFilialFPRE(); lsDel(LSK_META); });
     });
   }
 
@@ -19593,6 +19679,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v1
   }
 
   function mostrarLista(rows){
+    const contexto=ST.fpre;
     var wrap = modal.querySelector('#syncListaWrap'); if(!wrap) return;
     if(!rows.length){ wrap.innerHTML = '<div class="st">Nenhum mês guardado na nuvem ainda.</div>'; return; }
     var html = '<div class="lista">';
@@ -19604,6 +19691,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v1
     wrap.innerHTML = html;
     wrap.querySelectorAll('[data-ab]').forEach(function(b){
       b.onclick = function(){
+        if(!contexto||ST.fpre!==contexto){setErr('Valide novamente a planilha da filial.');return;}
         var r = rows[Number(b.getAttribute('data-ab'))];
         try{ AD.restaurar(r.payload); fechar(); toast('📂 Histórico aberto da nuvem.'); }
         catch(e){ setErr('Não abriu: '+(e&&e.message||e)); }
@@ -19635,7 +19723,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ if(!window.v1
   window.addEventListener('online', function(){ flush({silencioso:true}); });
 
   // API pública (usada pelo app no "Guardar histórico" e pelos testes)
-  window.escalaSync = { capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
+  window.escalaSync = { validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
 })();
 </script>
