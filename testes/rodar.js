@@ -208,7 +208,8 @@ async function testarSetores(browser){
     ok(/ok/.test(await lembrete()), 'lembrete mostra “guardado” depois de guardar');
 
     // relatório do ano (V217): escala da tela + o arquivo guardado
-    await p.click('#btnMenu'); await p.waitForTimeout(300); await p.click('#menuRelatorioAno'); await p.waitForTimeout(500);
+    if(!await p.locator('#menuRelatorioAno').isVisible()) await p.click('#btnMenu');
+    await p.click('#menuRelatorioAno'); await p.waitForTimeout(500);
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#v217RelJuntar')]); await fc.setFiles(arqHist); await p.waitForTimeout(800);
     const rel = await p.evaluate(() => ({ linhas: document.querySelectorAll('.v217-rel-corpo tbody tr').length, tot: [...document.querySelectorAll('.v217-rel-corpo tbody tr')].reduce((n, tr) => n + Number(tr.querySelector('td.tot')?.textContent || 0), 0) }));
     const esperado = await p.evaluate(() => Object.values(trabalhoDomingo).reduce((n, a) => n + new Set(a).size, 0));
