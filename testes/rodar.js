@@ -58,9 +58,10 @@ async function guardarHistoricoNoTeste(p, acionar, timeout=15000){
     window.supabase={createClient:()=>({
       auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user}}})},
       rpc:async(nome,args)=>{
+        if(nome==='estado_fpre815_setores'&&args.p_filial==='05')return {data:{status:'base-existente'}};
         if(nome==='validar_fpre815_setores'&&args.p_filial==='05'&&args.p_matriculas.length)
           return {data:{status:'valido',loja_id:'filial-ficticia-05'}};
-        if(nome==='salvar_escala'&&args.p_loja_id==='filial-ficticia-05'&&args.p_app==='setores'){
+        if(nome==='salvar_escala_setores'&&args.p_loja_id==='filial-ficticia-05'&&args.p_app==='setores'){
           window.__historicosServidorTeste.push(args);
           return {data:{status:'criado'}};
         }
@@ -74,9 +75,15 @@ async function guardarHistoricoNoTeste(p, acionar, timeout=15000){
   try{
     const anterior=await p.evaluate(async()=>{
       const matr=[...new Set([...(todasEquipes||[]),...(equipe||[])].map(f=>f.matricula).filter(Boolean))];
-      const r=await window.escalaSync.validarFPRE('05',matr);
-      if(r.status!=='valido')throw Error('Não foi possível vincular a filial fictícia: '+r.status);
-      window.escalaSync.usarFilialFPRE(r);
+      if(window.escalaSync.registrarImportacaoFPRE&&window.escalaSync.liberarSalvamentoFPRE){
+        window.escalaSync.registrarImportacaoFPRE('05',matr);
+        window.escalaSync.pedirCodigoFPRE=async()=>true;
+        await window.escalaSync.estadoFPRE('05'); // carrega somente o cliente fictício
+      }else{
+        const r=await window.escalaSync.validarFPRE('05',matr);
+        if(r.status!=='valido')throw Error('Não foi possível vincular a filial fictícia: '+r.status);
+        window.escalaSync.usarFilialFPRE(r);
+      }
       return window.__historicosServidorTeste.length;
     });
     await acionar();

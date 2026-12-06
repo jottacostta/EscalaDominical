@@ -16,8 +16,8 @@ const contexto=()=>{
     setTimeout(){},localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},
     escalaSyncAdapter:{app:'setores'},showToast(m){avisos.push(m)},addEventListener(){},
     supa:{
-      auth:{getUser:async()=>({data:{user}})},
-      rpc:(nome,p)=>{rpc.push([nome,p]);if(nome==='estado_fpre815_setores')return Promise.resolve({data:{status:ctx.estadoFPRE}});if(nome==='validar_fpre815_setores'||nome==='iniciar_fpre815_setores')return Promise.resolve({data:resposta});return new Promise(resolve=>requisicoes.push(resolve));},
+      auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:ctx.temSessao?{user}:null}}),signInAnonymously:async()=>{ctx.temSessao=true;return {data:{session:{user}}};}},
+      rpc:(nome,p)=>{rpc.push([nome,p]);if(nome==='resgatar_codigo_setores')return Promise.resolve({data:{status:p.p_escopo==='05'||p.p_escopo==='5'?'valido':'codigo-invalido'}});if(nome==='estado_fpre815_setores')return Promise.resolve({data:{status:ctx.estadoFPRE}});if(nome==='validar_fpre815_setores'||nome==='iniciar_fpre815_setores')return Promise.resolve({data:resposta});return new Promise(resolve=>requisicoes.push(resolve));},
       from:table=>({select:columns=>({eq:(field,value)=>{
         filtros.push([table,field,value]);
         return {eq:(field,value)=>{filtros.push([table,field,value]);return {order:()=>({order:()=>Promise.resolve({data:[]})})};}};
@@ -28,7 +28,7 @@ const contexto=()=>{
   const sync=scripts.find(s=>s.includes('var LSK_FILA')&&s.includes('function validarFPRE'));
   assert.ok(sync);
   vm.runInContext(sync.replace('var ST = { supa:null,','var ST = { supa:window.supa,')
-    .replace('window.escalaSync = { estadoFPRE,','window.escalaSync = { puxar, estadoFPRE,'),ctx);
+    .replace('window.escalaSync = { estadoFPRE,','window.escalaSync = { puxar, resgatarCodigo, estadoFPRE,'),ctx);
   vm.runInContext(select('  function filialDoRelatorio(', '  function analisar(linhas){'),ctx);
   return ctx;
 };
@@ -36,7 +36,7 @@ const linha=id=>({A:'01.02.03 , TESTE, FL '+id+' - GERENCIA'});
 const fpre={A:'FPRE815.COL - 02/12/2026 - 09:41:51'};
 test('sintaxe e cópia do Setores; Encarregados não recebe o fluxo novo',()=>{
   scripts.forEach((s,i)=>new vm.Script(s,{filename:'inline-'+i}));
-  assert.equal(html,read('Escala_de_Setores_V369.html'));
+  assert.equal(html,read('Escala_de_Setores_V370.html'));
   assert.doesNotMatch(originalEnc,/validar_fpre815_setores/);
 });
 test('código de filial vem de todos os marcadores estruturais',()=>{
@@ -55,24 +55,20 @@ test('sem validação não abre histórico; após validação só consulta a loj
   api.limparFilialFPRE();
   await assert.rejects(api.puxar(),/Importe uma FPRE815/);
 });
-test('arquivo incompatível e matrículas pendentes não seguem para aplicação',async()=>{
+test('a importação confere o formato sem chamar a nuvem, mesmo com filial indicada',async()=>{
   const c=contexto(),an={codigoFilial:'05',pessoas:[{mat:'000101'}],foraDasAreas:[]};
-  c.resposta.status='filial-invalida';
-  await assert.rejects(c.conferirFPRE(an,c.iniciarLeituraFPRE()),/não corresponde à filial 05/);
-  c.resposta.status='revisao-necessaria';
-  await assert.rejects(c.conferirFPRE(an,c.iniciarLeituraFPRE()),/dados da filial a conferir/);
-  assert.equal(c.escalaSync.filialFPRE(),null);
+  assert.equal(await c.conferirFPRE(an,c.iniciarLeituraFPRE()),true);
+  assert.equal(c.rpc.length,0);
+  await assert.rejects(c.conferirFPRE({...an,pessoas:[{mat:'xyz'}]},c.iniciarLeituraFPRE()),/ler as matrículas/);
 });
-test('resposta antiga não confirma a nova planilha; conteúdo de outra equipe não é enviado',async()=>{
+test('uma importação antiga não substitui a nova e equipe divergente não entra na fila',async()=>{
   const c=contexto(),api=c.escalaSync,an={codigoFilial:'05',pessoas:[{mat:'000505'}],foraDasAreas:[]};
-  const p=c.conferirFPRE(an,c.iniciarLeituraFPRE());
-  c.iniciarLeituraFPRE();
-  assert.equal(await p,false);
-  api.usarFilialFPRE(await api.validarFPRE('05',['000505']));
+  const id=c.iniciarLeituraFPRE();c.iniciarLeituraFPRE();
+  assert.equal(await c.conferirFPRE(an,id),false);
+  await api.usarFilialFPRE(await api.validarFPRE('05',['000505']));
   const item={ano:2026,mes:12,setor:'TESTE',payload:{system:'SETORES',config:{filialFPRE:'05'},equipe:{atual:[{matricula:'000101'}]}}};
   assert.equal(api.capturar(item),false);
   assert.equal(api.filaCount(),0);
-  assert.equal(c.rpc.filter(x=>x[0]==='salvar_escala').length,0);
 });
 
 test('uma ou nenhuma folga fixa: domingo conta e a antiga segunda fixa não manda no motor',()=>{
@@ -244,33 +240,42 @@ test('6+3 oficial depende da marcação no mês, filial e setor; histórico pres
 });
 
 
-test('primeira importação pergunta e não transmite matrículas quando o gestor recusa',async()=>{
-  const c=contexto(),an={codigoFilial:'05',pessoas:[{mat:'000505'}],foraDasAreas:[]};
-  c.estadoFPRE='primeiro-historico';
-  assert.equal(await c.conferirFPRE(an,c.iniciarLeituraFPRE()),true);
-  assert.equal(c.pergunta,1);
-  assert.deepEqual(JSON.parse(JSON.stringify(c.rpc)),[['estado_fpre815_setores',{p_filial:'05'}]]);
-  c.escalaSync.usarFilialLocalFPRE('05');
-  assert.equal(c.escalaSync.filialLocalFPRE(),'05');
-  assert.equal(c.escalaSync.filialFPRE(),null);
-  assert.equal(c.escalaSync.capturar({ano:2027,mes:1,payload:{system:'SETORES',config:{filialFPRE:'05'}}}),false);
-  assert.equal(c.escalaSync.filaCount(),0);
+test('cancelar a janela de código deixa a importação no aparelho sem fila',async()=>{
+  const c=contexto(),api=c.escalaSync;api.registrarImportacaoFPRE('05',['000505']);
+  api.pedirCodigoFPRE=async()=>false;
+  assert.equal(await api.liberarSalvamentoFPRE(api.importacaoFPRE()),false);
+  assert.equal(api.filialLocalFPRE(),'05');
+  assert.equal(api.filialFPRE(),null);
+  assert.equal(c.rpc.length,0);
+  assert.equal(api.filaCount(),0);
 });
-test('primeiro histórico confirmado envia apenas matrículas; leitura automática não cria',async()=>{
-  const c=contexto(),an={codigoFilial:'05',pessoas:[{mat:'000505',nome:'Pessoa Fictícia'}],foraDasAreas:[]};
-  c.estadoFPRE='primeiro-historico';c.confirmar=true;
-  assert.equal(await c.conferirFPRE(an,c.iniciarLeituraFPRE(),false),true);
-  assert.equal(c.pergunta,0);
-  assert.equal(c.rpc.length,1);
-  assert.equal(await c.conferirFPRE(an,c.iniciarLeituraFPRE()),true);
+test('primeiro salvamento autoriza código, pergunta e só envia matrículas após consentimento',async()=>{
+  const c=contexto(),api=c.escalaSync;api.registrarImportacaoFPRE('05',['000505']);
+  c.estadoFPRE='primeiro-historico';api.pedirCodigoFPRE=async()=>true;
+  assert.equal(await api.liberarSalvamentoFPRE(api.importacaoFPRE()),false);
   assert.equal(c.pergunta,1);
+  assert.equal(c.rpc.length,1);
+  c.confirmar=true;
+  assert.equal(await api.liberarSalvamentoFPRE(api.importacaoFPRE()),true);
   assert.deepEqual(JSON.parse(JSON.stringify(c.rpc.at(-1))),['iniciar_fpre815_setores',{p_filial:'05',p_matriculas:['000505'],p_confirmado:true}]);
 });
-test('sem acesso à filial a importação é local e não tenta abrir ou semear o histórico',async()=>{
-  const c=contexto(),an={codigoFilial:'05',pessoas:[{mat:'000505'}],foraDasAreas:[]};
-  c.estadoFPRE='sem-autorizacao';c.confirmar=true;
-  assert.equal(await c.conferirFPRE(an,c.iniciarLeituraFPRE()),true);
-  assert.equal(c.pergunta,0);
+test('sem acesso à filial ou com matrículas divergentes não ativa a nuvem',async()=>{
+  const c=contexto(),api=c.escalaSync;api.registrarImportacaoFPRE('05',['000505']);
+  c.estadoFPRE='sem-autorizacao';api.pedirCodigoFPRE=async()=>true;
+  assert.equal(await api.liberarSalvamentoFPRE(api.importacaoFPRE()),false);
   assert.equal(c.rpc.length,1);
-  await assert.rejects(c.escalaSync.puxar(),/Importe uma FPRE815/);
+  c.estadoFPRE='base-existente';c.resposta.status='filial-invalida';
+  assert.equal(await api.liberarSalvamentoFPRE(api.importacaoFPRE()),false);
+  await assert.rejects(api.puxar(),/Importe uma FPRE815/);
+});
+
+test('código da filial só é enviado ao RPC após formato válido e nunca vale como chave Admin',async()=>{
+  const c=contexto(),api=c.escalaSync;
+  assert.equal((await api.resgatarCodigo('5','123456')).status,'codigo-invalido');
+  assert.equal(c.temSessao,undefined);
+  assert.equal(c.rpc.length,0);
+  const exemplo='0123456789abcdef0123456789abcdef';
+  assert.equal((await api.resgatarCodigo('5',exemplo)).status,'valido');
+  assert.equal(c.temSessao,true);
+  assert.equal((await api.resgatarCodigo('admin',exemplo)).status,'codigo-invalido');
 });

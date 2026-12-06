@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V369</title>
+<title>Escala de Setores — V370</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V370 [ChatGPT] — CÓDIGO POR FILIAL: o administrador do Validade gera, troca ou revoga o acesso à nuvem. Código de filial vale 1 hora e pode ser compartilhado pelo WhatsApp, sem pedir e-mail.
 V369 [ChatGPT] — PRIMEIRO HISTÓRICO: Gabriel pede autorização para criar a base da filial. Se a pessoa escolher não, a escala e as cópias ficam no aparelho.
 V368 [ChatGPT] — CONFIRMAÇÃO DO 6+3: marcar a opção confirma a validação pelo RH ou pela gerência para aquela filial, setor e mês. A confirmação acompanha a escala no histórico.
 V367 [ChatGPT] — COMPENSAÇÃO NO MOTOR: quando autorizada e necessária, o motor aplica o 6+3 à própria escala. Mantém o 5×2 padrão e guarda cada decisão no histórico.
@@ -3141,7 +3142,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V369 · Primeiro histórico por filial</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V370 · Acesso com código por filial</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3485,7 +3486,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
     <div class="actions">
       <button type="button" class="btn success" id="btnExcel">📊 Baixar planilha Excel</button>
       <button type="button" class="btn" id="btnWhats">📱 Copiar para WhatsApp</button>
-      <button type="button" class="btn secondary" id="btnHistorico">📦 Guardar histórico do mês</button>
+      <button type="button" class="btn secondary" id="btnHistorico">☁️ Salvar na nuvem</button>
     </div>
   </div>
   <section id="v292Manual5x2Area" class="v292-teste-area v292-manual-area gb-sem-icone" aria-labelledby="v292Manual5x2Titulo" data-v273-ignorar style="margin-top:16px">
@@ -10147,26 +10148,38 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     try{ const a=window.v262Assistente?.exportar?.(); if(a) p.assistente=a; }catch(e){}   // V262: o que o Assistente RH aprendeu vai no histórico
     return p;
   }
-  function exportarProjeto(){
-    const p=montarProjeto();
-    try{ const m=window.v273Memoria?.exportar?.(); if(m) p.memoriaGabriel=m; }catch(e){}   // V273: memória do Gabriel vai no histórico (só aqui; o rascunho automático não leva)
-    try{ const r=window.v274Regime?.estado?.(); if(r) p.regime={regime:r.regime,ativo:r.ativo,maxSeguidos:window.v274Regime.maxSeguidos(),vigenciaInicio:r.vigenciaInicio}; }catch(e){}   // V274: só registro do regime do mês
-    const setor=(val('setorSelecionado')||'escala').replace(/[^\\wÀ-ÿ-]+/g,'_');
-    const mes=String((Number(val('mes'))||0)+1).padStart(2,'0');
-    const ano=val('ano')||'projeto';
-    // V366: a cópia de trabalho continua local, mas o histórico oficial exige a nuvem.
-    if(window.motor5x2?.mesTem5x2?.()&&!p.resultado.motor5x2){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
-    const item={setor:val('setorSelecionado')||null,ano:val('ano'),mes:Number(val('mes'))+1,payload:p,versao:p.appVersion};
-    if(window.escalaSync?.filialLocalFPRE?.()){
-      p.config.filialLocalFPRE=window.escalaSync.filialLocalFPRE();
-      baixarJSON(p,`Historico_${setor}_${mes}_${ano}.json`);
-      window.showToast?.('Cópia baixada no aparelho. Nada foi enviado à nuvem.','ok',true);
-    }else if(window.escalaSync?.capturar?.(item)){
-      window.showToast?.('Histórico na fila. Aguarde a confirmação da nuvem.','info',true);
-    }else{
-      window.showToast?.('Histórico não guardado na nuvem. Valide a FPRE815 da filial e tente de novo.','warn',true);
+  async function exportarProjeto(){
+    const sync=window.escalaSync;
+    const antes=montarProjeto(), origem=sync?.importacaoFPRE?.();
+    if(window.motor5x2?.mesTem5x2?.()&&!antes.resultado.motor5x2){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
+    if(!origem){window.showToast?.('Importe a FPRE815 da filial antes de salvar na nuvem.','warn',true);return;}
+    if(!navigator.onLine){baixarCopiaEscalaLocal();return;}
+    if(!await sync.liberarSalvamentoFPRE(origem)){
+      if(sync.importacaoFPRE()===origem){sync.usarFilialLocalFPRE(origem.filial);window.showToast?.('Nada foi enviado. Se quiser, baixe uma cópia neste aparelho.','info',true);}
+      return;
     }
+    const p=montarProjeto();
+    if(sync.importacaoFPRE()!==origem||p.config.setor!==antes.config.setor||p.config.mes!==antes.config.mes||p.config.ano!==antes.config.ano){
+      window.showToast?.('A escala mudou. Confira o mês e salve de novo.','warn',true);return;
+    }
+    completarProjetoParaHistorico(p);
+    const item={setor:p.config.setor||null,ano:p.config.ano,mes:Number(p.config.mes)+1,payload:p,versao:p.appVersion};
+    if(sync.capturar(item))window.showToast?.('Histórico na fila. Aguarde a confirmação da nuvem.','info',true);
+    else window.showToast?.('Não enviado. Confira se todos os funcionários são da filial importada.','warn',true);
   }
+  function completarProjetoParaHistorico(p){
+    try{const m=window.v273Memoria?.exportar?.();if(m)p.memoriaGabriel=m;}catch(e){}
+    try{const r=window.v274Regime?.estado?.();if(r)p.regime={regime:r.regime,ativo:r.ativo,maxSeguidos:window.v274Regime.maxSeguidos(),vigenciaInicio:r.vigenciaInicio};}catch(e){}
+  }
+  function baixarCopiaEscalaLocal(){
+    const p=montarProjeto(),c=p.config;
+    c.filialLocalFPRE=window.escalaSync?.filialLocalFPRE?.()||null;
+    completarProjetoParaHistorico(p);
+    const setor=(c.setor||'escala').replace(/[^\wÀ-ÿ-]+/g,'_');
+    baixarJSON(p,`Historico_${setor}_${String(Number(c.mes)+1).padStart(2,'0')}_${c.ano||'projeto'}.json`);
+    window.showToast?.('Cópia baixada no aparelho. Nada foi enviado à nuvem.','ok',true);
+  }
+  window.baixarCopiaEscalaLocal=baixarCopiaEscalaLocal;
   function restaurarProjeto(p){
     if(!p || p.schema!==PROJECT_SCHEMA || !p.system || p.system!=='SETORES') throw new Error('Arquivo não é um projeto JSON compatível com Escala de Setores.');
     const c=p.config||{}, e=p.equipe||{}, pl=p.planejamento||{}, r=p.resultado||{};
@@ -10575,27 +10588,13 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     window.escalaSync?.limparFilialFPRE?.();
     return ++leituraFPRE;
   }
-  async function conferirFPRE(an, id, pergunta=true){
+  async function conferirFPRE(an,id){
     if(!an.codigoFilial)throw new Error('A planilha precisa ser FPRE815 e indicar uma única filial.');
-    const matriculas=[...new Set([...an.pessoas,...an.foraDasAreas].map(p=>p.mat))];
-    const sync=window.escalaSync;
-    const estado=sync?.estadoFPRE?await sync.estadoFPRE(an.codigoFilial):{status:'base-existente'};
     if(id!==leituraFPRE)return false;
-    let r=estado;
-    if(estado?.status==='base-existente')r=await sync?.validarFPRE?.(an.codigoFilial,matriculas);
-    if(estado?.status==='primeiro-historico'){
-      const sim=pergunta&&window.confirm('Gabriel: a filial '+an.codigoFilial+' ainda não tem histórico. Criar na nuvem usando as matrículas desta planilha do RH? Se cancelar, os dados ficam só neste aparelho.');
-      if(id!==leituraFPRE)return false;
-      r=sim?await sync.iniciarFPRE(an.codigoFilial,matriculas):{status:'somente-local'};
-      if(r?.status==='base-existente')r=await sync.validarFPRE(an.codigoFilial,matriculas);
-      if(sim&&r?.status==='valido')window.showToast?.('Histórico da filial '+an.codigoFilial+' iniciado na nuvem.','ok',true);
-    }
-    if(id!==leituraFPRE)return false;
-    if(r?.status==='filial-invalida')throw new Error('Esta planilha não corresponde à filial '+an.codigoFilial+'.');
-    if(r?.status==='revisao-necessaria')throw new Error('Há dados da filial a conferir. A equipe não foi atualizada.');
-    if(r?.status==='arquivo-invalido')throw new Error('Não foi possível validar as matrículas da planilha.');
-    verificacoesFPRE.set(an,{id,r});
-    if(r?.status!=='valido')window.showToast?.(r?.status==='somente-local'?'Modo offline. Nada será enviado à nuvem.':'Sem acesso à nuvem. O trabalho fica neste aparelho.','warn',true);
+    const matriculas=[...new Set([...an.pessoas,...an.foraDasAreas].map(p=>String(p.mat||'').trim()))];
+    if(!matriculas.length||matriculas.length>10000||matriculas.some(m=>!/^\d{1,20}$/.test(m)||/^0+$/.test(m)))
+      throw new Error('Não foi possível ler as matrículas da planilha.');
+    verificacoesFPRE.set(an,{id,matriculas});
     return true;
   }
   function analisar(linhas){
@@ -10752,8 +10751,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     }
     const ok=parseEquipe(linhas.join('\n'));
     if(ok===false) throw new Error('A lista gerada foi recusada pelo app.');
-    if(conf.r?.status==='valido')window.escalaSync?.usarFilialFPRE?.(conf.r);
-    else window.escalaSync?.usarFilialLocalFPRE?.(an.codigoFilial);
+    window.escalaSync?.registrarImportacaoFPRE?.(an.codigoFilial,conf.matriculas);
     todasEquipes.forEach(f=>{ const mat=String(f.matricula||'').trim(); if(pendentes.has(mat)) f.folgaPendente=true; if(inaptos.has(mat)) marcarNaoAptoDomingo(f); });
     const porMatP=new Map(an.pessoas.map(p=>[p.mat,p]));      // V160: situação detalhada do ERP
     todasEquipes.forEach(f=>{ const p=porMatP.get(String(f.matricula||'').trim()); if(!p) return; f.statusErp=p.statusErp||f.statusErp||''; const r=situacaoRotulo(p.statusErp); f.situacaoDetalhe=r||f.situacaoDetalhe||''; f.admissao=p.admissao||f.admissao||''; if(f.situacao!=='A') f.situacaoDetalhe=f.situacaoDetalhe||r; });
@@ -12911,13 +12909,13 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const local=window.escalaSync?.filialLocalFPRE?.();
     const f=window.escalaSync?.filialFPRE?.(), salvo=ler()[chave()], reg=f&&salvo?.filial===f?salvo:null, h=assinatura({trabalhoDomingo,trabalhoFeriado,folgasCompensatorias,motor5x2:window.motor5x2?.plano?.()},equipe);
     let cls,txt,bt='';
-    if(local){ cls='falta'; txt='Modo offline: o histórico fica só no aparelho. Baixe uma cópia para não perder a escala.'; bt='📦 Baixar uma cópia'; }
+    if(local&&!f){ cls='falta'; txt='A escala está no aparelho. Salve na nuvem com o código da filial ou baixe uma cópia.'; bt='📦 Baixar uma cópia'; }
     else if(reg && reg.h===h){ cls='ok'; txt=`✅ Histórico de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) guardado na nuvem ${quando(reg.em)}. Para abrir, use ⋮ → Conta e sincronização.`; }
     else if(reg){ cls='falta'; txt=`📦 A escala de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) mudou depois do último histórico guardado (${quando(reg.em)}). Guarde de novo para atualizar a nuvem.`; bt='Guardar de novo'; }
     else { cls='falta'; txt=`📦 <b>Falta guardar o histórico de ${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}). Sem ele, no mês que vem o app não sabe quem trabalhou nos últimos domingos (a cópia deste aparelho dura no máximo 2 meses e não vai para outro aparelho).`; bt='📦 Guardar agora'; }
     const sig=cls+'|'+txt; if(sig===ultimo && !box.hidden) return; ultimo=sig;
     box.className='v217-lembra '+cls; box.innerHTML=`<span>${txt}</span>`+(bt?`<button type="button" class="btn secondary sm">${bt}</button>`:'');
-    box.querySelector('button')?.addEventListener('click',()=>$id('btnHistorico')?.click());
+    box.querySelector('button')?.addEventListener('click',()=>{if(local&&!f)window.baixarCopiaEscalaLocal?.();else $id('btnHistorico')?.click();});
     box.hidden=false;
   }
   window.v217LembreteRender=render;
@@ -19662,6 +19660,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
 
   var LSK_FILA = 'escalaSync.fila.' + APP;        // fila offline (por app)
   var LSK_META = 'escalaSync.loja.' + APP;        // {id, nome} da loja vinculada
+  var LSK_IMPORT = 'escalaSync.importacao.'+APP;
   var LSK_LOCAL = 'escalaSync.local.' + APP; // filial escolhida para trabalhar sem nuvem
   var LSK_DEV  = 'escalaSync.device';             // id do aparelho (anônimo)
 
@@ -19677,7 +19676,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     return d;
   }
 
-  var ST = { supa:null, carregando:null, user:null, loja: jget(LSK_META), fpre:null, filialLocal:lsGet(LSK_LOCAL) };
+  var ST = { supa:null, carregando:null, user:null, loja: jget(LSK_META), fpre:null, filialLocal:lsGet(LSK_LOCAL), importacao:jget(LSK_IMPORT) };
   var filaEmEnvio=null;
   function limparFilialFPRE(){ ST.fpre=null; ST.filialLocal=null; lsDel(LSK_LOCAL); if(modal)modal.querySelector('#syncListaWrap')?.replaceChildren(); window.motor5x2?.render?.(); }
   function usarFilialFPRE(r){if(r?.status==='valido'&&r.loja&&r.usuario){ST.fpre=r;ST.filialLocal=null;lsDel(LSK_LOCAL);window.motor5x2?.render?.();}}
@@ -19686,6 +19685,34 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     ST.filialLocal=/^[0-9]{2,6}$/.test(filial)?filial:null;
     if(ST.filialLocal)lsSet(LSK_LOCAL,ST.filialLocal);
     window.motor5x2?.render?.();
+  }
+  function registrarImportacaoFPRE(filial,matriculas){
+    usarFilialLocalFPRE(filial);
+    ST.importacao={filial,matriculas};jset(LSK_IMPORT,ST.importacao);
+  }
+  async function liberarSalvamentoFPRE(origem,criar=true){
+    if(!origem||ST.importacao!==origem)return false;
+    const filial=origem.filial;
+    // Mesmo se o código foi usado antes, uma gravação manual pede confirmação novamente.
+    if(!await (window.escalaSync?.pedirCodigoFPRE||pedirCodigoFPRE)(filial)||ST.importacao!==origem)return false;
+    const estado=await estadoFPRE(filial);
+    if(ST.importacao!==origem)return false;
+    let r=estado;
+    if(estado?.status==='primeiro-historico'){
+      if(!criar){toast('Esta filial ainda não tem histórico na nuvem. Salve a primeira escala para iniciar.','info');return false;}
+      if(!window.confirm('Gabriel: a filial '+filial+' ainda não tem histórico. Criar agora com as matrículas da FPRE815?'))return false;
+      if(ST.importacao!==origem)return false;
+      r=await iniciarFPRE(filial,origem.matriculas);
+    }
+    if(r?.status==='base-existente')r=await validarFPRE(filial,origem.matriculas);
+    if(ST.importacao!==origem)return false;
+    if(r?.status!=='valido'){
+      toast(r?.status==='filial-invalida'?'As matrículas não correspondem à filial '+filial+'.':
+        r?.status==='revisao-necessaria'?'Há matrículas a conferir nesta filial. Fale com o RH.':
+        'Não consegui liberar a nuvem para a filial '+filial+'.','warn');
+      return false;
+    }
+    usarFilialFPRE(r);return true;
   }
   async function estadoFPRE(filial){
     if(!navigator.onLine)return {status:'indisponivel'};
@@ -19759,7 +19786,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
         try{
           var lib = window.supabase;
           if(!lib || !lib.createClient){ ST.carregando=null; return rej(new Error('lib')); }
-          ST.supa = lib.createClient(SUPA_URL, SUPA_KEY, { auth:{ persistSession:true, autoRefreshToken:true } });
+          ST.supa = lib.createClient(SUPA_URL, SUPA_KEY, { auth:{ persistSession:true, autoRefreshToken:true, storageKey:'escala-setores-codigo-auth' } });
           res(ST.supa);
         }catch(e){ ST.carregando=null; rej(e); }
       };
@@ -19795,7 +19822,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
           var k = chaves[i++], it = itens[k];
           if(ST.fpre!==fpre)return {enviados:enviados,motivo:'mudou-filial'};
           var id = APP + '|' + fpre.loja + '|' + (it.setor||'') + '|' + it.ano + '-' + it.mes;
-          return c.rpc('salvar_escala', { p_id:id, p_loja_id:fpre.loja, p_app:APP, p_setor:it.setor,
+          return c.rpc('salvar_escala_setores', { p_id:id, p_loja_id:fpre.loja, p_app:APP, p_setor:it.setor,
                     p_ano:it.ano, p_mes:it.mes, p_payload:it.payload, p_versao:it.versao, p_device:it.device })
             .then(function(r){
               if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
@@ -19824,42 +19851,54 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   }
 
   // ---- auth / loja ----
-  function entrar(email, senha){
-    return carregarSupa().then(function(c){
-      return c.auth.signInWithPassword({ email:email, password:senha }).then(function(r){
-        if(r.error) throw r.error; ST.user = r.data.user; return ST.user;
-      });
-    });
-  }
-  function cadastrar(email, senha){
-    return carregarSupa().then(function(c){
-      return c.auth.signUp({ email:email, password:senha }).then(function(r){ if(r.error) throw r.error; ST.user = r.data.user; return r.data; });
-    });
-  }
-  function criarLoja(nome){
-    return carregarSupa().then(function(c){
-      return c.rpc('minha_loja', { p_nome:nome }).then(function(r){
-        if(r.error) throw r.error; ST.loja = { id:r.data.id, nome:r.data.nome }; jset(LSK_META, ST.loja); return ST.loja;
-      });
-    });
-  }
-  function carregarLoja(){                           // já logado: descobre a loja vinculada
-    return carregarSupa().then(function(c){
-      return c.rpc('minha_loja', {}).then(function(r){
-        if(r.error){ return null; }
-        if(r.data && r.data.id){ ST.loja = { id:r.data.id, nome:r.data.nome }; jset(LSK_META, ST.loja); }
-        return ST.loja;
-      }).catch(function(){ return null; });
-    });
+  const codigoFilial=v=>String(v||'').trim().replace(/^0+/,'');
+  async function resgatarCodigo(escopo,codigo){
+    if(!navigator.onLine)return {status:'indisponivel'};
+    const v=String(codigo||'').trim().toLowerCase();
+    if(!/^[0-9a-f]{32}$/.test(v))return {status:'codigo-invalido'};
+    try{
+      const c=await carregarSupa();
+      const sessao=await c.auth.getSession();
+      if(!sessao?.data?.session){
+        const r=await c.auth.signInAnonymously();
+        if(r.error||!r.data?.session)return {status:'indisponivel'};
+      }
+      const {data,error}=await c.rpc('resgatar_codigo_setores',{p_escopo:escopo,p_codigo:v});
+      return !error&&data?data:{status:'indisponivel'};
+    }catch(e){return {status:'indisponivel'};}
   }
   function sair(){
-    return carregarSupa().then(function(c){
-      return c.auth.signOut().then(function(){ ST.user=null; ST.loja=null; limparFilialFPRE(); lsDel(LSK_META); });
+    fechar();
+    if(ST.importacao)usarFilialLocalFPRE(ST.importacao.filial);else limparFilialFPRE();
+    if(!navigator.onLine)return;
+    carregarSupa().then(c=>c.auth.signOut({scope:'local'})).catch(()=>{});
+  }
+  function pedirCodigoFPRE(filial){
+    if(!navigator.onLine)return Promise.resolve(false);
+    return new Promise(resolve=>{
+      abrirModalSync();
+      resolverCodigo=resolve;
+      const box=modal.querySelector('#syncBox');
+      box.innerHTML='<h2>☁️ Salvar na nuvem · filial '+esc(filial)+'</h2><p>Informe o código que recebeu do administrador. Ele vence em uma hora.</p>'+
+        '<label for="syncCodigo">Código da filial</label><input id="syncCodigo" type="password" autocomplete="off" spellcheck="false" maxlength="32">'+
+        '<div class="err" id="syncErr" role="status"></div><div class="row"><button class="pri" id="syncUsar">🔑 Usar código</button><button class="sec" id="syncFechar">Só neste aparelho</button></div>';
+      const el=box.querySelector('#syncCodigo'),btn=box.querySelector('#syncUsar');
+      btn.onclick=async()=>{
+        btn.disabled=true;
+        const codigo=el.value;el.value='';
+        const r=await resgatarCodigo(codigoFilial(filial),codigo);
+        if(!modal.classList.contains('on')||resolverCodigo!==resolve)return;
+        if(r.status==='valido'){resolverCodigo=null;fechar();resolve(true);return;}
+        btn.disabled=false;setErr(erroCodigo(r));el.focus();
+      };
+      el.addEventListener('keydown',e=>{if(e.key==='Enter')btn.click();});
+      box.querySelector('#syncFechar').onclick=fechar;el.focus();
     });
   }
+  function erroCodigo(r){return r.status==='aguarde'?'Muitas tentativas. Aguarde 15 minutos.':r.status==='indisponivel'?'Sem acesso à nuvem agora. Você pode continuar no aparelho.':'Código inválido, vencido ou revogado. Peça outro ao administrador.';}
 
   // =================== UI (modal simples, "entende uma criança de 10 anos") ===================
-  var modal;
+  var modal,resolverCodigo=null;
   function garantirCss(){
     if(document.getElementById('sync-css')) return;
     var st = document.createElement('style'); st.id='sync-css';
@@ -19883,7 +19922,8 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
       '#syncBox .err{color:#b91c1c;font-size:13px;margin-top:8px;min-height:16px}';
     document.head.appendChild(st);
   }
-  function abrir(){
+  function abrirModalSync(){
+    if(resolverCodigo){const resolver=resolverCodigo;resolverCodigo=null;resolver(false);}
     garantirCss();
     if(!modal){
       modal = document.createElement('div'); modal.id='syncOverlay';
@@ -19892,101 +19932,38 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
       document.body.appendChild(modal);
     }
     modal.classList.add('on');
-    if(!navigator.onLine && !ST.user){ render(); return; }
-    render({ carregando:true });
-    sessaoAtual().then(function(u){ if(u && !ST.loja) return carregarLoja(); }).then(function(){ return flush({silencioso:true}); }).then(function(){ render(); }).catch(function(){ render(); });
   }
-  function fechar(){ if(modal) modal.classList.remove('on'); }
+  function abrir(){ abrirModalSync();render(); }
+  function fechar(){
+    if(modal){modal.classList.remove('on');modal.querySelector('#syncBox')?.replaceChildren();}
+    if(resolverCodigo){const resolver=resolverCodigo;resolverCodigo=null;resolver(false);}
+  }
 
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function nomeMes(m){ return ['','janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][Number(m)]||('mês '+m); }
 
-  function render(opts){
-    opts = opts || {};
-    var box = modal.querySelector('#syncBox'); if(!box) return;
-    var pend = filaCount();
-    var topo = '<h2>☁️ Conta e sincronização</h2>'+
-      '<p class="dica">Opcional. Guarda o histórico dos meses na nuvem para você abrir em outro aparelho. Sem login, o app funciona igual, só neste aparelho.</p>';
-
-    if(opts.carregando){ box.innerHTML = topo + '<div class="st">Carregando…</div>'; return; }
-
-    if(!navigator.onLine && !ST.user){
-      box.innerHTML = topo + '<div class="st">📴 Sem internet agora. O que você guardar fica salvo neste aparelho e sobe para a nuvem quando a internet voltar.'+
-        (pend? ' <b>'+pend+'</b> mês(es) esperando para subir.':'')+'</div>'+
-        '<div class="row"><button class="sec" id="syncFechar">Fechar</button></div>';
-      liga(); return;
-    }
-
-    if(!ST.user){
-      box.innerHTML = topo +
-        '<label for="syncEmail">E-mail</label><input id="syncEmail" type="email" autocomplete="username" placeholder="voce@exemplo.com">'+
-        '<label for="syncSenha">Senha</label><input id="syncSenha" type="password" autocomplete="current-password" placeholder="sua senha">'+
-        '<div class="err" id="syncErr"></div>'+
-        '<div class="row"><button class="pri" id="syncEntrar">Entrar</button><button class="sec" id="syncCriar">Criar conta</button></div>'+
-        '<div class="row"><button class="sec" id="syncFechar">Agora não</button></div>';
-      liga(); return;
-    }
-
-    if(!ST.loja || !ST.loja.id){
-      box.innerHTML = topo +
-        '<div class="st">✅ Você entrou como <b>'+esc(ST.user.email)+'</b>.</div>'+
-        '<label for="syncLoja">Nome da sua loja</label><input id="syncLoja" type="text" placeholder="Ex.: Guanabara Centro">'+
-        '<p class="dica">É só um nome para identificar. Depois, os históricos ficam guardados nessa loja.</p>'+
-        '<div class="err" id="syncErr"></div>'+
-        '<div class="row"><button class="pri" id="syncCriarLoja">Criar minha loja</button></div>'+
-        '<div class="row"><button class="sec" id="syncSair">Sair da conta</button><button class="sec" id="syncFechar">Fechar</button></div>';
-      liga(); return;
-    }
-
-    box.innerHTML = topo +
-      '<div class="st">✅ <b>'+esc(ST.user.email)+'</b> · loja <b>'+esc(ST.loja.nome)+'</b>'+
-        (pend? '<br>⏳ <b>'+pend+'</b> mês(es) esperando para subir.' : '<br>Tudo sincronizado.')+'</div>'+
-      '<div class="err" id="syncErr"></div>'+
-      '<div class="row"><button class="pri" id="syncEnviar">Enviar agora</button><button class="sec" id="syncBaixar">Baixar da nuvem</button></div>'+
-      '<div id="syncListaWrap"></div>'+
-      '<div class="row"><button class="sec" id="syncSair">Sair da conta</button><button class="sec" id="syncFechar">Fechar</button></div>';
-    liga();
+  function setErr(m){const e=modal?.querySelector('#syncErr');if(e)e.textContent=m||'';}
+  function render(){
+    const box=modal.querySelector('#syncBox'), filial=ST.fpre?.filial;
+    box.innerHTML='<h2>☁️ Histórico na nuvem</h2>'+
+      (filial?'<p>Filial <b>'+esc(filial)+'</b>. Só aparecem os históricos desta filial.</p>':
+      '<p>Importe a FPRE815 da filial para abrir o histórico ou continuar só neste aparelho.</p>')+
+      '<div class="err" id="syncErr" role="status"></div>'+
+      (ST.importacao?'<div class="row"><button class="pri" id="syncBaixar">📂 Abrir histórico</button>'+(filial?'<button class="sec" id="syncEnviar">⬆️ Enviar agora</button>':'')+'</div>':'')+
+      '<div id="syncListaWrap"></div><div class="row">'+
+      (filial?'<button class="sec" id="syncSair">Sair da nuvem</button>':'')+
+      '<button class="sec" id="syncFechar">Fechar</button></div>';
+    const q=id=>box.querySelector('#'+id);
+    q('syncFechar').onclick=fechar;
+    if(q('syncSair'))q('syncSair').onclick=sair;
+    if(q('syncEnviar'))q('syncEnviar').onclick=async()=>{
+      const resultado=await flush({});
+      if(resultado?.erro||resultado?.motivo)setErr('Não enviado. Confira a conexão e reimporte a planilha se o código tiver mudado.');
+    };
+    if(q('syncBaixar'))q('syncBaixar').onclick=async()=>{
+      try{if(!filial){if(!await liberarSalvamentoFPRE(ST.importacao,false))return;abrirModalSync();render();}mostrarLista(await puxar());}catch(e){setErr('Não consegui abrir. Confira o código da filial e a conexão.');}
+    };
   }
-
-  function setErr(m){ var e = modal.querySelector('#syncErr'); if(e) e.textContent = m||''; }
-
-  function liga(){
-    var q = function(id){ return modal.querySelector('#'+id); };
-    if(q('syncFechar')) q('syncFechar').onclick = fechar;
-    if(q('syncEntrar')) q('syncEntrar').onclick = function(){
-      var em=(q('syncEmail').value||'').trim(), pw=q('syncSenha').value||''; setErr('');
-      if(!em||!pw){ setErr('Preencha e-mail e senha.'); return; }
-      q('syncEntrar').textContent='Entrando…';
-      entrar(em,pw).then(function(){ return carregarLoja(); }).then(function(){ return flush({silencioso:true}); }).then(function(){ render(); })
-        .catch(function(e){ render(); setErr('Não entrou: '+(e&&e.message||e)); });
-    };
-    if(q('syncCriar')) q('syncCriar').onclick = function(){
-      var em=(q('syncEmail').value||'').trim(), pw=q('syncSenha').value||''; setErr('');
-      if(!em||pw.length<6){ setErr('Para criar conta, use um e-mail e uma senha de 6+ letras/números.'); return; }
-      q('syncCriar').textContent='Criando…';
-      cadastrar(em,pw).then(function(r){
-        if(r && r.user && !r.session){ render(); setErr('Conta criada. Confirme o e-mail (se pedido) e toque em Entrar.'); }
-        else { carregarLoja().then(function(){ render(); }); }
-      }).catch(function(e){ render(); setErr('Não criou: '+(e&&e.message||e)); });
-    };
-    if(q('syncCriarLoja')) q('syncCriarLoja').onclick = function(){
-      var nm=(q('syncLoja').value||'').trim(); setErr('');
-      if(!nm){ setErr('Dê um nome para a loja.'); return; }
-      q('syncCriarLoja').textContent='Criando…';
-      criarLoja(nm).then(function(){ return flush({silencioso:true}); }).then(function(){ render(); toast('🏪 Loja criada e sincronização ligada.'); })
-        .catch(function(e){ render(); setErr('Não criou a loja: '+(e&&e.message||e)); });
-    };
-    if(q('syncEnviar')) q('syncEnviar').onclick = function(){
-      setErr(''); q('syncEnviar').textContent='Enviando…';
-      flush({}).then(function(r){ render(); if(r && r.erro) setErr('Parou num item: '+r.erro); });
-    };
-    if(q('syncBaixar')) q('syncBaixar').onclick = function(){
-      setErr(''); q('syncBaixar').textContent='Baixando…';
-      puxar().then(function(rows){ mostrarLista(rows); }).catch(function(e){ render(); setErr('Não baixou: '+(e&&e.message||e)); });
-    };
-    if(q('syncSair')) q('syncSair').onclick = function(){ sair().then(function(){ render(); }); };
-  }
-
   function mostrarLista(rows){
     const contexto=ST.fpre;
     var wrap = modal.querySelector('#syncListaWrap'); if(!wrap) return;
@@ -20032,7 +20009,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   window.addEventListener('online', function(){ flush({silencioso:true}); });
 
   // API pública (usada pelo app no "Guardar histórico" e pelos testes)
-  window.escalaSync = { estadoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
+  window.escalaSync = { estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
 })();
 </script>
