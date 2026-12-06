@@ -17,7 +17,7 @@ opts=(--runtime native --preparation on-demand -x realtime,storage,studio,mail,a
  mkdir supabase/migrations
  cp "$base"/supabase/migrations/*.sql supabase/migrations/
  "$cli" start --runtime native --preparation on-demand -x realtime,storage,studio,mail,analytics,pooler,functions >"$HOMOLOG_TMP/escala-start" 2>&1 || { tail -n 30 "$HOMOLOG_TMP/escala-start"; exit 1; }
- "$cli" status --output json >"$HOMOLOG_TMP/escala-env"
+ "$cli" status --env >"$HOMOLOG_TMP/escala-env"
 )
 (
  cd "$HOMOLOG_TMP/validade"
@@ -41,7 +41,7 @@ TS
  import {randomBytes} from 'node:crypto';
  const home=process.env.HOMOLOG_TMP;
  const text=fs.readFileSync(home+'/escala-env','utf8');
- const c=JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1));
+ const c=Object.fromEntries(text.split("\n").map(l=>l.match(/^([A-Z_]+)=["']?(.*?)["']?$/)).filter(Boolean).map(([,k,v])=>[k,v]));
  const url=c.API_URL??c.SUPABASE_URL;
  const key=c.PUBLISHABLE_KEY;
  if(!/^http:\/\/(127\.0\.0\.1|localhost):[0-9]+$/.test(url) || !key?.startsWith('sb_publishable_')) throw new Error('Stack local sem URL ou chave pública esperada: '+Object.keys(c).join(','));
@@ -50,7 +50,7 @@ TS
  fs.writeFileSync('supabase/functions/.env', 'FIXTURE_ESCALA_URL='+url+'\nSETORES_SUPABASE_URL=https://escala-fixture.supabase.co\nSETORES_SUPABASE_PUBLISHABLE_KEY='+key+'\nSETORES_PONTE_HMAC='+h+'\n');
 JS
  "$cli" start "${opts[@]}" >"$HOMOLOG_TMP/validade-start" 2>&1 || { tail -n 30 "$HOMOLOG_TMP/validade-start"; exit 1; }
- "$cli" status --output json >"$HOMOLOG_TMP/validade-env"
+ "$cli" status --env >"$HOMOLOG_TMP/validade-env"
 )
 cp "$base/testes/homologar-codigos.mjs" "$HOMOLOG_TMP/"
 node "$HOMOLOG_TMP/homologar-codigos.mjs"
