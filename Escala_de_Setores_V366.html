@@ -17774,27 +17774,46 @@ function domingosQuantidadeForaDoSugerido(){
     const dt=n=>{const x=new Date(s);x.setDate(x.getDate()+n);return x;};
     const key=n=>dataKey(dt(n)), dia=n=>mapa.get(key(n));
     const mes=s.getMonth(),ano=s.getFullYear(),ndias=new Date(ano,mes+1,0).getDate();
-    // Critério interno conservador: mês inteiro no regime, sem carregar saldo para outro mês.
-    if(dt(-1).getMonth()!==mes||dt(13).getMonth()!==mes||!dia(-1)||dia(-1).trabalha)return null;
+    // Critério interno conservador: compensa dentro de um mês inteiro no regime.
+    if(dt(13).getMonth()!==mes||!dia(0))return null;
     const mensais=Array.from({length:ndias},(_,i)=>mapa.get(dataKey(new Date(ano,mes,i+1,12))));
     if(mensais.some(d=>!d?.gerenciada)||mensais.filter(d=>d.repouso).length<Math.ceil(ndias*2/7))return null;
-    if(!dia(0)?.trabalha||!dia(6)?.repouso||!dia(7)?.repouso)return null;
-    const origem=[1,2,3,4,5].filter(n=>!dia(n)?.trabalha);
-    if(origem.length!==1||!dia(origem[0])?.movivel)return null;
-    const semana2=[7,8,9,10,11,12,13];
-    if(semana2.filter(n=>dia(n)?.repouso).length!==2)return null;
-    const opcoes=semana2.slice(1).filter(n=>dia(n)?.trabalha&&dia(n)?.recebe&&dia(n).disponiveis>1)
-      .sort((a,b)=>Number(!!dia(a).vendaForte)-Number(!!dia(b).vendaForte)||
-        (dia(a).carga||0)-(dia(b).carga||0)||(dia(b).disponiveis||0)-(dia(a).disponiveis||0)||a-b);
-    if(!opcoes.length)return null;
-    const nova=opcoes[0],folgasSeguintes=semana2.filter(n=>n===nova||dia(n).repouso).map(key);
-    return {inicio:key(0),descanso:key(6),adiada:key(origem[0]),compensada:key(nova),folgasSeguintes,simulacao:true};
+    const semana1=[0,1,2,3,4,5,6],semana2=[7,8,9,10,11,12,13];
+    if(semana1.filter(n=>dia(n)?.repouso).length!==2||semana2.filter(n=>dia(n)?.repouso).length!==2)return null;
+    const recebe=n=>dia(n)?.trabalha&&dia(n)?.recebe&&dia(n).disponiveis>(dia(n).minimo||1);
+    const origens=semana1.slice(1).filter(n=>dia(n)?.repouso&&dia(n)?.movivel&&dia(n)?.faltaCobertura);
+    function blocoTrabalho(n,folga){
+      let ini=n,fim=n;
+      const trabalha=k=>k!==folga&&(k===n||dia(k)?.trabalha===true);
+      while(trabalha(ini-1))ini--;
+      while(trabalha(fim+1))fim++;
+      // Não inventa o descanso da data anterior/posterior, inclusive na virada.
+      if(!dia(ini-1)||!dia(fim+1))return null;
+      return {ini,fim,quantidade:fim-ini+1};
+    }
+    const opcoes=[];
+    for(const origem of origens){
+      // Esgota primeiro uma troca normal, que resolve a cobertura sem a exceção.
+      if(semana1.slice(1).some(n=>recebe(n)&&(blocoTrabalho(origem,n)?.quantidade??99)<=5))continue;
+      const serie=blocoTrabalho(origem,-99);
+      if(serie?.quantidade!==6||serie.ini<0||serie.fim>6)continue;
+      for(const inicio of semana2.slice(0,5)){
+        const tripla=[inicio,inicio+1,inicio+2], nov=tripla.filter(n=>!dia(n)?.repouso);
+        if(nov.length!==1||nov[0]===7||!recebe(nov[0]))continue; // não muda o rodízio de domingo.
+        if(tripla.some(n=>n!==nov[0]&&!dia(n)?.repouso))continue;
+        opcoes.push({origem,nova:nov[0],tripla,serie});
+      }
+    }
+    opcoes.sort((a,b)=>Number(!!dia(a.nova).vendaForte)-Number(!!dia(b.nova).vendaForte)||
+      (dia(a.nova).carga||0)-(dia(b.nova).carga||0)||dia(b.nova).disponiveis-dia(a.nova).disponiveis||a.nova-b.nova);
+    const x=opcoes[0];if(!x)return null;
+    return {inicio:key(x.serie.ini),descanso:key(x.serie.fim+1),adiada:key(x.origem),compensada:key(x.nova),folgasSeguintes:x.tripla.map(key),simulacao:true};
   }
   function simularCompensacao(plano){
     if(!cfg.cctMensal||!plano?.auditoria?.ok||plano.cctMensal||!mesInteiro5x2())return [];
     const m=dataHojeMes();if(!m)return [];
     const calendario=Array.from({length:new Date(m.ano,m.mes+1,0).getDate()},(_,i)=>new Date(m.ano,m.mes,i+1,12));
-    const saida=[];
+    const saida=[], cobertura=copia(plano.equilibrioTurnos||{});
     for(const [idx,p] of Object.entries(plano.pessoas||{})){
       const i=+idx,f=equipeAtual()[i],turno=turnoDaFolga(f);
       if(String(f?.situacao||'A').toUpperCase()!=='A'||turno==='OUTROS')continue;
@@ -17802,17 +17821,22 @@ function domingosQuantidadeForaDoSugerido(){
         const data=dataKey(d), feriado=!!feriadosAtuais()[d.getDate()],comp=ehCompensatoria(i,d);
         const ferias=!!window.estaDeFeriasNaData?.(i,d), w=p.semanas.find(s=>s.inicio<=data&&s.fim>=data);
         const livreBase=descansoExistente(i,d), designada=chaveNoPlano(plano,i,data);
-        const carga=plano.equilibrioTurnos?.[data], folgas=carga?.folgas, total=carga?.total;
+        const carga=cobertura[data], folgas=carga?.folgas, total=carga?.total, disponiveis=(total?.[turno]||0)-(folgas?.[turno]||0);
         const trabalha=!ferias&&!livreBase&&!designada;
         return {data,gerenciada:dataGerenciada(d),trabalha,repouso:!trabalha&&!feriado&&!comp&&!ferias,
           movivel:designada&&!livreBase&&!feriado&&!comp&&!ferias&&!semanaSalva(p.chave,w?.inicio).length,
           recebe:!feriado&&!comp&&!ferias&&!semanaSalva(p.chave,w?.inicio).length,
-          disponiveis:(total?.[turno]||0)-(folgas?.[turno]||0),carga:(folgas?.ABERTURA||0)+(folgas?.FECHAMENTO||0)+(folgas?.OUTROS||0),
+          disponiveis,minimo:1,faltaCobertura:(total?.[turno]||0)>0&&disponiveis<1,carga:(folgas?.ABERTURA||0)+(folgas?.FECHAMENTO||0)+(folgas?.OUTROS||0),
           vendaForte:vendaForte(d)};
       });
       for(const domingo of calendario.filter(d=>d.getDay()===0)){
         const proposta=proporCompensacaoDias(registros,domingo);
-        if(proposta){saida.push({nome:String(f.nome||'Pessoa '+(i+1)),...proposta});break;}
+        if(proposta){
+          // Reserva em memória: não chama mais gente para o mesmo déficit, nem esvazia o dia das três folgas.
+          cobertura[proposta.adiada].folgas[turno]--;
+          cobertura[proposta.compensada].folgas[turno]++;
+          saida.push({nome:String(f.nome||'Pessoa '+(i+1)),...proposta});break;
+        }
       }
     }
     return saida;
@@ -17957,7 +17981,7 @@ function domingosQuantidadeForaDoSugerido(){
       const bloco=document.createElement('details'), rotulo=document.createElement('summary');
       rotulo.textContent='Possibilidades de compensação • simulação';bloco.append(rotulo);
       const p=document.createElement('p'), propostas=simularCompensacao(planoAtual);
-      p.textContent=!planoAtual?'Gere a escala 5×2 para conferir.':propostas.length?'Propostas individuais. Não aplique juntas sem rever a equipe.':'Não há opção segura neste mês sem mexer no rodízio ou na cobertura.';
+      p.textContent=!planoAtual?'Gere a escala 5×2 para conferir.':propostas.length?'Três folgas seguidas, só para cobrir o turno quando não há troca normal. Não altera a escala.':'Não há opção segura neste mês sem mexer no rodízio ou na cobertura.';
       bloco.append(p);
       const lista=document.createElement('ul');
       propostas.slice(0,10).forEach(x=>{

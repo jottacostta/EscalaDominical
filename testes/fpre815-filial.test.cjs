@@ -154,24 +154,28 @@ test('sem folga fixa: pares de abertura/fechamento e cobertura na semana',()=>{
   assert.ok(m.auditar(cenarioSemSaida).avisos.some(x=>x.includes('não sobrou pessoa na abertura')));
 });
 
-test('exceção simulada: domingo a sexta, sábado de descanso e três folgas na semana seguinte',()=>{
+test('exceção simulada é último caso; a folga tripla pode cair em outros dias',()=>{
   const dataKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
   const c=vm.createContext({Date,dataKey});
   vm.runInContext(select('  function proporCompensacaoDias(', '  function simularCompensacao('),c);
-  const base=new Set([2,6,9,13,16,17,20,24,27]);
+  const base=new Set([2,6,9,13,16,17,18,24,27]);
   const fabricar=(repousos=base)=>Array.from({length:31},(_,i)=>{
     const n=i+1, repouso=repousos.has(n);
-    return {data:dataKey(new Date(2027,0,n,12)),gerenciada:true,repouso,trabalha:!repouso,movivel:n===13,recebe:!repouso,disponiveis:n===18?1:3,vendaForte:n===19,carga:n===21?0:2};
+    return {data:dataKey(new Date(2027,0,n,12)),gerenciada:true,repouso,trabalha:!repouso,movivel:n===13,recebe:!repouso,
+      minimo:1,disponiveis:n===13?0:(n>=11&&n<=15?1:3),faltaCobertura:n===13,carga:0};
   });
   const dias=fabricar(), json=JSON.stringify(dias), inicio=new Date(2027,0,10,12);
   const proposta=c.proporCompensacaoDias(dias,inicio);
   assert.deepEqual({...proposta,folgasSeguintes:[...proposta.folgasSeguintes]},
-    {inicio:'2027-01-10',descanso:'2027-01-16',adiada:'2027-01-13',compensada:'2027-01-21',folgasSeguintes:['2027-01-17','2027-01-20','2027-01-21'],simulacao:true});
+    {inicio:'2027-01-10',descanso:'2027-01-16',adiada:'2027-01-13',compensada:'2027-01-19',folgasSeguintes:['2027-01-17','2027-01-18','2027-01-19'],simulacao:true});
   assert.equal(JSON.stringify(dias),json,'a escala oficial não é alterada');
+  const outro=fabricar(new Set([...base].filter(n=>n!==17&&n!==18).concat([20,22])));
+  assert.deepEqual([...c.proporCompensacaoDias(outro,inicio).folgasSeguintes],['2027-01-20','2027-01-21','2027-01-22']);
   assert.equal(c.proporCompensacaoDias(fabricar(new Set([...base].filter(n=>n!==27))),inicio),null,'8 repousos não bastam para 31 dias');
-  assert.equal(c.proporCompensacaoDias(fabricar(new Set([...base].filter(n=>n!==9).concat([28]))),inicio),null,'não iniciar após outro dia de trabalho');
-  assert.equal(c.proporCompensacaoDias(fabricar(new Set([...base].filter(n=>n!==17).concat([28]))),inicio),null,'domingo de folga não pode ser inventado');
+  assert.equal(c.proporCompensacaoDias(fabricar(new Set([...base].filter(n=>n!==9).concat([28]))),inicio),null,'não pode ultrapassar seis dias');
   assert.equal(c.proporCompensacaoDias(fabricar().map(d=>({...d,movivel:false})),inicio),null,'folga fixa não é adiada');
   assert.equal(c.proporCompensacaoDias(fabricar().map(d=>({...d,disponiveis:1})),inicio),null,'não esvazia o turno');
+  assert.equal(c.proporCompensacaoDias(fabricar().map(d=>({...d,faltaCobertura:false})),inicio),null,'sem déficit não chama ninguém');
+  assert.equal(c.proporCompensacaoDias(fabricar().map(d=>d.data==='2027-01-14'?{...d,disponiveis:3}:d),inicio),null,'troca normal primeiro');
   assert.equal(c.proporCompensacaoDias(fabricar(),new Date(2027,0,24,12)),null,'não cruza o mês');
 });
