@@ -5,7 +5,7 @@ export SUPABASE_EXPERIMENTAL_STACK=1
 export SUPABASE_TELEMETRY_DISABLED=1
 umask 077
 base="$PWD"
-npm install --prefix "$HOMOLOG_TMP" --no-audit --no-fund --no-package-lock supabase@3.4.0 pg@8.16.3
+npm install --prefix "$HOMOLOG_TMP" --no-audit --no-fund --no-package-lock supabase@3.4.0 pg@8.16.3 deno@2.9.6
 cli="$HOMOLOG_TMP/node_modules/.bin/supabase"
 mkdir "$HOMOLOG_TMP/escala" "$HOMOLOG_TMP/validade"
 trap 'if [[ -n ${edge_pid:-} ]]; then kill "$edge_pid" 2>/dev/null || true; fi; for app in escala validade; do (cd "$HOMOLOG_TMP/$app" && "$cli" stop --no-backup >/dev/null 2>&1) || true; done; rm -rf "$HOMOLOG_TMP"' EXIT
@@ -50,9 +50,17 @@ TS
  fs.writeFileSync(home+'/local-hmac',h);
  fs.writeFileSync('supabase/functions/.env', 'FIXTURE_ESCALA_URL='+url+'\nSETORES_SUPABASE_URL=https://escala-fixture.supabase.co\nSETORES_SUPABASE_PUBLISHABLE_KEY='+key+'\nSETORES_PONTE_HMAC='+h+'\n');
 JS
- "$cli" start "${opts[@]}" >"$HOMOLOG_TMP/validade-start" 2>&1 || { tail -n 30 "$HOMOLOG_TMP/validade-start"; exit 1; }
+ "$cli" start --runtime native --preparation on-demand -x realtime,storage,studio,mail,analytics,pooler,functions >"$HOMOLOG_TMP/validade-start" 2>&1 || { tail -n 30 "$HOMOLOG_TMP/validade-start"; exit 1; }
  "$cli" status --env >"$HOMOLOG_TMP/validade-env"
- "$cli" functions serve codigos-setores --env-file supabase/functions/.env >"$HOMOLOG_TMP/functions.log" 2>&1
+ node --input-type=module <<'JS'
+ import fs from 'node:fs';
+ const t=fs.readFileSync(process.env.HOMOLOG_TMP+'/validade-env','utf8');
+ const vals=Object.fromEntries(t.split("\n").map(l=>l.match(/^([A-Z_]+)=["']?(.*?)["']?$/)).filter(Boolean).map(([,k,v])=>[k,v]));
+ const url=vals.API_URL??vals.SUPABASE_URL, key=vals.SERVICE_ROLE_KEY??vals.SECRET_KEY;
+ if(!/^http:\/\/(127\.0\.0\.1|localhost):[0-9]+$/.test(url) || !key) throw new Error('Ambiente Validade local inválido.');
+ fs.appendFileSync('supabase/functions/.env','SUPABASE_URL='+url+'\nSUPABASE_SERVICE_ROLE_KEY='+key+'\n');
+JS
+ "$HOMOLOG_TMP/node_modules/.bin/deno" run --allow-env --allow-net --env-file=supabase/functions/.env supabase/functions/codigos-setores/index.ts >"$HOMOLOG_TMP/functions.log" 2>&1
 ) &
 edge_pid=$!
 for attempt in $(seq 1 60); do
@@ -61,7 +69,7 @@ for attempt in $(seq 1 60); do
  sleep 1
 done
 for attempt in $(seq 1 60); do
- url="$(grep -oE 'http://(localhost|127[.]0[.]0[.]1):[0-9]+/functions/v1/codigos-setores' "$HOMOLOG_TMP/functions.log" 2>/dev/null | head -n1 || true)"
+ url="http://127.0.0.1:8000/functions/v1/codigos-setores"
  if [[ -n "$url" ]]; then
    estado="$(curl -sS -m 2 -X OPTIONS -o /dev/null -w '%{http_code}' "$url" || true)"
    if [[ "$estado" == '204' ]]; then
