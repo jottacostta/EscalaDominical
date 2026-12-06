@@ -63,12 +63,19 @@ try{
    const audit=valid(await call(e,'/rest/v1/escala_historico_audit?select=loja_id',{method:'GET',token:a.token}),200,'Ler auditoria visível');
    assert.deepEqual(audit,[{loja_id:a.id}]);
    same(await rpc('validar_fpre815_setores',{p_filial:f,p_matriculas:[b.mat]},a.token),'filial-invalida','Matrículas de outra filial não validam');
+   const list=()=>call(e,'/rest/v1/escala_historico?select=loja_id',{method:'GET',token:a.token});
+   assert.deepEqual(valid(await list(),200,'Arquivo incompatível perde acesso ao histórico'),[]);
+   same(await rpc('resgatar_codigo_setores',{p_escopo:f.replace(/^0+/,''),p_codigo:a.code},a.token),'valido','Nova autorização do código');
+   assert.deepEqual(valid(await list(),200,'Código sozinho não libera arquivo'),[]);
+   same(await rpc('validar_fpre815_setores',{p_filial:f,p_matriculas:[a.mat]},a.token),'valido','Revalidar arquivo da filial');
+   assert.deepEqual(valid(await list(),200,'Histórico após revalidação'),[{loja_id:a.id}]);
  }
  const replaced=valid(await issue({acao:'emitir',filial:'05'},admin),200,'Renovar código da filial 05');
  assert.notEqual(replaced.codigo,filiais['05'].code);
  const token=filiais['05'].token;
  same(await rpc('resgatar_codigo_setores',{p_escopo:'5',p_codigo:filiais['05'].code},token),'codigo-invalido','Rotação invalida código anterior');
  same(await rpc('resgatar_codigo_setores',{p_escopo:'5',p_codigo:replaced.codigo},token),'valido','Aceitar novo código');
+ same(await rpc('validar_fpre815_setores',{p_filial:'05',p_matriculas:[filiais['05'].mat]},token),'valido','Validar FPRE com código renovado');
  await edb.query("update private.escala_codigo set expira_em=now()-interval '1 second' where escopo='5'");
  same(await rpc('resgatar_codigo_setores',{p_escopo:'5',p_codigo:replaced.codigo},token),'codigo-invalido','Código expirado');
  assert.deepEqual(valid(await call(e,'/rest/v1/escala_historico?select=loja_id',{method:'GET',token}),200,'Leitura após expiração'),[]);

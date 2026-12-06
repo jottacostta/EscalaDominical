@@ -10,6 +10,7 @@ create table private.escala_codigo_sessao (
   usuario uuid not null references auth.users(id) on delete cascade,
   escopo text not null references private.escala_codigo(escopo),
   geracao uuid not null, vence_em timestamptz not null,
+  fpre_validada_loja uuid references public.loja(id) on delete set null,
   primary key(usuario,escopo)
 );
 create table private.escala_codigo_tentativa (
@@ -62,7 +63,7 @@ begin
     and c.hash=extensions.digest(v_limpo,'sha256');
   if v_geracao is null then return jsonb_build_object('status','codigo-invalido'); end if;
   insert into private.escala_codigo_sessao(usuario,escopo,geracao,vence_em) values(v_uid,p_escopo,v_geracao,v_expira)
-    on conflict(usuario,escopo) do update set geracao=excluded.geracao,vence_em=excluded.vence_em;
+    on conflict(usuario,escopo) do update set geracao=excluded.geracao,vence_em=excluded.vence_em,fpre_validada_loja=null;
   delete from private.escala_codigo_tentativa where usuario=v_uid;
   return jsonb_build_object('status','valido');
 end;
@@ -150,6 +151,8 @@ returns boolean language sql stable security definer set search_path=''
 as $$
   select exists(select 1 from public.loja l where l.id=p_loja
     and private.codigo_setores_ativo(ltrim(l.codigo,'0'))
+    and exists (select 1 from private.escala_codigo_sessao s
+      where s.usuario=auth.uid() and s.escopo=ltrim(l.codigo,'0') and s.fpre_validada_loja=l.id)
     and exists(select 1 from private.escala_fpre815_base b where b.loja_id=l.id));
 $$;
 revoke all on function private.acesso_historico_setores(uuid) from public, anon;
@@ -229,6 +232,8 @@ begin
   insert into private.escala_fpre815_base(loja_id,matricula)
     select distinct v_loja,ltrim(btrim(m),'0') from unnest(p_matriculas) as t(m);
   insert into private.escala_setores_inicio(loja_id,criado_por) values(v_loja,auth.uid());
+  update private.escala_codigo_sessao set fpre_validada_loja=v_loja
+    where usuario=auth.uid() and escopo=v_codigo and private.codigo_setores_ativo(v_codigo);
   return jsonb_build_object('status','valido','loja_id',v_loja);
 end;
 $$;
@@ -237,12 +242,16 @@ grant execute on function public.iniciar_fpre815_setores(text,text[],boolean) to
 
 -- O código autoriza consultar a filial, mas um arquivo posterior ainda tem de passar pela conferência.
 create or replace function public.validar_fpre815_setores(p_filial text,p_matriculas text[])
-returns jsonb language plpgsql stable security definer set search_path='' as $$
-declare v_estado jsonb; v_loja uuid; v_total integer; v_conhecidas integer;
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare v_estado jsonb; v_loja uuid; v_total integer; v_conhecidas integer; v_codigo text;
 begin
   v_estado:=public.estado_fpre815_setores(p_filial);
   if v_estado->>'status'<>'base-existente' then return v_estado; end if;
-  select id into v_loja from public.loja where codigo ~ '^[0-9]{1,6}$' and ltrim(codigo,'0')=ltrim(btrim(p_filial),'0');
+  v_codigo:=ltrim(btrim(p_filial),'0');
+  -- Um arquivo rejeitado não pode manter a liberação de um arquivo anterior.
+  update private.escala_codigo_sessao set fpre_validada_loja=null
+    where usuario=auth.uid() and escopo=v_codigo;
+  select id into v_loja from public.loja where codigo ~ '^[0-9]{1,6}$' and ltrim(codigo,'0')=v_codigo;
   if coalesce(cardinality(p_matriculas),0) not between 1 and 10000 or exists(
     select 1 from unnest(p_matriculas) t(m) where m is null or btrim(m) !~ '^[0-9]{1,20}$' or btrim(m) ~ '^0+$'
   ) then return jsonb_build_object('status','arquivo-invalido'); end if;
@@ -251,6 +260,8 @@ begin
     left join private.escala_fpre815_base b on b.loja_id=v_loja and b.matricula=p.mat;
   if v_conhecidas=0 then return jsonb_build_object('status','filial-invalida'); end if;
   if v_conhecidas<v_total then return jsonb_build_object('status','revisao-necessaria'); end if;
+  update private.escala_codigo_sessao set fpre_validada_loja=v_loja
+    where usuario=auth.uid() and escopo=v_codigo and private.codigo_setores_ativo(v_codigo);
   return jsonb_build_object('status','valido','loja_id',v_loja);
 end;
 $$;

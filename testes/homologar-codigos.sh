@@ -8,7 +8,7 @@ base="$PWD"
 npm install --prefix "$HOMOLOG_TMP" --no-audit --no-fund --no-package-lock supabase@3.4.0 pg@8.16.3
 cli="$HOMOLOG_TMP/node_modules/.bin/supabase"
 mkdir "$HOMOLOG_TMP/escala" "$HOMOLOG_TMP/validade"
-trap 'for app in escala validade; do (cd "$HOMOLOG_TMP/$app" && "$cli" stop --no-backup >/dev/null 2>&1) || true; done; rm -rf "$HOMOLOG_TMP"' EXIT
+trap 'if [[ -n ${edge_pid:-} ]]; then kill "$edge_pid" 2>/dev/null || true; fi; for app in escala validade; do (cd "$HOMOLOG_TMP/$app" && "$cli" stop --no-backup >/dev/null 2>&1) || true; done; rm -rf "$HOMOLOG_TMP"' EXIT
 opts=(--runtime native --preparation on-demand -x realtime,storage,studio,mail,analytics,pooler)
 (
  cd "$HOMOLOG_TMP/escala"
@@ -23,6 +23,7 @@ opts=(--runtime native --preparation on-demand -x realtime,storage,studio,mail,a
  cd "$HOMOLOG_TMP/validade"
  "$cli" init
  mkdir -p supabase/migrations supabase/functions/codigos-setores
+ sed -i '/"edge_runtime": {/i\  "functions": {"codigos-setores": {"enabled": true, "verify_jwt": true}},' supabase/config.jsonc
  sed -n '/^create table if not exists public.perfis (/,/^alter table public.perfis enable row level security;$/p' "$base/.validade-fixture/supabase/schema.sql" >supabase/migrations/20261206000000_perfil_teste.sql
  grep -q 'create table if not exists public.perfis' supabase/migrations/20261206000000_perfil_teste.sql
  echo 'grant all on public.perfis to service_role;' >>supabase/migrations/20261206000000_perfil_teste.sql
@@ -51,6 +52,14 @@ TS
 JS
  "$cli" start "${opts[@]}" >"$HOMOLOG_TMP/validade-start" 2>&1 || { tail -n 30 "$HOMOLOG_TMP/validade-start"; exit 1; }
  "$cli" status --env >"$HOMOLOG_TMP/validade-env"
-)
+ "$cli" functions serve codigos-setores --env-file supabase/functions/.env >"$HOMOLOG_TMP/functions.log" 2>&1
+) &
+edge_pid=$!
+for attempt in $(seq 1 60); do
+ if [[ -s "$HOMOLOG_TMP/validade-env" ]]; then break; fi
+ if ! kill -0 "$edge_pid" 2>/dev/null; then wait "$edge_pid"; exit 1; fi
+ sleep 1
+done
+sleep 3
 cp "$base/testes/homologar-codigos.mjs" "$HOMOLOG_TMP/"
-node "$HOMOLOG_TMP/homologar-codigos.mjs"
+node "$HOMOLOG_TMP/homologar-codigos.mjs" || { tail -30 "$HOMOLOG_TMP/functions.log" | sed -E "s/(sb_(secret|publishable)_)[a-zA-Z0-9_-]+/\1[local]/g"; exit 1; }
