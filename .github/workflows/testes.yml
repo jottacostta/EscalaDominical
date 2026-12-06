@@ -5,7 +5,7 @@ name: Testes
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, chatgpt/homologacao-codigos-filial]
   workflow_dispatch:
 
 concurrency:
@@ -17,6 +17,7 @@ permissions:
 
 jobs:
   testes:
+    if: github.ref != 'refs/heads/chatgpt/homologacao-codigos-filial'
     name: Playwright + Chromium
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -63,3 +64,22 @@ jobs:
           path: testes/screenshots/*.png
           if-no-files-found: ignore
           retention-days: 7
+
+  homologacao-codigos:
+    if: github.ref == 'refs/heads/chatgpt/homologacao-codigos-filial'
+    name: Homologação Validade – Supabase – Setores
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: jottacostta/validade
+          ref: 19888263fffa7132793ec9db8fda18f005bd3759
+          path: .validade-fixture
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Emissão, expiração e isolamento (dados fictícios)
+        run: bash testes/homologar-codigos.sh
