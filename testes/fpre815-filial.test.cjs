@@ -11,24 +11,24 @@ const select=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.i
 const contexto=()=>{
   const avisos=[], rpc=[], filtros=[], requisicoes=[], local=new Map();
   const user={id:'usuario-ficticio'}, resposta={status:'valido',loja_id:'loja-ficticia'};
-  const ctx={avisos,rpc,filtros,requisicoes,user,resposta,console,Promise,
+  const ctx={avisos,rpc,filtros,requisicoes,user,resposta,console,Promise,pergunta:0,confirmar:false,estadoFPRE:'base-existente',
     navigator:{onLine:true},document:{readyState:'loading',getElementById:()=>null,addEventListener(){}},
     setTimeout(){},localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},
     escalaSyncAdapter:{app:'setores'},showToast(m){avisos.push(m)},addEventListener(){},
     supa:{
       auth:{getUser:async()=>({data:{user}})},
-      rpc:(nome,p)=>{rpc.push([nome,p]);if(nome==='validar_fpre815_setores')return Promise.resolve({data:resposta});return new Promise(resolve=>requisicoes.push(resolve));},
+      rpc:(nome,p)=>{rpc.push([nome,p]);if(nome==='estado_fpre815_setores')return Promise.resolve({data:{status:ctx.estadoFPRE}});if(nome==='validar_fpre815_setores'||nome==='iniciar_fpre815_setores')return Promise.resolve({data:resposta});return new Promise(resolve=>requisicoes.push(resolve));},
       from:table=>({select:columns=>({eq:(field,value)=>{
         filtros.push([table,field,value]);
         return {eq:(field,value)=>{filtros.push([table,field,value]);return {order:()=>({order:()=>Promise.resolve({data:[]})})};}};
       }})})
     }
   };
-  ctx.window=ctx; vm.createContext(ctx);
+  ctx.window=ctx;ctx.confirm=()=>{ctx.pergunta++;return ctx.confirmar;}; vm.createContext(ctx);
   const sync=scripts.find(s=>s.includes('var LSK_FILA')&&s.includes('function validarFPRE'));
   assert.ok(sync);
   vm.runInContext(sync.replace('var ST = { supa:null,','var ST = { supa:window.supa,')
-    .replace('window.escalaSync = { validarFPRE,','window.escalaSync = { puxar, validarFPRE,'),ctx);
+    .replace('window.escalaSync = { estadoFPRE,','window.escalaSync = { puxar, estadoFPRE,'),ctx);
   vm.runInContext(select('  function filialDoRelatorio(', '  function analisar(linhas){'),ctx);
   return ctx;
 };
@@ -36,7 +36,7 @@ const linha=id=>({A:'01.02.03 , TESTE, FL '+id+' - GERENCIA'});
 const fpre={A:'FPRE815.COL - 02/12/2026 - 09:41:51'};
 test('sintaxe e cópia do Setores; Encarregados não recebe o fluxo novo',()=>{
   scripts.forEach((s,i)=>new vm.Script(s,{filename:'inline-'+i}));
-  assert.equal(html,read('Escala_de_Setores_V368.html'));
+  assert.equal(html,read('Escala_de_Setores_V369.html'));
   assert.doesNotMatch(originalEnc,/validar_fpre815_setores/);
 });
 test('código de filial vem de todos os marcadores estruturais',()=>{
@@ -60,7 +60,7 @@ test('arquivo incompatível e matrículas pendentes não seguem para aplicação
   c.resposta.status='filial-invalida';
   await assert.rejects(c.conferirFPRE(an,c.iniciarLeituraFPRE()),/não corresponde à filial 05/);
   c.resposta.status='revisao-necessaria';
-  await assert.rejects(c.conferirFPRE(an,c.iniciarLeituraFPRE()),/matrículas a conferir/);
+  await assert.rejects(c.conferirFPRE(an,c.iniciarLeituraFPRE()),/dados da filial a conferir/);
   assert.equal(c.escalaSync.filialFPRE(),null);
 });
 test('resposta antiga não confirma a nova planilha; conteúdo de outra equipe não é enviado',async()=>{
@@ -241,4 +241,36 @@ test('6+3 oficial depende da marcação no mês, filial e setor; histórico pres
   const adulterado=JSON.parse(JSON.stringify(reg));
   adulterado.compensacoes6x3[0].fim='2027-01-16';
   assert.ok(!m.auditar(adulterado).ok);
+});
+
+
+test('primeira importação pergunta e não transmite matrículas quando o gestor recusa',async()=>{
+  const c=contexto(),an={codigoFilial:'05',pessoas:[{mat:'000505'}],foraDasAreas:[]};
+  c.estadoFPRE='primeiro-historico';
+  assert.equal(await c.conferirFPRE(an,c.iniciarLeituraFPRE()),true);
+  assert.equal(c.pergunta,1);
+  assert.deepEqual(JSON.parse(JSON.stringify(c.rpc)),[['estado_fpre815_setores',{p_filial:'05'}]]);
+  c.escalaSync.usarFilialLocalFPRE('05');
+  assert.equal(c.escalaSync.filialLocalFPRE(),'05');
+  assert.equal(c.escalaSync.filialFPRE(),null);
+  assert.equal(c.escalaSync.capturar({ano:2027,mes:1,payload:{system:'SETORES',config:{filialFPRE:'05'}}}),false);
+  assert.equal(c.escalaSync.filaCount(),0);
+});
+test('primeiro histórico confirmado envia apenas matrículas; leitura automática não cria',async()=>{
+  const c=contexto(),an={codigoFilial:'05',pessoas:[{mat:'000505',nome:'Pessoa Fictícia'}],foraDasAreas:[]};
+  c.estadoFPRE='primeiro-historico';c.confirmar=true;
+  assert.equal(await c.conferirFPRE(an,c.iniciarLeituraFPRE(),false),true);
+  assert.equal(c.pergunta,0);
+  assert.equal(c.rpc.length,1);
+  assert.equal(await c.conferirFPRE(an,c.iniciarLeituraFPRE()),true);
+  assert.equal(c.pergunta,1);
+  assert.deepEqual(JSON.parse(JSON.stringify(c.rpc.at(-1))),['iniciar_fpre815_setores',{p_filial:'05',p_matriculas:['000505'],p_confirmado:true}]);
+});
+test('sem acesso à filial a importação é local e não tenta abrir ou semear o histórico',async()=>{
+  const c=contexto(),an={codigoFilial:'05',pessoas:[{mat:'000505'}],foraDasAreas:[]};
+  c.estadoFPRE='sem-autorizacao';c.confirmar=true;
+  assert.equal(await c.conferirFPRE(an,c.iniciarLeituraFPRE()),true);
+  assert.equal(c.pergunta,0);
+  assert.equal(c.rpc.length,1);
+  await assert.rejects(c.escalaSync.puxar(),/Importe uma FPRE815/);
 });
