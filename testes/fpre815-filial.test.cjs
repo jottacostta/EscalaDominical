@@ -36,7 +36,7 @@ const linha=id=>({A:'01.02.03 , TESTE, FL '+id+' - GERENCIA'});
 const fpre={A:'FPRE815.COL - 02/12/2026 - 09:41:51'};
 test('sintaxe e cópia do Setores; Encarregados não recebe o fluxo novo',()=>{
   scripts.forEach((s,i)=>new vm.Script(s,{filename:'inline-'+i}));
-  assert.equal(html,read('Escala_de_Setores_V367.html'));
+  assert.equal(html,read('Escala_de_Setores_V368.html'));
   assert.doesNotMatch(originalEnc,/validar_fpre815_setores/);
 });
 test('código de filial vem de todos os marcadores estruturais',()=>{
@@ -181,21 +181,20 @@ test('6+3 escolhe a próxima semana de segunda a domingo, sem mexer no domingo',
   ])assert.equal(c.proporCompensacaoDias(transformar(fabricar()),'2027-01-11'),null);
   assert.equal(c.proporCompensacaoDias(dias,'2027-01-25'),null);
 });
-test('motor altera as folgas oficiais, guarda o motivo e revalida o instrumento',()=>{
-  const exec=(instrumento)=> {
+test('6+3 oficial depende da marcação no mês, filial e setor; histórico preserva a confirmação',()=>{
+  const exec=()=> {
     const ls=new Map(), campos={mes:{value:0},ano:{value:2027},setorSelecionado:{value:'TESTE'}};
     const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2027-01-28','2026-12-31','2027-02-02','2027-02-05'];
     const c={console,Date,document:{readyState:'loading',getElementById:k=>campos[k]?{...campos[k],addEventListener(){}}:null,addEventListener(){}},
       localStorage:{getItem:k=>ls.get(k),setItem:(k,v)=>ls.set(k,v)},equipe:[{matricula:'ficticia',nome:'Pessoa A',folgaPendente:true,turno:'ABERTURA'}],
       trabalhoDomingo:{3:[],10:[0],17:[0],24:[0],31:[]},trabalhoFeriado:{},folgasCompensatorias:{},feriados:()=>({}),estadoFinalMes:{},
-      escalaSync:{filialFPRE:()=>'05'},escalaMotor:{motorParaData:()=>'5x2'},v265Chat:{interno:{APP:'setores'}},
+      filial:'05',escalaSync:{filialFPRE:()=>c.filial},v147RestaurarProjeto:()=>true,escalaMotor:{motorParaData:()=>'5x2'},v265Chat:{interno:{APP:'setores'}},
       chaveData:d=>d.toISOString().slice(0,10),domingoForaDoMesTrabalhado:()=>false,
       ehDescansoAssociado:(_i,d)=>[20,23,27].includes(d.getDate())&&d.getMonth()===11&&d.getFullYear()===2026};
     c.window=c;vm.createContext(c);
     vm.runInContext(select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
     const script=scripts.find(s=>s.includes('CONFIGURAÇÃO E HISTÓRICO DO MOTOR 5×2'));
-    vm.runInContext(script.replace('const instrumentos6x3=Object.freeze([]);','const instrumentos6x3=Object.freeze('+JSON.stringify(instrumento)+');')
-      .replace('construir,aplicar,auditar,','construir,aplicar,auditar,decidirCompensacao,instrumento6x3,'),c);
+    vm.runInContext(script.replace('construir,aplicar,auditar,','construir,aplicar,auditar,decidirCompensacao,confirmacao6x3,'),c);
     const m=c.motor5x2,reg=m.construir(),p=reg.pessoas[0];
     p.folgas=folgas.filter(x=>x<='2027-01-31').sort();
     for(const w of p.semanas){w.folgas=folgas.filter(x=>x>=w.inicio&&x<=w.fim).sort();w.designadas=w.folgas.slice();}
@@ -204,26 +203,41 @@ test('motor altera as folgas oficiais, guarda o motivo e revalida o instrumento'
       d.total.ABERTURA=data==='2027-01-13'?1:data>='2027-01-11'&&data<='2027-01-16'?1:3;
       d.folgas.ABERTURA=reg.designadas[data]?1:0;
     }
-    return {m,reg,c,ls};
+    return {m,reg,c,ls,campos};
   };
-  const instrumento=[{id:'TESTE-SINTETICO',filial:'05',setor:'TESTE',de:'2027-01-01',ate:'2027-01-31'}];
-  const {m,reg,c,ls}=exec(instrumento);
-  assert.ok(m.instrumento6x3());
+  const {m,reg,c,ls,campos}=exec();
+  assert.equal(m.estado().cctMensal,false);
+  m.configurar({cctMensal:true});
+  const confirmado=m.confirmacao6x3();
+  assert.equal(confirmado.fonte,'confirmacao-do-responsavel');
+  assert.equal(confirmado.filial,'05');
+  assert.equal(confirmado.setor,'TESTE');
+  assert.equal(confirmado.periodo,'2027-01');
+  campos.mes.value=1;assert.equal(m.estado().cctMensal,false);campos.mes.value=0;
+  campos.setorSelecionado.value='OUTRO';assert.equal(m.estado().cctMensal,false);campos.setorSelecionado.value='TESTE';
+  c.filial='01';assert.equal(m.estado().cctMensal,false);c.filial='05';
+  assert.deepEqual(m.confirmacao6x3(),confirmado);
   assert.deepEqual([...m.decidirCompensacao(JSON.parse(JSON.stringify(reg)),null)],[]);
   const inicial=m.auditar(reg);assert.ok(inicial.ok,JSON.stringify(inicial.erros));
-  reg.compensacoes6x3=m.decidirCompensacao(reg,m.instrumento6x3());
+  reg.compensacoes6x3=m.decidirCompensacao(reg,m.confirmacao6x3());
   assert.equal(reg.compensacoes6x3.length,1);
   assert.equal(reg.designadas['2027-01-13'],undefined);
   assert.deepEqual([...reg.designadas['2027-01-19']],[0]);
   const depois=m.auditar(reg);assert.ok(depois.ok,JSON.stringify(depois.erros));
   assert.ok(m.aplicar(reg));
-  assert.equal(c.estadoFinalMes.motor5x2.compensacoes6x3[0].instrumento,'TESTE-SINTETICO');
-  assert.ok([...ls.values()].some(v=>v.includes('TESTE-SINTETICO')));
-  const sem=exec([]);sem.m.configurar({cctMensal:true});
+  assert.equal(c.estadoFinalMes.motor5x2.compensacoes6x3[0].confirmadoEm,confirmado.confirmadoEm);
+  assert.ok([...ls.values()].some(v=>v.includes('confirmacao-do-responsavel')));
+  const sem=exec();
   assert.equal(sem.m.construir().compensacoes6x3,undefined);
   assert.ok(!sem.m.auditar(reg).ok);
-  const fora=exec([{...instrumento[0],ate:'2027-01-30'}]);
-  assert.ok(!fora.m.auditar(reg).ok);
+  sem.c.v290RestaurarProjeto({config:{motor5x2:{v:1,cctMensal:true}}});
+  assert.equal(sem.m.estado().cctMensal,false,'a flag antiga não valia como confirmação');
+  sem.c.v290RestaurarProjeto({config:{motor5x2:{v:2,cctMensal:true,confirmacao6x3:confirmado}},resultado:{motor5x2:reg}});
+  assert.equal(sem.m.estado().cctMensal,true);
+  assert.equal(sem.m.plano().compensacoes6x3.length,1);
+  sem.m.configurar({cctMensal:false});
+  assert.equal(sem.m.estado().cctMensal,false);
+  assert.ok(!sem.m.auditar(reg).ok);
   const adulterado=JSON.parse(JSON.stringify(reg));
   adulterado.compensacoes6x3[0].fim='2027-01-16';
   assert.ok(!m.auditar(adulterado).ok);
