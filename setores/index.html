@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V370</title>
+<title>Escala de Setores — V371</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V371 [ChatGPT] — GERAÇÃO E HISTÓRICO: o 5×2 verifica as folgas antes de liberar a escala. A proteção do 6×1 continua nas datas antigas. Gabriel mantém uma resposta de ajuda se houver erro interno.
 V370 [ChatGPT] — CÓDIGO POR FILIAL: o administrador do Validade gera, troca ou revoga o acesso à nuvem. Código de filial vale 1 hora e pode ser compartilhado pelo WhatsApp, sem pedir e-mail.
 V369 [ChatGPT] — PRIMEIRO HISTÓRICO: Gabriel pede autorização para criar a base da filial. Se a pessoa escolher não, a escala e as cópias ficam no aparelho.
 V368 [ChatGPT] — CONFIRMAÇÃO DO 6+3: marcar a opção confirma a validação pelo RH ou pela gerência para aquela filial, setor e mês. A confirmação acompanha a escala no histórico.
@@ -3142,7 +3143,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V370 · Acesso com código por filial</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V371 · Validação da escala e do histórico</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -6215,6 +6216,10 @@ function registrarDescansosDoDomingo(d,i){
     if(!descansosDomingo[k].some(x=>x.i===i))descansosDomingo[k].push({i,origem:d,tipo});
   });
 }
+// V371: o motor 5×2 confere as sequências novas, incluindo a virada do mês.
+function dataAuditadaPelo5x2(dt){
+  return window.motor5x2?.mesTem5x2()&&window.v322ModeloEscala?.eh5x2(chaveData(dt));
+}
 function auditarProtecao6x1(dom){
   const erros=[];
   const mes=+$('mes').value,ano=+$('ano').value;
@@ -6223,6 +6228,7 @@ function auditarProtecao6x1(dom){
   equipe.forEach((f,i)=>{
     let seq=0;
     for(let dt=new Date(inicio);dt<=fim;dt.setDate(dt.getDate()+1)){
+      if(dataAuditadaPelo5x2(dt))break; // V371: as folgas automáticas ainda não existem aqui.
       const k=chaveData(dt);
       let trabalha;
       if(dt.getDay()===0){
@@ -7769,6 +7775,7 @@ function auditarProtecao6x1Simulada(sel,mapa){   // V247: mesma regra; o calend�
   const fim=new Date(ano,mes+1,0);fim.setDate(fim.getDate()+7);
   const fer=feriados(ano,mes), dias=[];
   for(let dt=new Date(inicio);dt<=fim;dt.setDate(dt.getDate()+1)){
+    if(dataAuditadaPelo5x2(dt))break; // V371: o plano completo é auditado ao gerar.
     const x=new Date(dt), noMes=x.getMonth()===mes&&x.getFullYear()===ano, dom=x.getDay()===0;
     dias.push({dt:x,dom,noMes,dia:x.getDate(),fer:noMes&&!dom&&!!fer[x.getDate()],
       sel:dom&&noMes?new Set(sel[x.getDate()]||[]):null,
@@ -7907,7 +7914,12 @@ function auditarResultadoFinal(dom,alvo){
       const ant=dataDescansoAnterior(d,Number(f.folgaFixa));
       const pos=(modo==='manual'?dataPosteriorManual(i,d):dataDescansoPosterior(d,Number(f.folgaFixa)));
       if(Number(f.folgaFixa)===0) erros.push(`${formatarDataDomingo(d)}: ${f.nome} não pode trabalhar com folga fixa no domingo.`);
-      else if(Number(f.folgaFixa)===6){
+      else if(semFolgaFixa5x2(f,ant)||semFolgaFixa5x2(f,pos)){
+        if(!semFolgaFixa5x2(f,ant)&&!folgasDetalhadasNaData(ant,'').some(x=>x.i===i))
+          erros.push(`${formatarDataDomingo(d)}: ${f.nome} sem folga antecipada.`);
+        if(!semFolgaFixa5x2(f,pos)&&!folgasDetalhadasNaData(pos,'').some(x=>x.i===i))
+          erros.push(`${formatarDataDomingo(d)}: ${f.nome} sem folga posterior.`);
+      }else if(Number(f.folgaFixa)===6){
         const a=folgasDetalhadasNaData(ant,'').some(x=>x.i===i),p=folgasDetalhadasNaData(pos,'').some(x=>x.i===i);
         if(!a) erros.push(`${formatarDataDomingo(d)}: ${f.nome} sem folga antecipada (sábado).`);
         if(!p) erros.push(`${formatarDataDomingo(d)}: ${f.nome} sem folga posterior.`);
@@ -8128,7 +8140,7 @@ function preverPrimeiroDomingoSeguinteSetores(){
         balanco:balancoDoMes(pa,pm)===d1,
         pessoas:esc.map(i=>{const d=dataDsrAnteriorAbs(dataDom,equipe[i].folgaFixa);
           return {nome:equipe[i].nome,matricula:equipe[i].matricula||'',lider:lid.includes(i)?tipoL(i):'',
-                  horario:(window.horariosGeradosDomingo?.[String(d1)]||{})[i]||'',dsrAntecipado:d&&!(balancoDoMes(pa,pm)===d1)?chaveDataLocal(d):''};})};
+                  horario:(window.horariosGeradosDomingo?.[String(d1)]||{})[i]||'',dsrAntecipado:d&&!semFolgaFixa5x2(equipe[i],d)&&!(balancoDoMes(pa,pm)===d1)?chaveDataLocal(d):''};})};
     }
   }catch(e){ safeLog('[V127] Previsão do próximo domingo falhou:',e); resultado=null; }
   finally{
@@ -8953,7 +8965,24 @@ function gerarSetoresCore(){
       avisos.push('Não foi possível prever a equipe do 1º domingo do mês seguinte; a folga antecipada dele não foi lançada neste mês.');
     }
   }
-  limparCompensatoriasSemFeriado();renderDomingos(doms,bal);renderTabela(mes,ano,bal);gerarSugestoesFolgasFeriado();
+  limparCompensatoriasSemFeriado();
+  // V371: só libera a escala depois que as folgas do 5×2 forem montadas e auditadas.
+  let plano5x2=null;
+  if(!window.__simulandoProximoMes && window.motor5x2?.mesTem5x2()){
+    let plano=null, aplicado=false;
+    try{plano=window.motor5x2.construir();aplicado=window.motor5x2.aplicar(plano);}
+    catch(e){console.error('[5×2] erro no planejamento',e);}
+    if(!aplicado){
+      ultimaEscala=null;estadoFinalMes={};
+      $('domingosCard').style.display='none';$('tabelaCard').style.display='none';
+      $('statusBadge').textContent='Revisar escala';
+      $('validacao').className='alert bad';
+      $('validacao').textContent='⚠️ A escala 5×2 não foi liberada. '+(plano?.auditoria?.erros?.slice(0,3).join(' ')||'Confira as folgas e tente gerar novamente.');
+      return;
+    }
+    plano5x2=plano;
+  }
+  renderDomingos(doms,bal);renderTabela(mes,ano,bal);gerarSugestoesFolgasFeriado();
   const erros=[];
   const todos=[...avisos,...erros];
   const resumo=modo==='grupos'
@@ -8974,6 +9003,11 @@ function gerarSetoresCore(){
       +(observacoes.length?`\n\nℹ️ Domingos com menos gente (é normal no revezamento 2×1 — 2 domingos trabalhando e 1 de folga — e nos domingos ao lado do balanço): ${observacoes.join(' | ')}`:'');
     $('validacao').style.whiteSpace='pre-line';
     $('statusBadge').textContent=todos.length?'Revisar escala':'Escala pronta';
+  }
+  if(plano5x2){
+    const excecoes=plano5x2.compensacoes6x3?.length||0;
+    $('validacao').textContent+='\n\n'+(excecoes?'✅ O motor aplicou o 6+3 a '+excecoes+' pessoa(s) para cobrir o turno.':'✅ Folgas do 5×2 conferidas.');
+    if(plano5x2.auditoria?.avisos?.length)$('validacao').textContent+='\n⚠️ '+plano5x2.auditoria.avisos.slice(0,2).join(' · ');
   }
 }
 
@@ -10150,8 +10184,10 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   }
   async function exportarProjeto(){
     const sync=window.escalaSync;
-    const antes=montarProjeto(), origem=sync?.importacaoFPRE?.();
-    if(window.motor5x2?.mesTem5x2?.()&&!antes.resultado.motor5x2){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
+    const antes=montarProjeto(), origem=sync?.importacaoFPRE?.(), gerada=ultimaEscala;
+    // V371: só vale a geração atual, não um plano antigo que ainda esteja no histórico.
+    const planoValido=()=>!window.motor5x2?.mesTem5x2?.()||!!window.motor5x2.estado()?.auditoria?.ok;
+    if(!planoValido()){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
     if(!origem){window.showToast?.('Importe a FPRE815 da filial antes de salvar na nuvem.','warn',true);return;}
     if(!navigator.onLine){baixarCopiaEscalaLocal();return;}
     if(!await sync.liberarSalvamentoFPRE(origem)){
@@ -10159,7 +10195,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       return;
     }
     const p=montarProjeto();
-    if(sync.importacaoFPRE()!==origem||p.config.setor!==antes.config.setor||p.config.mes!==antes.config.mes||p.config.ano!==antes.config.ano){
+    if(sync.importacaoFPRE()!==origem||ultimaEscala!==gerada||!planoValido()||p.config.setor!==antes.config.setor||p.config.mes!==antes.config.mes||p.config.ano!==antes.config.ano){
       window.showToast?.('A escala mudou. Confira o mês e salve de novo.','warn',true);return;
     }
     completarProjetoParaHistorico(p);
@@ -18078,14 +18114,6 @@ function domingosQuantidadeForaDoSugerido(){
     const cbM=document.getElementById(PREFIX+'FolgaMoavi');if(cbM){cbM.checked=!!cfg.folgaMoavi;cbM.onchange=()=>{cfg.folgaMoavi=!!cbM.checked;salvarCfg();invalidar();window.showToast?.(cfg.folgaMoavi?'Distribuição automática ligada. Gere a escala de novo.':'Distribuição automática desligada. Gere a escala de novo.','info',true);};}
     if(extra){let p=document.getElementById(PREFIX+'Motor5x2Extra');if(!p){p=document.createElement('div');p.id=PREFIX+'Motor5x2Extra';box.appendChild(p);}p.innerHTML=extra;}
   }
-  function renderResultado(){try{const m=dataHojeMes();if(!m||typeof ultimaEscala==='undefined'||!ultimaEscala)return;if(typeof renderTabela==='function')renderTabela(m.mes,m.ano,typeof balancoDoMes==='function'?balancoDoMes(m.ano,m.mes):0);}catch(e){console.warn('[5×2] render',e);}}
-  function resumoAuditoria(a,plano){if(!a)return '';if(!a.erros.length){const av=a.avisos?.length?`<br><span style="color:var(--warn,#a66b00)">⚠️ ${a.avisos.slice(0,2).map(x=>String(x).replace(/</g,'&lt;')).join(' · ')}${a.avisos.length>2?' · …':''}</span>`:'';if(plano?.compensacoes6x3?.length)return `<span style="color:var(--ok)">✅ 5×2 com 6+3 aplicado a ${plano.compensacoes6x3.length} pessoa(s) para cobrir o turno.</span>${av}`;return `<span style="color:var(--ok)">✅ 5×2: 2 descansos por semana (o domingo de folga conta como 1), separados quando possível, e no máximo 5 dias seguidos.</span>${av}`;}return `<span style="color:var(--danger)">⚠️ 5×2: ${a.erros.slice(0,3).map(x=>String(x).replace(/</g,'&lt;')).join(' · ')}${a.erros.length>3?' · …':''}</span>`;}
-  function depoisDeGerar(){
-    if(!mesTem5x2())return;
-    const plano=construir(),a=plano.auditoria||auditar(plano);
-    if(!a.erros.length&&aplicar(plano)){renderResultado();const box=document.getElementById('validacao');if(box){const anterior=box.textContent||'';box.className='alert ok';box.innerHTML=(anterior?anterior+'<br>':'')+resumoAuditoria(a,plano);}}
-    else{const box=document.getElementById('validacao');if(box){box.className='alert bad';box.textContent='⚠️ A escala 5×2 não foi guardada porque há folgas inválidas. '+a.erros.slice(0,3).join(' ');}}
-  }
   const api={
     estado:()=>({v:3,cctMensal:!!confirmacao6x3(),confirmacao6x3:copia(confirmacao6x3()),folgaMoavi:!!cfg.folgaMoavi,plano:copia(planoAtual),auditoria:copia(planoAtual?.auditoria||ultimaAuditoria),corte5x2:CORTE,domingoPolicy:SETORES?'existente':'2x1',geracaoPendente:!!geracaoPendente}),
     configurar:o=>{if(o&&typeof o==='object'){if('cctMensal' in o)definir6x3(o.cctMensal===true);if('folgaMoavi' in o)cfg.folgaMoavi=o.folgaMoavi===true;salvarCfg();invalidar();renderStatus();}return api.estado();},
@@ -18099,9 +18127,11 @@ function domingosQuantidadeForaDoSugerido(){
   if(typeof originalBase==='function')window[baseNome]=function(i,dt,...args){return chaveNoPlano(planoAtual,i,dataKey(dt))?false:originalBase.call(this,i,dt,...args);};
   const statusNome=SETORES?'statusDiaSet':'statusDiaEnc',originalStatus=window[statusNome];
   if(typeof originalStatus==='function')window[statusNome]=function(i,dt,...args){const o=originalStatus.call(this,i,dt,...args);return o==='trab'&&chaveNoPlano(planoAtual,i,dataKey(dt))?'f5x2':o;}; // V303: DSR, folga fixa, compensatória e feriado mantêm o próprio rótulo; só o dia de trabalho vira folga 5×2
-  const gerador=SETORES?'gerarSetores':'gerar',originalGerar=window[gerador];
-  if(typeof originalGerar==='function')window[gerador]=function(...args){limpar();const r=originalGerar.apply(this,args);try{const modoManual=!SETORES&&['manual','misto'].includes(window.v167Api?.modo?.());if(!modoManual){const t0=Date.now(),esperar=()=>{const ov=document.getElementById('v45Progress');if(ov&&!ov.hidden&&Date.now()-t0<120000)return setTimeout(esperar,60);try{depoisDeGerar();}catch(e){console.error('[5×2] erro no planejamento',e);window.showToast?.('O motor 5×2 não conseguiu distribuir todas as folgas. Confira os avisos.','warn',true);}};setTimeout(esperar,60);}}catch(e){ // V303: o Gerar do Setores roda depois (setTimeout); o plano espera os domingos ficarem prontos
-        console.error('[5×2] erro no planejamento',e);window.showToast?.('O motor 5×2 não conseguiu distribuir todas as folgas. Confira os avisos.','warn',true);}return r;};
+  const originalGerar=window.gerarSetores;
+  if(typeof originalGerar==='function')window.gerarSetores=function(...args){
+    if(!window.__simulandoProximoMes)limpar();
+    return originalGerar.apply(this,args);
+  };
   const restaurar=window.v290RestaurarProjeto||window.v147RestaurarProjeto||window.restaurarProjeto;
   if(typeof restaurar==='function'){const restaurarComMotor=function(p){const r=restaurar.apply(this,arguments);const c=p?.config?.motor5x2||p?.motor5x2||p?.resultado?.motorPolicy;if(c&&typeof c==='object'){if(typeof c.folgaMoavi==='boolean')cfg.folgaMoavi=c.folgaMoavi;
     const e=escopo6x3();if(e){
@@ -19627,7 +19657,9 @@ window.v341Regime=(function(){
   const chat=window.v265Chat, anterior=chat?.responder;
   if(!anterior)return;
   chat.responder=function(texto){
-    const q=String(texto||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    let q;
+    try{q=String(texto||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+    catch(e){return anterior.call(this,texto);} // V371: mantém o tratamento de erros do Gabriel.
     const regra=/sem (um )?(dia fixo|folga fixa)|nao (escolh\w*|defin\w*|marc\w*)|automatic\w*|aleatori\w*|segunda folga|2[ªa]? folga|duas folgas/.test(q);
     if(regra&&/\b(folga[s]?|dia fixo)\b/.test(q)&&!/\b(lei|clt|portaria|salario|direito)\b/.test(q)&&!(/6\s*[x×]\s*1/.test(q)&&!/5\s*[x×]\s*2/.test(q)))
       return 'No <b>5×2 do Setores</b>, escolha até uma folga fixa. Sem dia fixo, o motor distribui os descansos pela semana conforme a cobertura da loja. Ele busca dividir as folgas do dia em 50/50 entre abertura e fechamento. Se houver dia fixo, o motor escolhe somente os demais descansos. O domingo de folga conta como um deles. Veja as datas na escala gerada.';

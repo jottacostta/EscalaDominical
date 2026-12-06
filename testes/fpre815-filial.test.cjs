@@ -36,7 +36,9 @@ const linha=id=>({A:'01.02.03 , TESTE, FL '+id+' - GERENCIA'});
 const fpre={A:'FPRE815.COL - 02/12/2026 - 09:41:51'};
 test('sintaxe e cópia do Setores; Encarregados não recebe o fluxo novo',()=>{
   scripts.forEach((s,i)=>new vm.Script(s,{filename:'inline-'+i}));
-  assert.equal(html,read('Escala_de_Setores_V370.html'));
+  const versao = html.match(/<title>Escala de Setores — V(\d+)<\/title>/)?.[1];
+  assert.ok(versao);
+  assert.equal(html,read(`Escala_de_Setores_V${versao}.html`));
   assert.doesNotMatch(originalEnc,/validar_fpre815_setores/);
 });
 test('código de filial vem de todos os marcadores estruturais',()=>{
