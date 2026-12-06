@@ -47,6 +47,46 @@ async function novaPagina(browser){
   await p.addInitScript(() => { new MutationObserver(() => { if(window.__v323Manual) return; const j = document.getElementById('v323Janela'); if(!j || j.dataset.auto) return; j.dataset.auto = '1'; setTimeout(() => { document.getElementById('v323Sugerir')?.click(); setTimeout(() => document.getElementById('v323Salvar')?.click(), 0); }, 0); }).observe(document, { childList: true, subtree: true }); });   // V323/V203: nos testes antigos, a 2ª folga fixa é sugerida e salva sozinha
   return { p, erros, ctx };
 }
+// O Setores guarda no servidor; arquivos abaixo são apenas fixtures locais
+// para reaproveitar as verificações antigas de conteúdo e reabertura da escala.
+async function guardarHistoricoNoTeste(p, acionar, timeout=15000){
+  const v=p.url().match(/Escala_de_Setores_V(\d+)\.html/);
+  if(!v||+v[1]<366){const [dl]=await Promise.all([p.waitForEvent('download',{timeout}),acionar()]);return dl;}
+  const supabaseFicticio=() => {
+    window.__historicosServidorTeste=[];
+    const user={id:'gestor-ficticio'};
+    window.supabase={createClient:()=>({
+      auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user}}})},
+      rpc:async(nome,args)=>{
+        if(nome==='validar_fpre815_setores'&&args.p_filial==='05'&&args.p_matriculas.length)
+          return {data:{status:'valido',loja_id:'filial-ficticia-05'}};
+        if(nome==='salvar_escala'&&args.p_loja_id==='filial-ficticia-05'&&args.p_app==='setores'){
+          window.__historicosServidorTeste.push(args);
+          return {data:{status:'criado'}};
+        }
+        return {error:{message:'RPC inesperado no teste de histórico'}};
+      }
+    })};
+  };
+  const rota='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*/dist/umd/supabase.min.js';
+  // Nenhuma requisição sai para o Supabase real.
+  await p.route(rota, route=>route.fulfill({contentType:'application/javascript',body:'('+supabaseFicticio.toString()+')()'}));
+  try{
+    const anterior=await p.evaluate(async()=>{
+      const matr=[...new Set([...(todasEquipes||[]),...(equipe||[])].map(f=>f.matricula).filter(Boolean))];
+      const r=await window.escalaSync.validarFPRE('05',matr);
+      if(r.status!=='valido')throw Error('Não foi possível vincular a filial fictícia: '+r.status);
+      window.escalaSync.usarFilialFPRE(r);
+      return window.__historicosServidorTeste.length;
+    });
+    await acionar();
+    await p.waitForFunction(n=>window.__historicosServidorTeste.length===n+1&&window.escalaSync.filaCount()===0,anterior,{timeout});
+    const enviado=await p.evaluate(n=>window.__historicosServidorTeste[n],anterior);
+    const nome='Historico_'+(enviado.p_setor||'escala').replace(/[^\wÀ-ÿ-]+/g,'_')+'_'+String(enviado.p_mes).padStart(2,'0')+'_'+enviado.p_ano+'.json';
+    return {suggestedFilename:()=>nome,saveAs:async(arq)=>fs.writeFileSync(arq,JSON.stringify(enviado.p_payload))};
+  }finally{await p.unroute(rota);}
+}
+
 const semEnsaio = app => { const n = path.basename(app), v = +((n.match(/V(\d+)\.html$/) || [])[1] || 0); return /Setores/i.test(n) ? v >= 322 : v >= 202; };   // V322/V202
 const mudarMes = (p, m, a) => p.evaluate(([m, a]) => {
   const A = $('ano'), M = $('mes');
@@ -145,7 +185,7 @@ async function testarSetores(browser){
   await p.waitForTimeout(1800);
   if(await p.evaluate(() => !!window.v217MarcarGuardado)){
     ok(/falta/.test(await lembrete()), 'lembrete avisa que falta guardar o histórico');
-    await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnHistorico')]);
+    await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const dl = await guardarHistoricoNoTeste(p, () => p.click('#btnHistorico'));
     ok(/^Historico_Frente_de_Loja_12_2027\.json$/.test(dl.suggestedFilename()), 'nome do histórico: ' + dl.suggestedFilename());
     const arqHist = path.join(require('os').tmpdir(), 'teste_' + dl.suggestedFilename()); await dl.saveAs(arqHist);
     { const j = JSON.parse(fs.readFileSync(arqHist, 'utf8')), q = (j.loja && j.loja.quadro) || [];   // V219: o histórico leva o quadro da loja (com tempo de serviço)
@@ -698,7 +738,7 @@ async function testarBalancos(browser, app, nome, v, chave){
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800);
-  await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const [dl] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('btnHistorico').click())]);
+  await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click()));
   const arq = path.join(require('os').tmpdir(), `teste_bal_${v}_` + dl.suggestedFilename()); await dl.saveAs(arq);
   const j = JSON.parse(fs.readFileSync(arq, 'utf8')), dbJ = j?.planejamento?.datasBalanco;
   ok(Array.isArray(dbJ) && dbJ.some(b => b.d === dMar[1] && b.m === 2 && b.a === ano) && dbJ.some(b => b.d === dSet[1] && b.m === 8) && !dbJ.some(b => b.m === 5), `o histórico guardado (${dl.suggestedFilename()}) leva as datas de balanço: março ${dMar[1]} e setembro ${dSet[1]}, junho não`);
@@ -783,7 +823,7 @@ async function testarEncarregados(browser){
     await p.waitForTimeout(1800);
     const cls = () => p.evaluate(() => { const e = document.getElementById('v161Lembrete'); return e && !e.hidden ? e.className : ''; });
     ok(/falta/.test(await cls()), 'lembrete avisa que falta guardar o histórico');
-    await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnHistorico')]);
+    await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const dl = await guardarHistoricoNoTeste(p, () => p.click('#btnHistorico'));
     ok(/^Historico_Encarregados_12_2027\.json$/.test(dl.suggestedFilename()), 'nome do histórico: ' + dl.suggestedFilename());
     await p.waitForTimeout(1800);
     ok(/ok/.test(await cls()), 'lembrete mostra “guardado” depois de guardar');
@@ -1174,7 +1214,7 @@ async function testarAssistenteEstresse(browser, app, nome, abrir){
       await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
       for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
       await p.waitForTimeout(800);
-      await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const [dl] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('btnHistorico').click())]);
+      await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click()));
       const arq = path.join(require('os').tmpdir(), `teste_arh22_${nome}_${rot}_` + dl.suggestedFilename()); await dl.saveAs(arq); return arq; };
     const arq1 = await gerarEGuardar(p, '1'); await ctx.close();
     const j1 = JSON.parse(fs.readFileSync(arq1, 'utf8'));
@@ -1254,7 +1294,7 @@ async function testarHorarioDomingoAuto(browser, app){
   const naTabela = await p.evaluate(h => document.getElementById('tabelaEscala').innerText.includes(h), t.nova);
   ok(t.agora === t.nova && !t.manual && naTabela, `trocar o horário no quadro vale na hora (${t.nova}) e aparece na tabela do mês (${naTabela})`);
   await p.click('#v266Confirmar'); await p.waitForTimeout(400);
-  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }).catch(() => null), p.evaluate(() => document.getElementById('btnHistorico').click())]);
+  const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click()), 10000).catch(() => null);
   let j = null; if(dl){ const arq = path.join(require('os').tmpdir(), 'teste_v266_' + dl.suggestedFilename()); await dl.saveAs(arq); j = JSON.parse(fs.readFileSync(arq, 'utf8')); fs.unlinkSync(arq); }
   const noArquivo = JSON.stringify(j || {}).includes(`"${t.i}":"${t.nova}-`);
   ok(!!dl && noArquivo, `depois de “✅ Confirmei”, o histórico baixa e leva o horário trocado (${!!dl}; horário no arquivo: ${noArquivo})`);
@@ -1301,7 +1341,7 @@ async function testarHorarioPorFuncao(browser, app){
   // guardar tudo no histórico e abrir num aparelho limpo (pedido do dono)
   const t = await p.evaluate(() => { const s = document.querySelector('#v266Horarios select'), d = +s.dataset.v266D, i = +s.dataset.v266I; s.value = [...s.options].find(o => o.value && o.value !== s.value).value; s.dispatchEvent(new Event('change', { bubbles: true }));
     v266Horarios.confirmar(); return { d, mat: equipe[i].matricula, h: horarioDomingoSelecionado(d, i) }; });
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('btnHistorico').click())]);
+  const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click()));
   const arq = path.join(require('os').tmpdir(), 'teste_v267_' + dl.suggestedFilename()); await dl.saveAs(arq);
   ok(!erros.length, 'sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
   await p.close();
@@ -4934,7 +4974,7 @@ async function testarRegime274(browser, app, nome, abrir, versaoMin){
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800); await p.evaluate(() => window.v266Horarios?.confirmar?.());
-  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.evaluate(() => document.getElementById('btnHistorico').click())]).catch(() => [null]);
+  const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click())).catch(() => null);
   if(dl){ const arq = path.join(require('os').tmpdir(), `teste_reg_${nome}_` + dl.suggestedFilename()); await dl.saveAs(arq); const j = JSON.parse(fs.readFileSync(arq, 'utf8'));
     ok(j.regime && j.regime.ativo === true && j.regime.maxSeguidos === 5 && j.regime.regime === '5x2', 'o histórico guardado anota o regime do mês (registro)');
     const o = await novaPagina(browser); await o.p.goto('file://' + app); await o.p.waitForTimeout(1200); await abrir(o.p);
@@ -5366,7 +5406,7 @@ async function testarMemoria273(browser, app, nome, abrir, versaoMin){
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800); await p.evaluate(() => window.v266Horarios?.confirmar?.());
-  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.evaluate(() => { (document.getElementById('btnHistorico') || document.querySelector('[onclick*=exportarProjeto]'))?.click(); })]).catch(e => { console.log('   (download falhou: ' + String(e.message).slice(0, 80) + ')'); return [null]; });
+  const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => { (document.getElementById('btnHistorico') || document.querySelector('[onclick*=exportarProjeto]'))?.click(); })).catch(e => { console.log('   (guardar histórico falhou: ' + String(e.message).slice(0, 80) + ')'); return null; });
   if(!dl) console.log('   estado:', JSON.stringify(await p.evaluate(() => ({ ger: typeof escalaGeradaParaPeriodo === 'function' && escalaGeradaParaPeriodo(), mes: document.getElementById('mes').value, ano: document.getElementById('ano').value, n: equipe.length, t: [...document.querySelectorAll('.toast')].map(e => e.textContent.slice(0, 90)) }))));
   if(dl){ const arq = path.join(require('os').tmpdir(), `teste_mem_${nome}_` + dl.suggestedFilename()); await dl.saveAs(arq); const j = JSON.parse(fs.readFileSync(arq, 'utf8'));
     ok(j.memoriaGabriel && Array.isArray(j.memoriaGabriel.itens) && j.memoriaGabriel.itens.some(i => i.id === 'x-1'), 'o histórico guardado leva a memória do Gabriel (memoriaGabriel)');
