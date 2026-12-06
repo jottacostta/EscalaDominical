@@ -36,7 +36,7 @@ const linha=id=>({A:'01.02.03 , TESTE, FL '+id+' - GERENCIA'});
 const fpre={A:'FPRE815.COL - 02/12/2026 - 09:41:51'};
 test('sintaxe e cópia do Setores; Encarregados não recebe o fluxo novo',()=>{
   scripts.forEach((s,i)=>new vm.Script(s,{filename:'inline-'+i}));
-  assert.equal(html,read('Escala_de_Setores_V366.html'));
+  assert.equal(html,read('Escala_de_Setores_V367.html'));
   assert.doesNotMatch(originalEnc,/validar_fpre815_setores/);
 });
 test('código de filial vem de todos os marcadores estruturais',()=>{
@@ -154,28 +154,77 @@ test('sem folga fixa: pares de abertura/fechamento e cobertura na semana',()=>{
   assert.ok(m.auditar(cenarioSemSaida).avisos.some(x=>x.includes('não sobrou pessoa na abertura')));
 });
 
-test('exceção simulada é último caso; a folga tripla pode cair em outros dias',()=>{
-  const dataKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  const c=vm.createContext({Date,dataKey});
-  vm.runInContext(select('  function proporCompensacaoDias(', '  function simularCompensacao('),c);
-  const base=new Set([2,6,9,13,16,17,18,24,27]);
+
+test('6+3 escolhe a próxima semana de segunda a domingo, sem mexer no domingo',()=>{
+  const c=vm.createContext({});
+  vm.runInContext(select('  function proporCompensacaoDias(', '  function moverRepouso('),c);
+  const base=new Set([2,3,6,9,13,16,18,20,27,31]);
   const fabricar=(repousos=base)=>Array.from({length:31},(_,i)=>{
-    const n=i+1, repouso=repousos.has(n);
-    return {data:dataKey(new Date(2027,0,n,12)),gerenciada:true,repouso,trabalha:!repouso,movivel:n===13,recebe:!repouso,
-      minimo:1,disponiveis:n===13?0:(n>=11&&n<=15?1:3),faltaCobertura:n===13,carga:0};
+    const n=i+1,repouso=repousos.has(n);
+    return {data:'2027-01-'+String(n).padStart(2,'0'),repouso,trabalha:!repouso,movivel:n===13,recebe:!repouso&&n%7!==3,
+      disponiveis:n===13?0:(n>=11&&n<=17?1:3),falta:n===13,vendaForte:false};
   });
-  const dias=fabricar(), json=JSON.stringify(dias), inicio=new Date(2027,0,10,12);
-  const proposta=c.proporCompensacaoDias(dias,inicio);
-  assert.deepEqual({...proposta,folgasSeguintes:[...proposta.folgasSeguintes]},
-    {inicio:'2027-01-10',descanso:'2027-01-16',adiada:'2027-01-13',compensada:'2027-01-19',folgasSeguintes:['2027-01-17','2027-01-18','2027-01-19'],simulacao:true});
-  assert.equal(JSON.stringify(dias),json,'a escala oficial não é alterada');
-  const outro=fabricar(new Set([...base].filter(n=>n!==17&&n!==18).concat([20,22])));
-  assert.deepEqual([...c.proporCompensacaoDias(outro,inicio).folgasSeguintes],['2027-01-20','2027-01-21','2027-01-22']);
-  assert.equal(c.proporCompensacaoDias(fabricar(new Set([...base].filter(n=>n!==27))),inicio),null,'8 repousos não bastam para 31 dias');
-  assert.equal(c.proporCompensacaoDias(fabricar(new Set([...base].filter(n=>n!==9).concat([28]))),inicio),null,'não pode ultrapassar seis dias');
-  assert.equal(c.proporCompensacaoDias(fabricar().map(d=>({...d,movivel:false})),inicio),null,'folga fixa não é adiada');
-  assert.equal(c.proporCompensacaoDias(fabricar().map(d=>({...d,disponiveis:1})),inicio),null,'não esvazia o turno');
-  assert.equal(c.proporCompensacaoDias(fabricar().map(d=>({...d,faltaCobertura:false})),inicio),null,'sem déficit não chama ninguém');
-  assert.equal(c.proporCompensacaoDias(fabricar().map(d=>d.data==='2027-01-14'?{...d,disponiveis:3}:d),inicio),null,'troca normal primeiro');
-  assert.equal(c.proporCompensacaoDias(fabricar(),new Date(2027,0,24,12)),null,'não cruza o mês');
+  const dias=fabricar(),json=JSON.stringify(dias);
+  const p=c.proporCompensacaoDias(dias,'2027-01-11');
+  assert.deepEqual(JSON.parse(JSON.stringify(p)),{semana:'2027-01-11',seguinte:'2027-01-18',inicio:'2027-01-10',fim:'2027-01-15',
+    adiada:'2027-01-13',compensada:'2027-01-19',folgasSeguintes:['2027-01-18','2027-01-19','2027-01-20']});
+  assert.equal(JSON.stringify(dias),json);
+  const outro=fabricar(new Set([...base].filter(n=>n!==18&&n!==20).concat([21,23])));
+  assert.deepEqual([...c.proporCompensacaoDias(outro,'2027-01-11').folgasSeguintes],['2027-01-21','2027-01-22','2027-01-23']);
+  for(const transformar of [
+    ds=>ds.map(x=>({...x,movivel:false})),
+    ds=>ds.map(x=>({...x,falta:false})),
+    ds=>ds.map(x=>({...x,disponiveis:1})),
+    ds=>ds.map(x=>x.data==='2027-01-14'?{...x,disponiveis:3}:x),
+    ()=>fabricar(new Set([...base].filter(n=>n!==2&&n!==6))),
+    ()=>fabricar(new Set([...base].filter(n=>n!==9).concat([25])))
+  ])assert.equal(c.proporCompensacaoDias(transformar(fabricar()),'2027-01-11'),null);
+  assert.equal(c.proporCompensacaoDias(dias,'2027-01-25'),null);
+});
+test('motor altera as folgas oficiais, guarda o motivo e revalida o instrumento',()=>{
+  const exec=(instrumento)=> {
+    const ls=new Map(), campos={mes:{value:0},ano:{value:2027},setorSelecionado:{value:'TESTE'}};
+    const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2027-01-28','2026-12-31','2027-02-02','2027-02-05'];
+    const c={console,Date,document:{readyState:'loading',getElementById:k=>campos[k]?{...campos[k],addEventListener(){}}:null,addEventListener(){}},
+      localStorage:{getItem:k=>ls.get(k),setItem:(k,v)=>ls.set(k,v)},equipe:[{matricula:'ficticia',nome:'Pessoa A',folgaPendente:true,turno:'ABERTURA'}],
+      trabalhoDomingo:{3:[],10:[0],17:[0],24:[0],31:[]},trabalhoFeriado:{},folgasCompensatorias:{},feriados:()=>({}),estadoFinalMes:{},
+      escalaSync:{filialFPRE:()=>'05'},escalaMotor:{motorParaData:()=>'5x2'},v265Chat:{interno:{APP:'setores'}},
+      chaveData:d=>d.toISOString().slice(0,10),domingoForaDoMesTrabalhado:()=>false,
+      ehDescansoAssociado:(_i,d)=>[20,23,27].includes(d.getDate())&&d.getMonth()===11&&d.getFullYear()===2026};
+    c.window=c;vm.createContext(c);
+    vm.runInContext(select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
+    const script=scripts.find(s=>s.includes('CONFIGURAÇÃO E HISTÓRICO DO MOTOR 5×2'));
+    vm.runInContext(script.replace('const instrumentos6x3=Object.freeze([]);','const instrumentos6x3=Object.freeze('+JSON.stringify(instrumento)+');')
+      .replace('construir,aplicar,auditar,','construir,aplicar,auditar,decidirCompensacao,instrumento6x3,'),c);
+    const m=c.motor5x2,reg=m.construir(),p=reg.pessoas[0];
+    p.folgas=folgas.filter(x=>x<='2027-01-31').sort();
+    for(const w of p.semanas){w.folgas=folgas.filter(x=>x>=w.inicio&&x<=w.fim).sort();w.designadas=w.folgas.slice();}
+    reg.erros=[]; reg.designadas=Object.fromEntries(p.semanas.flatMap(w=>w.folgas).map(k=>[k,[0]]));reg.adicionadas=reg.designadas;
+    for(const [data,d] of Object.entries(reg.equilibrioTurnos)){
+      d.total.ABERTURA=data==='2027-01-13'?1:data>='2027-01-11'&&data<='2027-01-16'?1:3;
+      d.folgas.ABERTURA=reg.designadas[data]?1:0;
+    }
+    return {m,reg,c,ls};
+  };
+  const instrumento=[{id:'TESTE-SINTETICO',filial:'05',setor:'TESTE',de:'2027-01-01',ate:'2027-01-31'}];
+  const {m,reg,c,ls}=exec(instrumento);
+  assert.ok(m.instrumento6x3());
+  assert.deepEqual([...m.decidirCompensacao(JSON.parse(JSON.stringify(reg)),null)],[]);
+  const inicial=m.auditar(reg);assert.ok(inicial.ok,JSON.stringify(inicial.erros));
+  reg.compensacoes6x3=m.decidirCompensacao(reg,m.instrumento6x3());
+  assert.equal(reg.compensacoes6x3.length,1);
+  assert.equal(reg.designadas['2027-01-13'],undefined);
+  assert.deepEqual([...reg.designadas['2027-01-19']],[0]);
+  const depois=m.auditar(reg);assert.ok(depois.ok,JSON.stringify(depois.erros));
+  assert.ok(m.aplicar(reg));
+  assert.equal(c.estadoFinalMes.motor5x2.compensacoes6x3[0].instrumento,'TESTE-SINTETICO');
+  assert.ok([...ls.values()].some(v=>v.includes('TESTE-SINTETICO')));
+  const sem=exec([]);sem.m.configurar({cctMensal:true});
+  assert.equal(sem.m.construir().compensacoes6x3,undefined);
+  assert.ok(!sem.m.auditar(reg).ok);
+  const fora=exec([{...instrumento[0],ate:'2027-01-30'}]);
+  assert.ok(!fora.m.auditar(reg).ok);
+  const adulterado=JSON.parse(JSON.stringify(reg));
+  adulterado.compensacoes6x3[0].fim='2027-01-16';
+  assert.ok(!m.auditar(adulterado).ok);
 });
