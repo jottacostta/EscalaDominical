@@ -27,7 +27,9 @@ async function add(fixt,papel){
  return valid(await call(v,'/auth/v1/token?grant_type=password',{body:{email,password}}),200,'Login fictício').access_token;
 }
 const rpc=(n,body,token)=>call(e,'/rest/v1/rpc/'+n,{body,token});
-const issue=(body,token)=>call(v,'/functions/v1/codigos-setores',{body,token});
+const ep = new URL(process.env.HOMOLOG_FUNCTION_URL);
+assert.ok(ep.protocol==='http:' && ['127.0.0.1','localhost'].includes(ep.hostname) && ep.pathname==='/functions/v1/codigos-setores');
+const issue=(body,token)=>call({...v,url:ep.origin},ep.pathname,{body,token});
 const same=(r,s,name)=>assert.equal(valid(r,200,name)?.status,s,name);
 try{
  await edb.connect();await vdb.connect();

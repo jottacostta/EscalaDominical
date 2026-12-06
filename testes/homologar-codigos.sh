@@ -60,6 +60,21 @@ for attempt in $(seq 1 60); do
  if ! kill -0 "$edge_pid" 2>/dev/null; then wait "$edge_pid"; exit 1; fi
  sleep 1
 done
-sleep 3
+for attempt in $(seq 1 60); do
+ url="$(grep -oE 'http://(localhost|127[.]0[.]0[.]1):[0-9]+/functions/v1/codigos-setores' "$HOMOLOG_TMP/functions.log" 2>/dev/null | head -n1 || true)"
+ if [[ -n "$url" ]]; then
+   estado="$(curl -sS -m 2 -X OPTIONS -o /dev/null -w '%{http_code}' "$url" || true)"
+   if [[ "$estado" == '204' ]]; then
+     export HOMOLOG_FUNCTION_URL="$url"
+     break
+   fi
+ fi
+ sleep 1
+done
+if [[ -z "${HOMOLOG_FUNCTION_URL:-}" ]]; then
+ echo "A Edge Function local não respondeu ao OPTIONS: ${estado:-sem resposta}."
+ tail -n 25 "$HOMOLOG_TMP/functions.log" | sed -E 's/(sb_(secret|publishable)_)[a-zA-Z0-9_-]+/\1[local]/g'
+ exit 1
+fi
 cp "$base/testes/homologar-codigos.mjs" "$HOMOLOG_TMP/"
 node "$HOMOLOG_TMP/homologar-codigos.mjs" || { tail -30 "$HOMOLOG_TMP/functions.log" | sed -E "s/(sb_(secret|publishable)_)[a-zA-Z0-9_-]+/\1[local]/g"; exit 1; }
