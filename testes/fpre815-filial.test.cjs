@@ -127,3 +127,29 @@ test('histórico fica pendente até a resposta de gravação na filial validada'
   assert.deepEqual(JSON.parse(JSON.stringify(guardados)),[item.payload]);
   assert.equal(c.rpc.at(-1)[1].p_loja_id,'loja-ficticia');
 });
+
+test('sem folga fixa: pares de abertura/fechamento e cobertura na semana',()=>{
+  const ls=new Map(),campos={mes:{value:0,addEventListener(){}},ano:{value:2027,addEventListener(){}}};
+  const equipe=Array.from({length:12},(_,i)=>({matricula:String(100+i),nome:'Pessoa fictícia '+i,folgaPendente:true,folgaFixa:2,horario:i%2?'14:00-22:00':'07:00-15:00'}));
+  const c={console,Date,document:{readyState:'complete',getElementById:k=>campos[k],addEventListener(){}},
+    localStorage:{getItem:k=>ls.get(k),setItem:(k,v)=>ls.set(k,v)},equipe,
+    trabalhoDomingo:{3:[],10:[0,1,2,3,4,5],17:[6,7,8,9,10,11],24:[0,1,2,3,4,5],31:[6,7,8,9,10,11]},
+    trabalhoFeriado:{},folgasCompensatorias:{},feriados:()=>({}),estadoFinalMes:{},escalaMotor:{motorParaData:()=>'5x2'},
+    v265Chat:{interno:{APP:'setores'}},chaveData:d=>d.toISOString().slice(0,10),domingoForaDoMesTrabalhado:()=>false,
+    ehDescansoAssociado:(_i,d)=>d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===24};
+  c.window=c;vm.createContext(c);
+  vm.runInContext(select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
+  vm.runInContext(scripts.find(s=>s.includes('CONFIGURAÇÃO E HISTÓRICO DO MOTOR 5×2')),c);
+  const m=c.motor5x2,plano=m.construir(),segundo=m.construir();
+  assert.ok(plano.auditoria.ok,JSON.stringify(plano.auditoria.erros));
+  assert.deepEqual(plano.designadas,segundo.designadas);
+  const semana=Object.entries(plano.equilibrioTurnos).filter(([dia])=>dia>='2027-01-11'&&dia<='2027-01-16').map(([,dia])=>dia);
+  const diferencas=semana.map(({folgas:f})=>Math.abs(f.ABERTURA-f.FECHAMENTO));
+  assert.ok(semana.every(({total:t,folgas:f})=>t.ABERTURA-f.ABERTURA>=1&&t.FECHAMENTO-f.FECHAMENTO>=1));
+  assert.ok(diferencas.every(x=>x<=1),JSON.stringify(diferencas));
+  const totais=semana.map(({folgas:f})=>f.ABERTURA+f.FECHAMENTO);
+  assert.ok(Math.max(...totais)-Math.min(...totais)<=2,JSON.stringify(totais));
+  const cenarioSemSaida=m.construir();
+  cenarioSemSaida.equilibrioTurnos['2027-01-15']={total:{ABERTURA:1,FECHAMENTO:4},folgas:{ABERTURA:1,FECHAMENTO:0}};
+  assert.ok(m.auditar(cenarioSemSaida).avisos.some(x=>x.includes('não sobrou pessoa na abertura')));
+});
