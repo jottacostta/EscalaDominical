@@ -153,3 +153,25 @@ test('sem folga fixa: pares de abertura/fechamento e cobertura na semana',()=>{
   cenarioSemSaida.equilibrioTurnos['2027-01-15']={total:{ABERTURA:1,FECHAMENTO:4},folgas:{ABERTURA:1,FECHAMENTO:0}};
   assert.ok(m.auditar(cenarioSemSaida).avisos.some(x=>x.includes('não sobrou pessoa na abertura')));
 });
+
+test('exceção simulada: domingo a sexta, sábado de descanso e três folgas na semana seguinte',()=>{
+  const dataKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  const c=vm.createContext({Date,dataKey});
+  vm.runInContext(select('  function proporCompensacaoDias(', '  function simularCompensacao('),c);
+  const base=new Set([2,6,9,13,16,17,20,24,27]);
+  const fabricar=(repousos=base)=>Array.from({length:31},(_,i)=>{
+    const n=i+1, repouso=repousos.has(n);
+    return {data:dataKey(new Date(2027,0,n,12)),gerenciada:true,repouso,trabalha:!repouso,movivel:n===13,recebe:!repouso,disponiveis:n===18?1:3,vendaForte:n===19,carga:n===21?0:2};
+  });
+  const dias=fabricar(), json=JSON.stringify(dias), inicio=new Date(2027,0,10,12);
+  const proposta=c.proporCompensacaoDias(dias,inicio);
+  assert.deepEqual({...proposta,folgasSeguintes:[...proposta.folgasSeguintes]},
+    {inicio:'2027-01-10',descanso:'2027-01-16',adiada:'2027-01-13',compensada:'2027-01-21',folgasSeguintes:['2027-01-17','2027-01-20','2027-01-21'],simulacao:true});
+  assert.equal(JSON.stringify(dias),json,'a escala oficial não é alterada');
+  assert.equal(c.proporCompensacaoDias(fabricar(new Set([...base].filter(n=>n!==27))),inicio),null,'8 repousos não bastam para 31 dias');
+  assert.equal(c.proporCompensacaoDias(fabricar(new Set([...base].filter(n=>n!==9).concat([28]))),inicio),null,'não iniciar após outro dia de trabalho');
+  assert.equal(c.proporCompensacaoDias(fabricar(new Set([...base].filter(n=>n!==17).concat([28]))),inicio),null,'domingo de folga não pode ser inventado');
+  assert.equal(c.proporCompensacaoDias(fabricar().map(d=>({...d,movivel:false})),inicio),null,'folga fixa não é adiada');
+  assert.equal(c.proporCompensacaoDias(fabricar().map(d=>({...d,disponiveis:1})),inicio),null,'não esvazia o turno');
+  assert.equal(c.proporCompensacaoDias(fabricar(),new Date(2027,0,24,12)),null,'não cruza o mês');
+});
