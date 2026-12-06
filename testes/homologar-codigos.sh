@@ -32,7 +32,7 @@ opts=(--runtime native --preparation on-demand -x realtime,storage,studio,mail,a
  // A função real é preservada. Somente a conexão para o destino de teste é redirecionada.
  const realFetch = globalThis.fetch;
  globalThis.fetch = (input, init) =>
-   input === "https://escala-fixture.supabase.co/rest/v1/rpc/ponte_codigos_validade"
+   input === "https://escalafixture.supabase.co/rest/v1/rpc/ponte_codigos_validade"
      ? realFetch(Deno.env.get("FIXTURE_ESCALA_URL") + "/rest/v1/rpc/ponte_codigos_validade", init)
      : realFetch(input, init);
  await import("./original.ts");
@@ -48,7 +48,7 @@ TS
  if(!/^http:\/\/(127\.0\.0\.1|localhost):[0-9]+$/.test(url) || !key?.startsWith('sb_publishable_')) throw new Error('Stack local sem URL ou chave pública esperada: '+Object.keys(c).join(','));
  const h=randomBytes(32).toString('hex');
  fs.writeFileSync(home+'/local-hmac',h);
- fs.writeFileSync('supabase/functions/.env', 'FIXTURE_ESCALA_URL='+url+'\nSETORES_SUPABASE_URL=https://escala-fixture.supabase.co\nSETORES_SUPABASE_PUBLISHABLE_KEY='+key+'\nSETORES_PONTE_HMAC='+h+'\n');
+ fs.writeFileSync('supabase/functions/.env', 'FIXTURE_ESCALA_URL='+url+'\nSETORES_SUPABASE_URL=https://escalafixture.supabase.co\nSETORES_SUPABASE_PUBLISHABLE_KEY='+key+'\nSETORES_PONTE_HMAC='+h+'\n');
 JS
  "$cli" start --runtime native --preparation on-demand -x realtime,storage,studio,mail,analytics,pooler,functions >"$HOMOLOG_TMP/validade-start" 2>&1 || { tail -n 30 "$HOMOLOG_TMP/validade-start"; exit 1; }
  "$cli" status --env >"$HOMOLOG_TMP/validade-env"
