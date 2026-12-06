@@ -60,7 +60,7 @@ JS
  if(!/^http:\/\/(127\.0\.0\.1|localhost):[0-9]+$/.test(url) || !key) throw new Error('Ambiente Validade local inválido.');
  fs.appendFileSync('supabase/functions/.env','SUPABASE_URL='+url+'\nSUPABASE_SERVICE_ROLE_KEY='+key+'\n');
 JS
- "$HOMOLOG_TMP/node_modules/.bin/deno" run --allow-env --allow-net --env-file=supabase/functions/.env supabase/functions/codigos-setores/index.ts >"$HOMOLOG_TMP/functions.log" 2>&1
+ "$HOMOLOG_TMP/node_modules/.bin/deno" run --node-modules-dir=auto --allow-env --allow-net --env-file=supabase/functions/.env supabase/functions/codigos-setores/index.ts >"$HOMOLOG_TMP/functions.log" 2>&1
 ) &
 edge_pid=$!
 for attempt in $(seq 1 60); do
@@ -70,8 +70,9 @@ for attempt in $(seq 1 60); do
 done
 for attempt in $(seq 1 60); do
  url="http://127.0.0.1:8000/functions/v1/codigos-setores"
+ if ! kill -0 "$edge_pid" 2>/dev/null; then break; fi
  if [[ -n "$url" ]]; then
-   estado="$(curl -sS -m 2 -X OPTIONS -o /dev/null -w '%{http_code}' "$url" || true)"
+   estado="$(curl -s -m 2 -X OPTIONS -o /dev/null -w '%{http_code}' "$url" || true)"
    if [[ "$estado" == '204' ]]; then
      export HOMOLOG_FUNCTION_URL="$url"
      break
