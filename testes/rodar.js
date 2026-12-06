@@ -192,7 +192,12 @@ async function testarSetores(browser){
   await p.waitForTimeout(1800);
   if(await p.evaluate(() => !!window.v217MarcarGuardado)){
     ok(/falta/.test(await lembrete()), 'lembrete avisa que falta guardar o histórico');
-    await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const dl = await guardarHistoricoNoTeste(p, () => p.click('#btnHistorico'));
+    await p.evaluate(() => window.v266Horarios?.confirmar?.());
+    // Use a ação visível do menu: a tabela mensal pode estar recolhida no Resumo.
+    const dl = await guardarHistoricoNoTeste(p, async () => {
+      await p.click('#btnMenu');
+      await p.click('#menuSalvarProjeto');
+    });
     ok(/^Historico_Frente_de_Loja_12_2027\.json$/.test(dl.suggestedFilename()), 'nome do histórico: ' + dl.suggestedFilename());
     const arqHist = path.join(require('os').tmpdir(), 'teste_' + dl.suggestedFilename()); await dl.saveAs(arqHist);
     { const j = JSON.parse(fs.readFileSync(arqHist, 'utf8')), q = (j.loja && j.loja.quadro) || [];   // V219: o histórico leva o quadro da loja (com tempo de serviço)
