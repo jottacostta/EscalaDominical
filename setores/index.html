@@ -18,6 +18,7 @@
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
 V374 [ChatGPT] — SÓ 5×2 NO SETORES: geração oficial sem ensaio separado, divisão dinâmica do domingo por cargo e turno e segunda folga fixa opcional. Os históricos antigos continuam abrindo.
+       Com três pessoas aptas no mesmo cargo, planeja as duplas do domingo sem concentrar as folgas.
 V371 [ChatGPT] — GERAÇÃO E HISTÓRICO: o 5×2 verifica as folgas antes de liberar a escala. A proteção do 6×1 continua nas datas antigas. Gabriel mantém uma resposta de ajuda se houver erro interno.
 V370 [ChatGPT] — CÓDIGO POR FILIAL: o administrador do Validade gera, troca ou revoga o acesso à nuvem. Código de filial vale 1 hora e pode ser compartilhado pelo WhatsApp, sem pedir e-mail.
 V369 [ChatGPT] — PRIMEIRO HISTÓRICO: Gabriel pede autorização para criar a base da filial. Se a pessoa escolher não, a escala e as cópias ficam no aparelho.
@@ -7941,6 +7942,54 @@ function cargosDivisao(ids){
 function alvoDivisao(ids){
   return [...cargosDivisao(ids).values()].reduce((s,g)=>s+Math.ceil(g.length/2),0);
 }
+// V374: para três pessoas, compara todas as duplas possíveis em vez de
+// fechar a dupla hoje e deixar só uma pessoa disponível no terceiro domingo.
+function planejarTrioDomingos(grupo,turnos,idx,contexto,ranking){
+  const {historico,datas,livre,fixosNaData,balanco}=contexto;
+  const mascara=ids=>grupo.reduce((m,i,k)=>m|(ids.includes(i)?1<<k:0),0);
+  const escolha=m=>grupo.filter((_,k)=>m&(1<<k));
+  const pen=mascara(grupo.filter(i=>historico(i,idx)[0]));
+  const ult=mascara(grupo.filter(i=>historico(i,idx)[1]));
+  const mascaras=[0,1,2,3,4,5,6,7], turnosMask=turnos.map(t=>[mascara(t.ids),t.meta]);
+  const qtd=m=>((m&1)>0)+((m&2)>0)+((m&4)>0);
+  const fim=datas.length;
+  // Mais dois domingos apenas para desempatar e não deixar uma dupla
+  // travada na virada do mês. Essas projeções não são gravadas nem publicadas.
+  const limites=Array.from({length:fim+2-idx},(_,k)=>{
+    const pos=idx+k, dia=datas[pos];
+    return pos>=fim?{livres:7,fixos:0,projecao:true}:
+      {livres:mascara(grupo.filter(i=>livre(i,dia,pos))),fixos:mascara(fixosNaData(dia)),
+       balanco:dia===balanco};
+  });
+  const cache=new Map();
+  const cobertura=(m,limite)=>{
+    const total=Math.min(qtd(m),2);
+    if(limite.projecao)return total;
+    const porTurno=turnosMask.reduce((n,[turno,meta])=>n+Math.min(qtd(m&turno),meta),0);
+    // Primeiro a cobertura real do cargo, depois a dos turnos, por fim a projeção.
+    return total*1000+porTurno*10;
+  };
+  const opcoes=(l,a,b)=>{
+    if(l.balanco)return [7];
+    const aptos=l.livres&~(a&b), obrigatorios=l.fixos&aptos;
+    return mascaras.filter(m=>(m&aptos)===m&&(m&obrigatorios)===obrigatorios&&
+      qtd(m)<=Math.max(2,qtd(obrigatorios)));
+  };
+  function melhor(k,a,b){
+    if(k===limites.length)return 0;
+    const chave=k*64+a*8+b;
+    if(cache.has(chave))return cache.get(chave);
+    const l=limites[k];
+    const valor=Math.max(...opcoes(l,a,b).map(m=>cobertura(m,l)+melhor(k+1,b,m)));
+    cache.set(chave,valor);
+    return valor;
+  }
+  const prioridade=[...grupo].sort(ranking);
+  const desempate=m=>prioridade.reduce((n,i,k)=>n+((m&mascara([i]))?1<<(2-k):0),0);
+  const l=limites[0], valor=m=>cobertura(m,l)+melhor(1,ult,m);
+  return escolha(opcoes(l,pen,ult).sort((a,b)=>valor(b)-valor(a)||qtd(b)-qtd(a)||desempate(b)-desempate(a))[0]);
+}
+
 function dividirDomingo(ids,d,idx,contexto){
   const {historico,livre,fixos,espera}=contexto, escolhidos=[],faltas=[];
   for(const [cargo,grupo] of cargosDivisao(ids)){
@@ -7953,13 +8002,16 @@ function dividirDomingo(ids,d,idx,contexto){
     for(let k=0;k<faltam;k++)ordem[k].meta++;
     const aptos=grupo.filter(i=>{const [penultimo,ultimo]=historico(i,idx);return !(penultimo&&ultimo)&&livre(i,d,idx);});
     const ranquear=(a,b)=>Number(historico(b,idx)[1])-Number(historico(a,idx)[1])||espera(b,idx)-espera(a,idx)||a-b;
-    const esc=[...new Set(fixos.filter(i=>aptos.includes(i)))];
-    for(const t of g){
-      const tem=esc.filter(i=>t.ids.includes(i)).length;
-      esc.push(...t.ids.filter(i=>aptos.includes(i)&&!esc.includes(i)).sort(ranquear).slice(0,Math.max(0,Math.min(total-esc.length,t.meta-tem))));
+    const planejar=grupo.length===3&&Array.isArray(contexto.datas);
+    const esc=planejar?planejarTrioDomingos(grupo,g,idx,contexto,ranquear):[...new Set(fixos.filter(i=>aptos.includes(i)))];
+    if(!planejar){
+      for(const t of g){
+        const tem=esc.filter(i=>t.ids.includes(i)).length;
+        esc.push(...t.ids.filter(i=>aptos.includes(i)&&!esc.includes(i)).sort(ranquear).slice(0,Math.max(0,Math.min(total-esc.length,t.meta-tem))));
+      }
+      // Se o turno está curto, aproveite gente apta do mesmo cargo, sem trocar seu turno.
+      esc.push(...aptos.filter(i=>!esc.includes(i)).sort(ranquear).slice(0,Math.max(0,total-esc.length)));
     }
-    // Se o turno está curto, aproveite gente apta do mesmo cargo, sem trocar seu turno.
-    esc.push(...aptos.filter(i=>!esc.includes(i)).sort(ranquear).slice(0,Math.max(0,total-esc.length)));
     const deficits=g.map(t=>[t.turno,t.meta-esc.filter(i=>t.ids.includes(i)).length]).filter(([,x])=>x>0);
     if(deficits.length)faltas.push(cargo+': '+deficits.map(([t,n])=>n+' na '+({ABERTURA:'abertura',FECHAMENTO:'fechamento',OUTROS:'faixa sem turno'}[t])).join(' e '));
     escolhidos.push(...esc);
@@ -8826,7 +8878,9 @@ function gerarSetoresCore(){
       const r=dividirDomingo(ativosOperacionais,d,idx,{
         historico:estadoAnterior,espera:domingosDeFolga,
         livre:(i,dia)=>!window.estaDeFeriasNaData?.(i,new Date(ano,mes,dia)),
-        fixos:modoGeracaoAtual==='mista'?fixados:[]
+        datas:doms,balanco:bal,
+        fixos:modoGeracaoAtual==='mista'?fixados:[],
+        fixosNaData:dia=>modoGeracaoAtual==='mista'?(selecaoManualDomingo[String(dia)]||[]).map(Number):[]
       });
       esc=r.escolhidos;
       if(r.faltas.length)avisos.push(`${formatarDataDomingo(d)}: cobertura possível com a equipe disponível. Abaixo do previsto: ${r.faltas.join('; ')}.`);

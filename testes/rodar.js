@@ -4507,6 +4507,8 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
       ok(true,'Setores: só 5×2 para gerar, sem seletor nem ensaio; histórico antigo preservado');
       await require('./setores-dividir-por-turno.cjs').verificar(browser);
       ok(true,'Setores: divisão por cargo e turno, folgas fixas opcionais e histórico de Padaria');
+      await require('./setores-dividir-por-turno.cjs').verificarTrio(browser);
+      ok(true,'Setores: trio de confeiteiros distribui as duplas e continua na virada do mês');
     }
     if(process.argv.includes('--so-5x2')){
       // Apenas a conferência acima.
