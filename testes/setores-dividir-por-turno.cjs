@@ -103,6 +103,21 @@ async function verificarTrio(browser){
         gerarSetoresCore();
         return domingosDoMes(2026,m).map(d=>[...(trabalhoDomingo[d]||[])].sort((a,b)=>a-b));
       };
+      $('ano').value=2026;$('mes').value=9;$('mes').dispatchEvent(new Event('change',{bubbles:true}));
+      const domingos=domingosDoMes(2026,9);
+      $('modoGeracao').value='mista';
+      selecaoManualDomingo={[domingos[2]]:[0]};
+      gerarSetoresCore();
+      const mista=domingos.map(d=>[...(trabalhoDomingo[d]||[])].sort((a,b)=>a-b));
+      const feriasOriginal=window.estaDeFeriasNaData;
+      let avisoMista;
+      try{
+        window.estaDeFeriasNaData=(i,data)=>i===0&&data.getMonth()===9&&data.getDate()===domingos[2];
+        gerarSetoresCore();
+        avisoMista=$('validacao').textContent;
+      }finally{window.estaDeFeriasNaData=feriasOriginal;}
+      $('modoGeracao').value='motor';
+      selecaoManualDomingo={};
       const outubro=gerarMes(9);
       const novembro=gerarMes(10,outubro.slice(-2));
       const datas=[1,8,15,22];
@@ -121,8 +136,10 @@ async function verificarTrio(browser){
       equipe[2].turno='FECHAMENTO';
       const doisTurnos=simular(()=>true,()=>[]);
       const ferias=simular((i,d)=>i!==2||d!==15,d=>d===22?[2]:[]);
-      return {outubro,novembro,doisTurnos,ferias};
+      return {outubro,novembro,doisTurnos,ferias,mista,avisoMista};
     });
+    assert.deepEqual(resultado.mista,[[0,1],[1,2],[0,2],[0,1]]);
+    assert.match(resultado.avisoMista,/não deu para manter a escolha manual de CONFEITEIRO FICTÍCIO 0/);
     assert.deepEqual(resultado.outubro,[[0,1],[0,2],[1,2],[0,1]]);
     assert.deepEqual(resultado.novembro,[[0,2],[1,2],[0,1],[0,2],[1,2]]);
     assert.deepEqual(resultado.doisTurnos.map(x=>x.escolhidos.length),[2,2,2,2]);
@@ -131,6 +148,38 @@ async function verificarTrio(browser){
     assert.deepEqual(resultado.ferias.map(x=>x.escolhidos.length),[2,2,2,2]);
     assert.deepEqual(resultado.ferias[2].escolhidos,[0,1],'não convoca quem está de férias');
     assert.ok(resultado.ferias[3].escolhidos.includes(2),'mantém a escolha manual válida');
+
+    // Gera outubro com duas pessoas, guarda o resultado e importa novembro
+    // com o novo confeiteiro e a equipe em outra ordem.
+    const linhas=txt.split('\n');
+    const importar=async ord=>{
+      const corpo=[...linhas.slice(0,2),...ord.map(i=>linhas[i+2])].join('\n');
+      await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Padaria.txt',mimeType:'text/plain',buffer:Buffer.from(corpo)});
+      await p.waitForFunction(n=>equipe.length===n,ord.length);
+    };
+    await p.evaluate(()=>{historico=null;estadoFinalMes={};});
+    await importar([0,1]);
+    const salvo=await p.evaluate(()=>{
+      $('mes').value=9;$('mes').dispatchEvent(new Event('change',{bubbles:true}));
+      $('modoCobertura').value='dividir';
+      gerarSetoresCore();
+      return JSON.parse(JSON.stringify(estadoFinalMes));
+    });
+    assert.equal(salvo.funcionarios.length,2);
+    const folgaNoPrimeiro=salvo.funcionarios.find(f=>f.penultimo&&f.ultimo);
+    assert.ok(folgaNoPrimeiro,'uma das duas pessoas fechou os dois domingos de outubro');
+    await importar([2,0,1]);
+    const aposAdmissao=await p.evaluate(hist=>{
+      $('mes').value=10;$('mes').dispatchEvent(new Event('change',{bubbles:true}));
+      aplicarHistoricoArquivo(hist);
+      gerarSetoresCore();
+      return domingosDoMes(2026,10).map(d=>(trabalhoDomingo[d]||[]).map(i=>String(equipe[i].matricula)));
+    },salvo);
+    assert.deepEqual(aposAdmissao[0].sort(),['202','201','203'].filter(m=>m!==String(folgaNoPrimeiro.matricula)).sort());
+    assert.ok(aposAdmissao.every(d=>d.length===2));
+    for(let i=2;i<aposAdmissao.length;i++){
+      assert.ok(!aposAdmissao[i].some(m=>aposAdmissao[i-1].includes(m)&&aposAdmissao[i-2].includes(m)));
+    }
     assert.deepEqual(erros,[]);
   }finally{await ctx.close();}
 }

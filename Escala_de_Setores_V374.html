@@ -7966,8 +7966,9 @@ function planejarTrioDomingos(grupo,turnos,idx,contexto,ranking){
     const total=Math.min(qtd(m),2);
     if(limite.projecao)return total;
     const porTurno=turnosMask.reduce((n,[turno,meta])=>n+Math.min(qtd(m&turno),meta),0);
-    // Primeiro a cobertura real do cargo, depois a dos turnos, por fim a projeção.
-    return total*1000+porTurno*10;
+    // Preserve as escolhas manuais compatíveis ao planejar o mês inteiro.
+    // Depois: cobertura do cargo, cobertura dos turnos e projeção.
+    return qtd(m&limite.fixos)*100000+total*1000+porTurno*10;
   };
   const opcoes=(l,a,b)=>{
     if(l.balanco)return [7];
@@ -8883,6 +8884,10 @@ function gerarSetoresCore(){
         fixosNaData:dia=>modoGeracaoAtual==='mista'?(selecaoManualDomingo[String(dia)]||[]).map(Number):[]
       });
       esc=r.escolhidos;
+      if(modoGeracaoAtual==='mista'){
+        const ausentes=fixados.filter(i=>!ehLiderancaDomingo(equipe[i])&&!esc.includes(i));
+        if(ausentes.length)avisos.push(`${formatarDataDomingo(d)}: não deu para manter a escolha manual de ${ausentes.map(i=>equipe[i].nome).join(', ')}. Confira o histórico e as férias.`);
+      }
       if(r.faltas.length)avisos.push(`${formatarDataDomingo(d)}: cobertura possível com a equipe disponível. Abaixo do previsto: ${r.faltas.join('; ')}.`);
     }
     else if(modo==='grupos'){
