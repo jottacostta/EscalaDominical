@@ -20,6 +20,7 @@ const { chromium } = carregarPlaywright();
 
 const RAIZ = path.resolve(__dirname, '..');
 const DADOS = path.join(__dirname, 'dados');
+const so5x2 = app => /Escala_de_Setores_V(\d+)\.html$/.test(app) && Number(app.match(/V(\d+)\.html$/)[1])>=374;
 const COMPLETO = process.argv.includes('--completo');
 const MESES = COMPLETO ? [0, 11] : [9, 11];   // outubro–dezembro tem feriado no domingo, feriados seguidos e virada de ano
 const ANO = 2027;
@@ -317,7 +318,7 @@ async function testarSetores(browser){
   if(vir){
     ok(vir.tinha, 'virada do mês: o passo “Mês passado” tem a marcação do último domingo');
     ok(vir.semDom === false && vir.comDom === true, `virada do mês: feriado 01/05/2023 (segunda) — folga fixa obrigatória só para quem trabalhou o domingo 30/04 (não trabalhou: ${vir.semDom ? 'obrigatória' : 'livre'}; trabalhou: ${vir.comDom ? 'obrigatória' : 'livre'})`);
-    ok(vir.sim && vir.motor, `virada do mês: 6×1 conta o domingo do mês passado (auditoria da escala à mão: ${vir.sim ? 'acusa' : 'não acusa'}; conferência do motor: ${vir.motor ? 'acusa' : 'não acusa'} 30/04–06/05)`);
+    ok(so5x2(APP_SETORES)?!vir.sim&&!vir.motor:vir.sim&&vir.motor, so5x2(APP_SETORES)?'A montagem não executa mais a auditoria antiga; o motor 5×2 confere o plano final':`virada do mês: 6×1 conta o domingo do mês passado (auditoria da escala à mão: ${vir.sim ? 'acusa' : 'não acusa'}; conferência do motor: ${vir.motor ? 'acusa' : 'não acusa'} 30/04–06/05)`);
   } else ok(false, 'virada do mês: não achei pessoa com folga fixa na segunda nos dados fictícios');
   // V230: a lista manual oculta liderança, AF e EP, mas mantém ativo com folga fixa no domingo.
   {
@@ -419,7 +420,7 @@ async function testarSetores(browser){
     });
     ok(!r.difDom && !r.difFer && r.copia, `V247: domingos e feriados guardados = conta original (${r.dom} meses; diferenças: ${r.difDom + r.difFer}; cópia protegida: ${r.copia ? 'sim' : 'não'})`);
     ok(!r.difChave && !r.difPode, `V247: chave do cargo (${r.chave}) e “pode receber folga no dia” (${r.pode}) iguais à conta antiga (diferenças: ${r.difChave + r.difPode})`);
-    ok(r.audit, `V247: auditoria 6×1 da escala à mão igual à conta antiga, inclusive com ${r.nAud} avisos forçados`);
+    ok(so5x2(APP_SETORES)?r.nAud===0:r.audit, so5x2(APP_SETORES)?'V247: a auditoria antiga fica inativa no Setores':'V247: '+`auditoria 6×1 da escala à mão igual à conta antiga, inclusive com ${r.nAud} avisos forçados`);
     ok(r.fundo, 'V247: rotinas de fundo só rodam de novo quando a tela muda');
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 248){   // V248: folga da liderança também em feriado (ex.: antes seg 26/10 → depois seg 02/11 Finados)
@@ -494,7 +495,7 @@ async function testarSetores(browser){
       } finally { $('ano').value = bk.a; $('mes').value = bk.m; liderancaManualDomingo = JSON.parse(bk.lm); trabalhoFeriado = JSON.parse(bk.tf); f.folgaFixa = bkF[0]; if(bkF[1] === undefined) delete f.folgaPendente; else f.folgaPendente = bkF[1]; }
       return out;
     });
-    ok(r.substitui && r.aviso && r.bloqueia && r.fixaOk && r.semMexer, `V250: folga da liderança no lugar da folga fixa (${r.substitui}), aviso dos 7 dias seguidos (${r.aviso}), dias proibidos bloqueados (${r.bloqueia}), folga fixa sem aviso (${r.fixaOk}), conferir não muda a escolha (${r.semMexer})`);
+    ok(r.substitui&&r.fixaOk&&r.semMexer&&(so5x2(APP_SETORES)?!r.aviso&&!r.bloqueia:r.aviso&&r.bloqueia), `V250: folga da liderança no lugar da folga fixa (${r.substitui}), aviso dos 7 dias seguidos (${r.aviso}), dias proibidos bloqueados (${r.bloqueia}), folga fixa sem aviso (${r.fixaOk}), conferir não muda a escolha (${r.semMexer})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 251){   // V251: equipe separada por função (só arrumação na tela)
     const r = await p.evaluate(async () => {
@@ -1263,7 +1264,7 @@ async function testarChatAssistente(browser, app, nome, abrir){
     out.quem = txt(C.responder(`quem trabalha no domingo ${d[0]}?`)).includes(pn);
     out.quantos = /: 2 domingo/.test(txt(C.responder(`quantos domingos ${cheio} fez?`)));
     const pq = C.responder(`por que ${pn} não pode no domingo ${d[2]}?`); out.porque = pq.includes('❌'); out.porqueTxt = txt(pq).slice(0, 160);
-    out.regra = txt(C.responder('como funciona o 6x1')).includes('6 dias seguidos');
+    out.regra = /V(37[4-9]|3[89]\d|[4-9]\d{2,})/.test(document.title)&&!enc?txt(C.responder('como funciona o 5x2')).includes('5×2'):txt(C.responder('como funciona o 6x1')).includes('6 dias seguidos');
     out.feriado = /Feriados de|Não há feriado/.test(txt(C.responder('tem feriado esse mês?')));
     const desconhecida=txt(C.responder('xpto qwerty'));
     out.desconhecida = !/^(?:não entendi essa|não consegui entender|não compreendi)\b/i.test(desconhecida.trim()) && /posso ajudar|diga o assunto|exemplo/i.test(desconhecida);
@@ -2124,6 +2125,7 @@ async function testarFeriadoNaoEDsr(browser, app, nome, abrir, versaoMin, ensaio
 }
 
 async function testarModeloEscala(browser, app, nome, abrir, versaoMin){   // V322/V202: de 01/11 a 13/12/2026 o usuário escolhe 6×1 ou 5×2; a partir de 14/12 só 5×2
+  if(so5x2(app))return; // A regra substituta no Setores é validada no teste oficial V374.
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < versaoMin) return;
   console.log('\n▶ ' + nome + ' — 📅 modelo da escala: 6×1 ou 5×2 de 01/11 a 13/12/2026');
   const { p, erros } = await novaPagina(browser);
@@ -2197,6 +2199,7 @@ async function testarSegundaFolga(browser, app, nome, abrir, versaoMin){   // V3
 }
 
 async function testarHistoricoTudo(browser, app, nome, abrir, versaoMin){   // V324/V204: modelo do mês + 2ª folga fixa vão no histórico e o app aprende a 2ª folga
+  if(so5x2(app))return; // A regra substituta no Setores é validada no teste oficial V374.
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < versaoMin) return;
   console.log('\n▶ ' + nome + ' — 📦 tudo no histórico (modelo + 2ª folga) e aprendizado');
   const { p, erros } = await novaPagina(browser);
@@ -4498,7 +4501,14 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
   testarPwaInstalavel('setores', APP_SETORES, 'Setores', 361);
   testarPwaInstalavel('encarregados', APP_ENC, 'Encarregados', 230);
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  try{ if(process.argv.includes('--setores-regressoes')){
+  try{
+    if(so5x2(APP_SETORES)){
+      await require('./setores-so-5x2.cjs').verificar(browser);
+      ok(true,'Setores: só 5×2 para gerar, sem seletor nem ensaio; histórico antigo preservado');
+    }
+    if(process.argv.includes('--so-5x2')){
+      // Apenas a conferência acima.
+    } else if(process.argv.includes('--setores-regressoes')){
     await testarGabriel(browser, APP_SETORES, 'Setores', abrirSetoresFL, 270);
     await testarMotoresPorData(browser, APP_SETORES, 'Setores', 286);
     await testarRegimeDomingo(browser, APP_SETORES, 'Setores');
@@ -4954,6 +4964,7 @@ async function testarPlanilhaGabriel(browser){
 
 /* V272/V180 — 📱 chat no celular (o painel sempre cabe na tela), “folgando” ≠ “faltando” e perguntas sobre folga/trabalho nos feriados */
 async function testarRegime274(browser, app, nome, abrir, versaoMin){
+  if(so5x2(app))return; // A regra substituta no Setores é validada no teste oficial V374.
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < versaoMin) return;
   console.log(`\n▶ ${nome} — 📏 regime da escala (6×1 hoje; 5×2 preparada e desligada)`);
   const enc = nome !== 'Setores', { p, erros, ctx } = await novaPagina(browser);
@@ -5024,6 +5035,11 @@ async function testarMotoresPorData(browser, app, nome, versaoMin){
       antes:M?.motorParaData('2026-12-11'),inicio:M?.motorParaData('2026-12-14'),invalida:M?.motorParaData('31/02/2026'),
       domingo:iso?M?.motorParaData(iso):'',plan,tem6:plan.some(x=>x.motor==='6x1'),tem5:plan.some(x=>x.motor==='5x2'),tem21:plan.some(x=>x.motor==='2x1'),enc};
   },enc);
+  if(so5x2(app)){
+    ok(r.exists&&r.card&&r.tem5&&!r.tem6,'Setores: Configurações mostra somente o 5×2');
+    ok(r.antes==='5x2'&&r.inicio==='5x2'&&r.invalida===null&&r.plan.length===1,'Setores: nenhum corte por data para gerar; data inválida não escolhe motor');
+    ok(/5×2/.test(r.resumo)&&!/6×1/.test(r.resumo),'Setores: resumo só explica o motor atual');
+  }else{
   ok(r.exists&&r.card,'a área Configurações mostra os dois motores');
   ok(r.antes==='6x1'&&r.inicio==='5x2'&&r.invalida==='6x1',`${nome}: 6×1 até 13/12, 5×2 a partir de 14/12 e data inválida volta ao padrão`);
   ok(r.tem6&&r.tem5,`${nome}: dezembro/2026 é dividido em dois períodos (${r.plan.map(x=>x.motor+':'+x.inicio+'–'+x.fim).join(', ')})`);
@@ -5031,6 +5047,7 @@ async function testarMotoresPorData(browser, app, nome, versaoMin){
   ok(/13\/12\/2026/.test(r.resumo)||/14\/12\/2026/.test(r.resumo),'o resumo da configuração explica a data de troca');
   const legado=await p.evaluate(()=>{ window.v274Regime?.configurar({ativo:true,regime:'5x2',maxSeguidos:5}); const x=window.escalaMotor.motorParaData('2026-12-11'); window.v274Regime?.restaurar(); return x; });
   ok(legado==='6x1','uma configuração legada V274 não antecipa o motor 5×2');
+  }
   const escopo6x3=!enc&&+path.basename(app).match(/V(\d+)\.html$/)[1]>=368;
   if(escopo6x3)await mudarMes(p,0,2027);
   const cct=await p.evaluate(escopo6x3=>{
@@ -5076,17 +5093,17 @@ async function testarMotor5x2Nucleo(browser, app, nome, abrir, versaoMin){
   await p.goto('file://'+app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(1000);
   await mudarMes(p,11,2026); await p.waitForTimeout(700);
   const v303=+path.basename(app).match(/V(\d+)\.html$/)[1]>=(nome==='Setores'?303:199); // V303/V199: domingo de folga conta como 1 dos 2 descansos
-  const dec=await p.evaluate((v303)=>{
+  const dec=await p.evaluate(({v303,unico})=>{
     const ns=window.v265Chat?.interno?.APP==='setores'?'escalaSetores':'enc';
     localStorage.removeItem(ns+'.motor5x2.planos');
     const api=window.motor5x2; api.configurar({cctMensal:false,umaFolgaSemana:false});   // V229: confere o 5×2 (2 folgas); por padrão o Encarregados usa 1 folga (6×1). umaFolgaSemana controla a quantidade, sem ligar a validação.
     const plano=api.construir(), aud=api.auditar(plano);
     const semanas=Object.values(plano.pessoas||{}).flatMap(p=>(p.semanas||[])).filter(w=>w.regime==='5x2');
-    const distribuicao=semanas.length>0&&semanas.every(w=>{const fs=w.folgas||[],a=fs[0]&&new Date(fs[0]+'T12:00:00'),b=fs[1]&&new Date(fs[1]+'T12:00:00'),consecutivas=a&&b&&Math.abs((a-b)/86400000)===1;return fs.length===(v303?w.alvo:2)&&fs.every(s=>s>='2026-12-14'&&new Date(s+'T12:00:00').getDay()!==0)&&(!consecutivas||w.modoFolga==='ultimo-recurso');});
+    const distribuicao=semanas.length>0&&semanas.every(w=>{const fs=w.folgas||[],a=fs[0]&&new Date(fs[0]+'T12:00:00'),b=fs[1]&&new Date(fs[1]+'T12:00:00'),consecutivas=a&&b&&Math.abs((a-b)/86400000)===1;return fs.length===(v303?w.alvo:2)&&fs.every(s=>(unico||s>='2026-12-14')&&new Date(s+'T12:00:00').getDay()!==0)&&(!consecutivas||w.modoFolga==='ultimo-recurso');});
     const ultimoRecurso=semanas.filter(w=>w.modoFolga==='ultimo-recurso').length;
     const serial=JSON.parse(JSON.stringify(plano));
     return {plano,aud,semanas:semanas.length,distribuicao,ultimoRecurso,serializavel:!!serial.pessoas&&!!serial.pessoas[Object.keys(serial.pessoas)[0]]?.semanas,limite:api.limiteDias(),motorAntes:window.escalaMotor?.motorParaData('2026-12-11'),motorDepois:window.escalaMotor?.motorParaData('2026-12-14')};
-  },v303);
+  },{v303,unico:so5x2(app)});
   const fallback=await p.evaluate((v303)=>{
     const ns=window.v265Chat?.interno?.APP==='setores'?'escalaSetores':'enc';
     const save={equipe,trabalhoDomingo,trabalhoFeriado,feriados,folgasCompensatorias,store:localStorage.getItem(ns+'.motor5x2.planos')};
@@ -5098,8 +5115,8 @@ async function testarMotor5x2Nucleo(browser, app, nome, abrir, versaoMin){
     return {folgas,modo:wk?.modoFolga,consecutivas:!!wk?.consecutivas,aud};
   },v303);
   ok(fallback.folgas.length===2&&fallback.consecutivas&&fallback.modo==='ultimo-recurso'&&fallback.aud.ok&&fallback.aud.avisos?.some(x=>/último recurso/i.test(x)),`${nome}: tenta separar as folgas e só aceita dias consecutivos como último recurso`);
-  ok(dec.motorAntes==='6x1'&&dec.motorDepois==='5x2',`${nome}: o corte automático preserva 6×1 até 13/12 e liga 5×2 em 14/12`);
-  ok(dec.limite===6,`${nome}: dezembro misto mantém o limite antigo antes da fronteira (limite observado: ${dec.limite})`);
+  ok(dec.motorAntes===(so5x2(app)?'5x2':'6x1')&&dec.motorDepois==='5x2',`${nome}: o corte automático preserva 6×1 até 13/12 e liga 5×2 em 14/12`);
+  ok(dec.limite===(so5x2(app)?5:6),`${nome}: dezembro misto mantém o limite antigo antes da fronteira (limite observado: ${dec.limite})`);
   ok(dec.semanas>0&&dec.distribuicao&&dec.aud.ok,`${nome}: plano serializável por funcionário/semana tem duas folgas e só usa consecutivas como último recurso (${dec.semanas} semanas; ${dec.ultimoRecurso} fallback(s))`);
   const aplicado=await p.evaluate(plano=>window.motor5x2.aplicar(plano),dec.plano);
   ok(aplicado===true,`${nome}: plano válido é aceito e guardado`);
@@ -5203,7 +5220,7 @@ async function testarRegimeParametrizado(browser, app, nome, abrir, versaoMin){
     folgasCompensatorias=JSON.parse(save);
     return {par, livre, folgas:w2.folgas, alvo:w2.alvo, ok:novo.auditoria.erros.length===0};
   });
-  ok(extra.par.a.descansos===1&&extra.par.a.maxSeguidos===6&&extra.par.b.descansos===2&&extra.par.b.maxSeguidos===5,`${nome}: parâmetros do regime — 6×1 = 1 descanso e até 6 dias; 5×2 = 2 descansos e até 5 dias`);
+  ok(extra.par.a.descansos===(so5x2(app)?2:1)&&extra.par.a.maxSeguidos===(so5x2(app)?5:6)&&extra.par.b.descansos===2&&extra.par.b.maxSeguidos===5,`${nome}: parâmetros do regime — 6×1 = 1 descanso e até 6 dias; 5×2 = 2 descansos e até 5 dias`);
   ok(!extra.folgas.includes(extra.livre)&&extra.folgas.length===extra.alvo,`${nome}: folga compensatória do feriado (${extra.livre}) não ocupa o lugar do descanso da semana (${extra.folgas.join(', ')})`);
   ok(!erros.length,'sem erro de JavaScript' + (erros.length ? ': '+erros[0] : '')); await ctx.close();
 }
@@ -5250,9 +5267,9 @@ async function testarConversa275(browser, app, nome, abrir, versaoMin){
     ks.forEach(d => { if(!trabalhoDomingo[d].includes(i)) trabalhoDomingo[d].push(i); }); window.v270Gabriel.reset(); const a = String(window.v265Chat.responder('Tem conflito de folga?')).replace(/<[^>]+>/g, ' '); trabalhoDomingo = bk; return a; });
   ok(/aviso\(s\)/.test(r) && /(3 domingos consecutivos|3 domingos)/.test(r) && /não corrijo|Eu não corrijo/.test(r), 'com 3 domingos seguidos injetados o Gabriel acusa o problema e não corrige sozinho');
   r = (await R(['Quem está com a sequência de trabalho mais longa?', 'Tem alguém trabalhando muitos dias seguidos?'])).map(t);
-  ok(/6 dias seguidos/.test(r[0]) && /Ninguém passa do limite de 6/.test(r[1]), 'maior sequência de dias seguidos e se alguém passa do limite 6×1');
+  ok(so5x2(app)?/dias seguidos/.test(r[0])&&/limite de 5/.test(r[1]):/6 dias seguidos/.test(r[0])&&/Ninguém passa do limite de 6/.test(r[1]), 'maior sequência de dias seguidos e se alguém passa do limite 6×1');
   r = await p.evaluate(() => { window.v274Regime.configurar({ ativo: true, maxSeguidos: 2 }); window.v270Gabriel.reset(); const a = String(window.v265Chat.responder('Tem alguém trabalhando muitos dias seguidos?')).replace(/<[^>]+>/g, ''); window.v274Regime.restaurar(); return a; });
-  ok(/passam do limite de 2/.test(r), 'o limite da sequência acompanha o regime (V274): com limite 2 muita gente passa');
+  ok(so5x2(app)?/limite de 5/.test(r):/passam do limite de 2/.test(r), 'o limite da sequência acompanha o regime (V274): com limite 2 muita gente passa');
   r = (await R(['Qual dia está mais apertado de pessoal?', 'Compare a cobertura de segunda e sábado.', 'Tem algum turno descoberto?', 'Tem gente suficiente no setor?', 'Tá faltando funcionário em algum horário?'])).map(t);
   ok(/menos gente/.test(r[0]) && /segunda-feira × sábado/.test(r[1]) && /turno/.test(r[2]) && r.every(x => /cobertura mínima/.test(x) && /não está cadastrada/.test(x)), 'cobertura: dia mais apertado, comparação segunda × sábado, turno descoberto — sempre dizendo que a cobertura mínima não está cadastrada');
   ok(/feriado/i.test(r[2]) && !/segunda-feira 02\/11\/2026 \(0 trabalham\)/.test(r[0]), 'feriado sem ninguém marcado aparece como feriado, não como “dia mais apertado”');
@@ -5360,7 +5377,8 @@ async function testarDialogosGabriel(browser, app, nome){
   ok([intentPairs.salary,intentPairs.holidayPay,intentPairs.vacationRights].every(a=>normCheck(a).includes('subgerente administrativo')),`${nome}: salário, pagamento por feriado e direitos de férias encaminham ao subgerente administrativo`);
   ok(!normCheck(intentPairs.holidayComp).includes('subgerente administrativo'),`${nome}: folga compensatória não é confundida com remuneração pelo feriado`);
   ok(normCheck(intentPairs.holidaySchedule).includes('folga')&&normCheck(intentPairs.holidaySchedule).includes('feriado')&&!normCheck(intentPairs.holidaySchedule).includes('subgerente administrativo'),`${nome}: regra de folga de feriado continua sendo respondida pelo app`);
-  if(semEnsaio(app)) ok(/regime em vigor/.test(normCheck(identity.regime))&&/01\/11/.test(identity.regime)&&/14\/12\/2026/.test(identity.regime)&&/5×2/.test(identity.regime),`${nome}: explica 6×1 até 31/10, a escolha de 01/11 a 13/12 e só 5×2 a partir de 14/12/2026`);   // V322/V202
+  if(so5x2(app))ok(/5×2/.test(identity.regime)&&!/6×1/.test(identity.regime), 'Gabriel diz que o Setores só gera em 5×2');
+  else if(semEnsaio(app)) ok(/regime em vigor/.test(normCheck(identity.regime))&&/01\/11/.test(identity.regime)&&/14\/12\/2026/.test(identity.regime)&&/5×2/.test(identity.regime),`${nome}: explica 6×1 até 31/10, a escolha de 01/11 a 13/12 e só 5×2 a partir de 14/12/2026`);   // V322/V202
   else ok(/regime em vigor/.test(normCheck(identity.regime))&&/6/.test(identity.regime)&&/5/.test(identity.regime)&&/desligad/.test(normCheck(identity.regime)),`${nome}: explica 6×1 vigente e 5×2 preparada/desligada`);
   const ferias=await p.evaluate(()=>{const f=equipe[0],sit=f.situacao,det=f.situacaoDetalhe;f.situacao='AF';f.situacaoDetalhe='FERIAS TESTE';window.v270Gabriel?.reset();const a=String(window.v265Chat.responder('Quem está de férias?')||'');f.situacao=sit;f.situacaoDetalhe=det;return {a,n:f.nome};});
   ok(normCheck(ferias.a).includes(normCheck(ferias.n.split(/\s+/)[0]))&&normCheck(ferias.a).includes('ferias teste')&&!normCheck(ferias.a).includes('subgerente administrativo'),`${nome}: quem está de férias continua sendo respondido a partir do status da equipe`);

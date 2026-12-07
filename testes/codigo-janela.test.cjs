@@ -13,9 +13,17 @@ test('Salvar na nuvem pede código numa janela; cancelar não chama o Supabase',
     await p.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*/**',route=>{chamadas.push(route.request().url());return route.abort();});
     await p.route('https://*.supabase.co/**',route=>{chamadas.push(route.request().url());return route.abort();});
     await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    if(await p.evaluate(()=>Number(document.title.match(/V(\d+)/)?.[1])>=374)){
+      await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
+      await p.locator('[data-home-setor="Frente de Loja"]').click();
+      await p.locator('.is-abrir:visible').first().click();
+      await p.locator('#arquivoTxt').setInputFiles(path.join(__dirname,'dados','setores_frente_de_loja_50.txt'));
+      await p.waitForFunction(()=>window.equipe?.length===50);
+    }
     await p.evaluate(()=>{
       document.getElementById('mes').value='9';document.getElementById('ano').value='2026';
       window.escalaSync.registrarImportacaoFPRE('05',['000505']);
+      if(Number(document.title.match(/V(\d+)/)?.[1])>=374)gerarSetoresCore();
     });
     assert.equal(chamadas.length,0,'a importação não consulta a nuvem');
     await p.evaluate(()=>{void window.exportarProjetoSet();});
