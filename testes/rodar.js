@@ -4498,7 +4498,14 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
   testarPwaInstalavel('setores', APP_SETORES, 'Setores', 361);
   testarPwaInstalavel('encarregados', APP_ENC, 'Encarregados', 230);
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  try{ if(process.argv.includes('--setores-regressoes')){
+  try{
+    if(+APP_SETORES.match(/V(\d+)\.html$/)[1]>=373){
+      await require('./lider-folgas-5x2.cjs').testarFolgasLider5x2(browser,APP_SETORES);
+      ok(true,'folgas 5×2 do encarregado: fluxo automático, folga fixa, histórico e opção desligada');
+    }
+    if(process.argv.includes('--folgas-lider')){
+      // Só a conferência focal acima.
+    } else if(process.argv.includes('--setores-regressoes')){
     await testarGabriel(browser, APP_SETORES, 'Setores', abrirSetoresFL, 270);
     await testarMotoresPorData(browser, APP_SETORES, 'Setores', 286);
     await testarRegimeDomingo(browser, APP_SETORES, 'Setores');
