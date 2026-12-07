@@ -1,0 +1,86 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const fixture=[
+  'SETOR=Padaria',
+  'Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão',
+  ...[
+    [1,'PADEIRO','06:00 AS 14:20','SEG'],[2,'PADEIRO','06:00 AS 14:20','TER'],[3,'PADEIRO','06:00 AS 14:20','QUA'],
+    [4,'PADEIRO','13:40 AS 22:00','QUI'],[5,'PADEIRO','13:40 AS 22:00','SEX'],[6,'PADEIRO','22:00 AS 06:20','SAB'],
+    [7,'CONFEITEIRO','07:00 AS 15:20','SEG'],[8,'CONFEITEIRO','07:00 AS 15:20','TER'],
+    [9,'BALCONISTA','07:00 AS 15:20','QUA'],[10,'BALCONISTA','07:00 AS 15:20','QUI'],[11,'BALCONISTA','07:00 AS 15:20','SEX'],
+    [12,'BALCONISTA','13:40 AS 22:00','SEG'],[13,'BALCONISTA','13:40 AS 22:00','TER'],[14,'BALCONISTA','13:40 AS 22:00','QUA']
+  ].map(([i,c,h,d])=>[i,'PESSOA FICTÍCIA '+i,h,c,'','Padaria','',d,'A','','','01/01/2023'].join(';'))
+].join('\n');
+
+async function verificar(browser){
+  const ctx=await browser.newContext(), p=await ctx.newPage(), erros=[];
+  p.on('pageerror',e=>erros.push(e.message));
+  try{
+    await p.route('**/*.supabase.co/**',r=>r.abort());
+    await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
+    await p.locator('[data-home-setor="Padaria"]').click();
+    await p.locator('.is-abrir:visible').first().click();
+    await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Padaria.txt',mimeType:'text/plain',buffer:Buffer.from(fixture)});
+    await p.waitForFunction(()=>equipe.length===14);
+    await p.evaluate(()=>$('btnEditarEquipe').click());
+    const empregado=p.locator('.editor-row').filter({hasText:'PESSOA FICTÍCIA 6'});
+    await empregado.locator('.emp-summary').click();
+    const extra=empregado.getByLabel('Segunda folga fixa (opcional)');
+    await extra.selectOption('6');
+    assert.match(await p.evaluate(()=>coletarEquipeEditor().erros.join(' ')),/dois dias de folga diferentes/);
+    await extra.selectOption('0');
+    assert.equal(await p.evaluate(()=>salvarEquipeEditor()),true);
+    const d=await p.evaluate(()=>{
+      $('ano').value=2026;$('mes').value=10;$('mes').dispatchEvent(new Event('change',{bubbles:true}));
+      $('modoCobertura').value='dividir';$('modoCobertura').dispatchEvent(new Event('change',{bubbles:true}));
+      const i=equipe.findIndex(x=>String(x.matricula)==='6');
+      const d=domingosDoMes(2026,10);
+      const fila=[];
+      const api=window.escalaSync;
+      api.registrarImportacaoFPRE('05',equipe.map(e=>e.matricula));
+      api.liberarSalvamentoFPRE=()=>Promise.resolve(true);
+      api.filialFPRE=()=> '05';
+      api.capturar=item=>{fila.push(item);return true;};
+      window.__filaTesteDivisao=fila;
+      gerarSetoresCore();
+      const plano=motor5x2.plano(), lista=d.slice(0,4).map(dia=>{
+        const z=trabalhoDomingo[dia]||[], filtro=c=>z.filter(j=>equipe[j].cargo===c);
+        const ps=filtro('PADEIRO');
+        return {p:ps.filter(j=>turnoDivisao(j)==='ABERTURA').length,f:ps.filter(j=>turnoDivisao(j)==='FECHAMENTO').length,
+          ids:[...z],conde:filtro('CONFEITEIRO'),balc:filtro('BALCONISTA')};
+      });
+      return {lista,escalouNoite:d.some(k=>trabalhoDomingo[k]?.includes(i)),descansos:plano?.pessoas[i]?.semanas,
+        status:$('validacao').textContent,ok:plano?.auditoria?.ok,
+        segunda:equipe[i].folgaFixaExtra};
+    });
+    assert.equal(d.ok,true,d.status);
+    assert.equal(d.segunda,0,'domingo é um valor real, não campo vazio');
+    assert.equal(d.escalouNoite,false);
+    assert.deepEqual(d.lista.map(x=>[x.p,x.f]),[[2,1],[2,1],[1,1],[2,1]]);
+    assert.deepEqual(d.lista.map(x=>x.conde.length),[1,1,1,1]);
+    assert.deepEqual(d.lista[0].conde,d.lista[1].conde);
+    assert.deepEqual(d.lista[2].conde,d.lista[3].conde);
+    assert.notDeepEqual(d.lista[0].conde,d.lista[2].conde);
+    assert.deepEqual(d.lista.map(x=>x.balc.length),[3,3,3,3]);
+    for(let j=2;j<d.lista.length;j++)assert.ok(!d.lista[j].ids.some(i=>d.lista[j-1].ids.includes(i)&&d.lista[j-2].ids.includes(i)));
+    assert.ok(d.descansos.filter(w=>w.domingoFolga).every(w=>w.folgas.some(k=>new Date(k+'T12:00:00').getDay()===6)));
+    await p.evaluate(()=>window.exportarProjetoSet());
+    const salvo=await p.evaluate(()=>{
+      const payload=window.__filaTesteDivisao.at(-1)?.payload;
+      return {modo:payload?.config?.modoCobertura,folga:payload?.equipe?.atual?.find(x=>String(x.matricula)==='6')?.folgaFixaExtra};
+    });
+    assert.deepEqual(salvo,{modo:'dividir',folga:0});
+    assert.deepEqual(erros,[]);
+  }finally{await ctx.close();}
+}
+
+if(require.main===module)test('divisão por cargo e turno, segunda folga e histórico',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{await verificar(b);}finally{await b.close();}
+});
+module.exports={verificar};
