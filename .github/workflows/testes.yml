@@ -25,12 +25,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Validar filial FPRE815 e folgas do Setores
+        run: node --test testes/fpre815-filial.test.cjs
       - name: Instalar o Playwright e o Chromium
         id: instalar-playwright
         working-directory: testes
         run: |
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
+      - name: Testar janela de código do Setores no navegador
+        working-directory: testes
+        run: node --test codigo-janela.test.cjs
       - name: Suíte rápida (3 meses de cada app)
         working-directory: testes
         run: npm test

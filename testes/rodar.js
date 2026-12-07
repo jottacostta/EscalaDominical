@@ -47,6 +47,53 @@ async function novaPagina(browser){
   await p.addInitScript(() => { new MutationObserver(() => { if(window.__v323Manual) return; const j = document.getElementById('v323Janela'); if(!j || j.dataset.auto) return; j.dataset.auto = '1'; setTimeout(() => { document.getElementById('v323Sugerir')?.click(); setTimeout(() => document.getElementById('v323Salvar')?.click(), 0); }, 0); }).observe(document, { childList: true, subtree: true }); });   // V323/V203: nos testes antigos, a 2ª folga fixa é sugerida e salva sozinha
   return { p, erros, ctx };
 }
+// O Setores guarda no servidor; arquivos abaixo são apenas fixtures locais
+// para reaproveitar as verificações antigas de conteúdo e reabertura da escala.
+async function guardarHistoricoNoTeste(p, acionar, timeout=15000){
+  const v=p.url().match(/Escala_de_Setores_V(\d+)\.html/);
+  if(!v||+v[1]<366){const [dl]=await Promise.all([p.waitForEvent('download',{timeout}),acionar()]);return dl;}
+  const supabaseFicticio=() => {
+    window.__historicosServidorTeste=[];
+    const user={id:'gestor-ficticio'};
+    window.supabase={createClient:()=>({
+      auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user}}})},
+      rpc:async(nome,args)=>{
+        if(nome==='estado_fpre815_setores'&&args.p_filial==='05')return {data:{status:'base-existente'}};
+        if(nome==='validar_fpre815_setores'&&args.p_filial==='05'&&args.p_matriculas.length)
+          return {data:{status:'valido',loja_id:'filial-ficticia-05'}};
+        if(nome==='salvar_escala_setores'&&args.p_loja_id==='filial-ficticia-05'&&args.p_app==='setores'){
+          window.__historicosServidorTeste.push(args);
+          return {data:{status:'criado'}};
+        }
+        return {error:{message:'RPC inesperado no teste de histórico'}};
+      }
+    })};
+  };
+  const rota='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*/dist/umd/supabase.min.js';
+  // Nenhuma requisição sai para o Supabase real.
+  await p.route(rota, route=>route.fulfill({contentType:'application/javascript',body:'('+supabaseFicticio.toString()+')()'}));
+  try{
+    const anterior=await p.evaluate(async()=>{
+      const matr=[...new Set([...(todasEquipes||[]),...(equipe||[])].map(f=>f.matricula).filter(Boolean))];
+      if(window.escalaSync.registrarImportacaoFPRE&&window.escalaSync.liberarSalvamentoFPRE){
+        window.escalaSync.registrarImportacaoFPRE('05',matr);
+        window.escalaSync.pedirCodigoFPRE=async()=>true;
+        await window.escalaSync.estadoFPRE('05'); // carrega somente o cliente fictício
+      }else{
+        const r=await window.escalaSync.validarFPRE('05',matr);
+        if(r.status!=='valido')throw Error('Não foi possível vincular a filial fictícia: '+r.status);
+        window.escalaSync.usarFilialFPRE(r);
+      }
+      return window.__historicosServidorTeste.length;
+    });
+    await acionar();
+    await p.waitForFunction(n=>window.__historicosServidorTeste.length===n+1&&window.escalaSync.filaCount()===0,anterior,{timeout});
+    const enviado=await p.evaluate(n=>window.__historicosServidorTeste[n],anterior);
+    const nome='Historico_'+(enviado.p_setor||'escala').replace(/[^\wÀ-ÿ-]+/g,'_')+'_'+String(enviado.p_mes).padStart(2,'0')+'_'+enviado.p_ano+'.json';
+    return {suggestedFilename:()=>nome,saveAs:async(arq)=>fs.writeFileSync(arq,JSON.stringify(enviado.p_payload))};
+  }finally{await p.unroute(rota);}
+}
+
 const semEnsaio = app => { const n = path.basename(app), v = +((n.match(/V(\d+)\.html$/) || [])[1] || 0); return /Setores/i.test(n) ? v >= 322 : v >= 202; };   // V322/V202
 const mudarMes = (p, m, a) => p.evaluate(([m, a]) => {
   const A = $('ano'), M = $('mes');
@@ -145,7 +192,12 @@ async function testarSetores(browser){
   await p.waitForTimeout(1800);
   if(await p.evaluate(() => !!window.v217MarcarGuardado)){
     ok(/falta/.test(await lembrete()), 'lembrete avisa que falta guardar o histórico');
-    await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnHistorico')]);
+    await p.evaluate(() => window.v266Horarios?.confirmar?.());
+    // Use a ação visível do menu: a tabela mensal pode estar recolhida no Resumo.
+    const dl = await guardarHistoricoNoTeste(p, async () => {
+      await p.click('#btnMenu');
+      await p.click('#menuSalvarProjeto');
+    });
     ok(/^Historico_Frente_de_Loja_12_2027\.json$/.test(dl.suggestedFilename()), 'nome do histórico: ' + dl.suggestedFilename());
     const arqHist = path.join(require('os').tmpdir(), 'teste_' + dl.suggestedFilename()); await dl.saveAs(arqHist);
     { const j = JSON.parse(fs.readFileSync(arqHist, 'utf8')), q = (j.loja && j.loja.quadro) || [];   // V219: o histórico leva o quadro da loja (com tempo de serviço)
@@ -156,7 +208,8 @@ async function testarSetores(browser){
     ok(/ok/.test(await lembrete()), 'lembrete mostra “guardado” depois de guardar');
 
     // relatório do ano (V217): escala da tela + o arquivo guardado
-    await p.click('#btnMenu'); await p.waitForTimeout(300); await p.click('#menuRelatorioAno'); await p.waitForTimeout(500);
+    if(!await p.locator('#menuRelatorioAno').isVisible()) await p.click('#btnMenu');
+    await p.click('#menuRelatorioAno'); await p.waitForTimeout(500);
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#v217RelJuntar')]); await fc.setFiles(arqHist); await p.waitForTimeout(800);
     const rel = await p.evaluate(() => ({ linhas: document.querySelectorAll('.v217-rel-corpo tbody tr').length, tot: [...document.querySelectorAll('.v217-rel-corpo tbody tr')].reduce((n, tr) => n + Number(tr.querySelector('td.tot')?.textContent || 0), 0) }));
     const esperado = await p.evaluate(() => Object.values(trabalhoDomingo).reduce((n, a) => n + new Set(a).size, 0));
@@ -244,14 +297,14 @@ async function testarSetores(browser){
     await p.evaluate(() => { selecaoManualDomingo = {}; const s = $('modoGeracao'); s.value = 'motor'; s.dispatchEvent(new Event('change', { bubbles: true })); });
   }
 
-  // V229: virada do mês — feriado na segunda-feira dia 1º (01/05/2028); o domingo de antes (30/04) é do MÊS PASSADO.
+  // V229: virada do mês — feriado na segunda-feira dia 1º (01/05/2023); o domingo de antes (30/04) é do MÊS PASSADO.
   // Quem trabalhou esse domingo (passo “Mês passado”) e tem folga fixa na segunda NÃO pode trabalhar o feriado,
   // e as conferências de 6×1 têm que contar esse domingo como trabalhado.
-  await mudarMes(p, 4, 2028); await p.waitForTimeout(900);
+  await mudarMes(p, 4, 2023); await p.waitForTimeout(900);
   const vir = await p.evaluate(() => {
     const i = equipe.findIndex(f => Number(f.folgaFixa) === 1 && !foraDom(f) && !ehLiderancaDomingo(f));
     if(i < 0) return null;
-    const dt = new Date(2028, 4, 1, 12), marca = v => { const c = $('hist_ult_' + i); if(c) c.checked = v; return !!c; };
+    const dt = new Date(2023, 4, 1, 12), marca = v => { const c = $('hist_ult_' + i); if(c) c.checked = v; return !!c; };
     const tinha = marca(false), semDom = feriadoFixaObrigatoria(i, dt);
     marca(true); const comDom = feriadoFixaObrigatoria(i, dt);
     const tf = JSON.stringify(trabalhoFeriado), td = JSON.stringify(trabalhoDomingo);
@@ -263,7 +316,7 @@ async function testarSetores(browser){
   });
   if(vir){
     ok(vir.tinha, 'virada do mês: o passo “Mês passado” tem a marcação do último domingo');
-    ok(vir.semDom === false && vir.comDom === true, `virada do mês: feriado 01/05/2028 (segunda) — folga fixa obrigatória só para quem trabalhou o domingo 30/04 (não trabalhou: ${vir.semDom ? 'obrigatória' : 'livre'}; trabalhou: ${vir.comDom ? 'obrigatória' : 'livre'})`);
+    ok(vir.semDom === false && vir.comDom === true, `virada do mês: feriado 01/05/2023 (segunda) — folga fixa obrigatória só para quem trabalhou o domingo 30/04 (não trabalhou: ${vir.semDom ? 'obrigatória' : 'livre'}; trabalhou: ${vir.comDom ? 'obrigatória' : 'livre'})`);
     ok(vir.sim && vir.motor, `virada do mês: 6×1 conta o domingo do mês passado (auditoria da escala à mão: ${vir.sim ? 'acusa' : 'não acusa'}; conferência do motor: ${vir.motor ? 'acusa' : 'não acusa'} 30/04–06/05)`);
   } else ok(false, 'virada do mês: não achei pessoa com folga fixa na segunda nos dados fictícios');
   // V230: a lista manual oculta liderança, AF e EP, mas mantém ativo com folga fixa no domingo.
@@ -698,7 +751,7 @@ async function testarBalancos(browser, app, nome, v, chave){
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800);
-  await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const [dl] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('btnHistorico').click())]);
+  await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click()));
   const arq = path.join(require('os').tmpdir(), `teste_bal_${v}_` + dl.suggestedFilename()); await dl.saveAs(arq);
   const j = JSON.parse(fs.readFileSync(arq, 'utf8')), dbJ = j?.planejamento?.datasBalanco;
   ok(Array.isArray(dbJ) && dbJ.some(b => b.d === dMar[1] && b.m === 2 && b.a === ano) && dbJ.some(b => b.d === dSet[1] && b.m === 8) && !dbJ.some(b => b.m === 5), `o histórico guardado (${dl.suggestedFilename()}) leva as datas de balanço: março ${dMar[1]} e setembro ${dSet[1]}, junho não`);
@@ -783,7 +836,7 @@ async function testarEncarregados(browser){
     await p.waitForTimeout(1800);
     const cls = () => p.evaluate(() => { const e = document.getElementById('v161Lembrete'); return e && !e.hidden ? e.className : ''; });
     ok(/falta/.test(await cls()), 'lembrete avisa que falta guardar o histórico');
-    await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnHistorico')]);
+    await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const dl = await guardarHistoricoNoTeste(p, () => p.click('#btnHistorico'));
     ok(/^Historico_Encarregados_12_2027\.json$/.test(dl.suggestedFilename()), 'nome do histórico: ' + dl.suggestedFilename());
     await p.waitForTimeout(1800);
     ok(/ok/.test(await cls()), 'lembrete mostra “guardado” depois de guardar');
@@ -1174,7 +1227,7 @@ async function testarAssistenteEstresse(browser, app, nome, abrir){
       await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
       for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
       await p.waitForTimeout(800);
-      await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const [dl] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('btnHistorico').click())]);
+      await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click()));
       const arq = path.join(require('os').tmpdir(), `teste_arh22_${nome}_${rot}_` + dl.suggestedFilename()); await dl.saveAs(arq); return arq; };
     const arq1 = await gerarEGuardar(p, '1'); await ctx.close();
     const j1 = JSON.parse(fs.readFileSync(arq1, 'utf8'));
@@ -1254,7 +1307,7 @@ async function testarHorarioDomingoAuto(browser, app){
   const naTabela = await p.evaluate(h => document.getElementById('tabelaEscala').innerText.includes(h), t.nova);
   ok(t.agora === t.nova && !t.manual && naTabela, `trocar o horário no quadro vale na hora (${t.nova}) e aparece na tabela do mês (${naTabela})`);
   await p.click('#v266Confirmar'); await p.waitForTimeout(400);
-  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }).catch(() => null), p.evaluate(() => document.getElementById('btnHistorico').click())]);
+  const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click()), 10000).catch(() => null);
   let j = null; if(dl){ const arq = path.join(require('os').tmpdir(), 'teste_v266_' + dl.suggestedFilename()); await dl.saveAs(arq); j = JSON.parse(fs.readFileSync(arq, 'utf8')); fs.unlinkSync(arq); }
   const noArquivo = JSON.stringify(j || {}).includes(`"${t.i}":"${t.nova}-`);
   ok(!!dl && noArquivo, `depois de “✅ Confirmei”, o histórico baixa e leva o horário trocado (${!!dl}; horário no arquivo: ${noArquivo})`);
@@ -1301,7 +1354,7 @@ async function testarHorarioPorFuncao(browser, app){
   // guardar tudo no histórico e abrir num aparelho limpo (pedido do dono)
   const t = await p.evaluate(() => { const s = document.querySelector('#v266Horarios select'), d = +s.dataset.v266D, i = +s.dataset.v266I; s.value = [...s.options].find(o => o.value && o.value !== s.value).value; s.dispatchEvent(new Event('change', { bubbles: true }));
     v266Horarios.confirmar(); return { d, mat: equipe[i].matricula, h: horarioDomingoSelecionado(d, i) }; });
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => document.getElementById('btnHistorico').click())]);
+  const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click()));
   const arq = path.join(require('os').tmpdir(), 'teste_v267_' + dl.suggestedFilename()); await dl.saveAs(arq);
   ok(!erros.length, 'sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
   await p.close();
@@ -3165,7 +3218,8 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     const covOps = doms.filter(d => d !== bal).map(d => (trabalhoDomingo[d] || []).filter(i => opSet.has(Number(i))).length);
     const n4 = ops.filter(i => ciclo[i] === 4).length, n3 = ops.length - n4;
     const esperado = Math.round(n3 * 2 / 3 + n4 * 0.5);
-    return { dom: doms.map(d => (trabalhoDomingo[d] || []).length).join('/'), status: document.getElementById('statusBadge')?.textContent, viol3, viol2x2, covOps, esperado, nOps: ops.length };
+    const plano=window.motor5x2?.plano?.();
+    return { planoOk:plano?.auditoria?.ok===true&&plano.periodo===`${ano}-${String(mes+1).padStart(2,'0')}`, dom: doms.map(d => (trabalhoDomingo[d] || []).length).join('/'), status: document.getElementById('statusBadge')?.textContent, viol3, viol2x2, covOps, esperado, nOps: ops.length };
   });
   // ── 2×2: todos trabalham 2 e folgam 2 ──
   { const { p, erros } = await novaPagina(browser);
@@ -3177,7 +3231,7 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     ok(sel.n === sel.ops, nome + ': 2×2 põe todos os operacionais no ciclo de 4 (' + sel.n + '/' + sel.ops + ')');
     await gerarMes(p, 9, 2027); await gerarMes(p, 10, 2027);
     const r = await checar(p);
-    ok(/pronta|validada/i.test(r.status || '') && !r.viol3 && !r.viol2x2, nome + ': 2×2 gera escala válida (domingos ' + r.dom + ' | 3 seguidos=' + r.viol3 + ' | quebra 2×2=' + r.viol2x2 + ')');
+    ok(/pronta|validada/i.test(r.status || '') && !r.viol3 && !r.viol2x2 && (+app.match(/V(\d+)\.html$/)[1]<371||r.planoOk), nome + ': 2×2 gera escala válida (domingos ' + r.dom + ' | 3 seguidos=' + r.viol3 + ' | quebra 2×2=' + r.viol2x2 + ')');
     ok(r.covOps.every(c => Math.abs(c - r.esperado) <= 3), nome + ': 2×2 trabalha ~metade por domingo (operacionais ' + r.covOps.join('/') + ', esperado ~' + r.esperado + ')');
     ok(!erros.length, nome + ': 2×2 sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
     await p.close();
@@ -3191,7 +3245,7 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     ok(sel.n === Math.min(16, sel.ops), nome + ': Misto coloca a quantidade pedida no 2×2 (' + sel.n + ' de ' + sel.ops + ')');
     await gerarMes(p, 9, 2027); await gerarMes(p, 10, 2027);
     const r = await checar(p);
-    ok(/pronta|validada/i.test(r.status || '') && !r.viol3 && !r.viol2x2, nome + ': Misto gera escala válida, cada um no seu ciclo (domingos ' + r.dom + ' | 3 seguidos=' + r.viol3 + ' | quebra 2×2=' + r.viol2x2 + ')');
+    ok(/pronta|validada/i.test(r.status || '') && !r.viol3 && !r.viol2x2 && (+app.match(/V(\d+)\.html$/)[1]<371||r.planoOk), nome + ': Misto gera escala válida, cada um no seu ciclo (domingos ' + r.dom + ' | 3 seguidos=' + r.viol3 + ' | quebra 2×2=' + r.viol2x2 + ')');
     ok(r.covOps.every(c => Math.abs(c - r.esperado) <= 3), nome + ': Misto trabalha o meio-termo por domingo (operacionais ' + r.covOps.join('/') + ', esperado ~' + r.esperado + ')');
     ok(!erros.length, nome + ': Misto sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
     await p.close();
@@ -4444,7 +4498,14 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
   testarPwaInstalavel('setores', APP_SETORES, 'Setores', 361);
   testarPwaInstalavel('encarregados', APP_ENC, 'Encarregados', 230);
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  try{ if(process.argv.includes('--enc-segunda-folga')){ await testarFolgas5x2Encarregados(browser, APP_ENC, true); } else if(process.argv.includes('--area-5x2')){ if(+APP_SETORES.match(/V(\d+)\.html$/)[1] < 300) await testarAreaTeste5x2(browser, APP_SETORES, 'Setores', path.join(DADOS, 'setores_frente_de_loja_50.txt'), 'v292Teste5x2', {area:'#v292Teste5x2Area',habilitar:'#v292Teste5x2Habilitar',simular:'#v292Teste5x2Simular',limpar:'#v292Teste5x2Limpar',resultado:'#v292Teste5x2Resultado'}, async p => { await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(1800); await mudarMes(p, 9, 2026); await p.evaluate(() => window.v45GotoStep?.(1, false)); }); await testarAreaTeste5x2(browser, APP_ENC, 'Encarregados', path.join(DADOS, 'encarregados_15_pares.txt'), 'v196Teste5x2', {area:'#v196Teste5x2Card',habilitar:'#v196Teste5x2Habilitar',simular:'#v196Teste5x2Simular',limpar:'#v196Teste5x2Limpar',resultado:'#v196Teste5x2Resultado'}, async p => { await p.click('.hero-cta').catch(() => {}); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt')); await p.waitForTimeout(1800); await mudarMes(p, 9, 2026); await p.evaluate(() => window.v171AbrirMes?.()); await p.waitForTimeout(500); }); } else if(process.argv.includes('--gabriel-dialogos')){ await testarDialogosGabriel(browser, APP_SETORES, 'Setores'); await testarDialogosGabriel(browser, APP_ENC, 'Encarregados'); } else if(process.argv.includes('--aviso-6x1')){ await testarAviso6x1Cct(browser); } else { await testarSync(browser, APP_SETORES, 'Setores', 364); await testarSync(browser, APP_ENC, 'Encarregados', 237); await testarRegimeCompensatorio(browser, APP_SETORES, 'Setores', 362); await testarRegimeCompensatorio(browser, APP_ENC, 'Encarregados', 231); await testarDuplaDomingo(browser); await testarHistoricoDoisMeses(browser); await testarAviso6x1Cct(browser); await testarSetores(browser); await testarEncarregados(browser); if(/V(\d+)\.html$/.test(APP_ENC) && +APP_ENC.match(/V(\d+)\.html$/)[1] >= 167) await testarEncManual(browser); if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 269) await testarSetoresAlternada(browser); await testarGabriel(browser, APP_SETORES, 'Setores', abrirSetoresFL, 270); if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 271) await testarPlanilhaGabriel(browser); await testarGabriel272(browser, APP_SETORES, 'Setores', abrirSetoresFL, 272); await testarGabriel272(browser, APP_ENC, 'Encarregados', abrirEnc15, 180); await testarMemoria273(browser, APP_SETORES, 'Setores', abrirSetoresFL, 273); await testarMemoria273(browser, APP_ENC, 'Encarregados', abrirEnc15, 181); await testarRegime274(browser, APP_SETORES, 'Setores', abrirSetoresFL, 274); await testarRegime274(browser, APP_ENC, 'Encarregados', abrirEnc15, 182); await testarMotoresPorData(browser, APP_SETORES, 'Setores', 286); await testarMotoresPorData(browser, APP_ENC, 'Encarregados', 190); await testarMotor5x2Nucleo(browser, APP_SETORES, 'Setores', abrirSetoresFL, 290); await testarMotor5x2Nucleo(browser, APP_ENC, 'Encarregados', abrirEnc15, 194); await testarDomingos5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL, 290); await testarDomingos5x2(browser, APP_ENC, 'Encarregados', abrirEnc15, 194); await testarRegimeParametrizado(browser, APP_SETORES, 'Setores', abrirSetoresFL, 303); await testarFeriadoNaoEDsr(browser, APP_SETORES, 'Setores', abrirSetoresFL, 321, true); await testarModeloEscala(browser, APP_SETORES, 'Setores', abrirSetoresFL, 322); await testarSemEnsaio(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarSegundaFolga(browser, APP_SETORES, 'Setores', abrirSetoresFL, 323); await testarSugestao2aFolgaMesmoSetor(browser, APP_SETORES, 'Setores'); await testarHistoricoTudo(browser, APP_SETORES, 'Setores', abrirSetoresFL, 324); await testarSetorForaDaEscala(browser, APP_SETORES, 'Setores'); await testarSesmtNoGrafico(browser, APP_SETORES, 'Setores'); await testarCompFeriadoSoQuemTrabalha(browser, APP_SETORES, 'Setores'); await testarOrdemCompensatorias(browser, APP_SETORES, 'Setores'); await testarQuantidadeManualNaoBloqueia(browser, APP_SETORES, 'Setores'); await testarCpdManualPiloto(browser, APP_SETORES, 'Setores'); await testarTabelaDomingoClicavel(browser, APP_SETORES, 'Setores'); await testarAMaoNaoBloqueia(browser, APP_SETORES, 'Setores'); await testarResumoEGerarNosPassos(browser, APP_SETORES, 'Setores'); await testarPreviaClicavelTodosModos(browser, APP_SETORES, 'Setores'); await testarHorarioAoColocarPelaTabela(browser, APP_SETORES, 'Setores'); await testarTextosResumo(browser, APP_SETORES, 'Setores'); await testarFolgaNoDiaDaFolgaFixa(browser, APP_SETORES, 'Setores'); await testarFeriadoFolgaFixaSeTrabalhaDomingo(browser, APP_SETORES, 'Setores'); await testarInicioFolgaFixaSoComDomingo(browser, APP_SETORES, 'Setores'); await testarDomingoEspecialAte2340(browser, APP_SETORES, 'Setores'); await testarFeriasProgramadas(browser, APP_SETORES, 'Setores'); await testarRegimeDomingo(browser, APP_SETORES, 'Setores'); await testarTabelaFeriadoClicavel(browser, APP_SETORES, 'Setores'); await testarMoverFolgaFeriado(browser, APP_SETORES, 'Setores'); await testarFeriadoFolgaEvitaMesmoTurno(browser, APP_SETORES, 'Setores'); await testarEncResumoGerar(browser, APP_ENC); await testarEncPreviaClicavel(browser, APP_ENC); await testarEncFolgaFeriadoQuemTrabalha(browser, APP_ENC); await testarEncAMaoConcordancia(browser, APP_ENC); await testarEncManualQuantidadeFlexivel(browser, APP_ENC); await testarEncFeriadoClicavelMover(browser, APP_ENC); await testarEncRegimeDomingo(browser, APP_ENC); await testarEncFeriasProgramadas(browser, APP_ENC); await testarLogoEBotoesHome(browser, APP_SETORES, 'Setores'); await testarAvisoReimportarTst(browser, APP_SETORES, 'Setores'); await testarRegimeParametrizado(browser, APP_ENC, 'Encarregados', abrirEnc15, 199); await testarFeriadoNaoEDsr(browser, APP_ENC, 'Encarregados', abrirEnc15, 201, false); await testarModeloEscala(browser, APP_ENC, 'Encarregados', abrirEnc15, 202); await testarSemEnsaio(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarSegundaFolga(browser, APP_ENC, 'Encarregados', abrirEnc15, 203); await testarHistoricoTudo(browser, APP_ENC, 'Encarregados', abrirEnc15, 204); await testarSugestao2aFolgaEnc(browser, APP_ENC, 'Encarregados'); await testarEncDesativar2aFolga6x1(browser, APP_ENC, 'Encarregados'); await testarFolgas5x2Encarregados(browser, APP_ENC); await testarEnc5x2FolgaAMais(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarConversa275(browser, APP_SETORES, 'Setores', abrirSetoresFL, 275); await testarConversa275(browser, APP_ENC, 'Encarregados', abrirEnc15, 183); await testarDialogosGabriel(browser, APP_SETORES, 'Setores'); await testarDialogosGabriel(browser, APP_ENC, 'Encarregados'); await testarGabriel(browser, APP_ENC, 'Encarregados', abrirEnc15, 179); await testarApk(browser, APP_SETORES); if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 291) await testarToastNaoCobreGabriel(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarApk(browser, APP_ENC); if(+APP_ENC.match(/V(\d+)\.html$/)[1] >= 195) await testarToastNaoCobreGabriel(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarAdmissao(browser, APP_SETORES, 'Setores', 'setores_frente_de_loja_50.txt'); await testarTurnoEditor(browser, APP_SETORES); await testarCopiaLogo(browser, APP_SETORES); await testarEncAssistente(browser); await testarEncPrevia(browser); await testarAssistenteEstresse(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarAssistenteEstresse(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarChatAssistente(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarChatAssistente(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarHorarioDomingoAuto(browser, APP_SETORES); await testarHorarioPorFuncao(browser, APP_SETORES); await testarAssistenteTelaInicial(browser, APP_SETORES); await testarAssistenteRobusto(browser, APP_SETORES, 'Setores', async p => { await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500); }); await testarAssistenteRobusto(browser, APP_ENC, 'Encarregados', async p => { await p.click('.hero-cta').catch(() => {}); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt')); await p.waitForTimeout(1800); }); await testarPorCargo(browser, APP_SETORES); await testarLiderTurno(browser, APP_SETORES); await testarAdmissao(browser, APP_ENC, 'Encarregados', 'encarregados_15_pares.txt'); await testarSemTxt(browser, APP_SETORES, 'Setores', 'setores_frente_de_loja_50.txt'); await testarFolgasMesmoHorario(browser, APP_SETORES); await testarFolgasHorarioEnxuto(browser, APP_SETORES); await testarSemTxt(browser, APP_ENC, 'Encarregados', 'encarregados_15_pares.txt');
+  try{ if(process.argv.includes('--setores-regressoes')){
+    await testarGabriel(browser, APP_SETORES, 'Setores', abrirSetoresFL, 270);
+    await testarMotoresPorData(browser, APP_SETORES, 'Setores', 286);
+    await testarRegimeDomingo(browser, APP_SETORES, 'Setores');
+    await testarMemoria273(browser, APP_SETORES, 'Setores', abrirSetoresFL, 273);
+    await testarRegime274(browser, APP_SETORES, 'Setores', abrirSetoresFL, 274);
+    await testarAssistenteEstresse(browser, APP_SETORES, 'Setores', abrirSetoresFL);
+  } else if(process.argv.includes('--enc-segunda-folga')){ await testarFolgas5x2Encarregados(browser, APP_ENC, true); } else if(process.argv.includes('--area-5x2')){ if(+APP_SETORES.match(/V(\d+)\.html$/)[1] < 300) await testarAreaTeste5x2(browser, APP_SETORES, 'Setores', path.join(DADOS, 'setores_frente_de_loja_50.txt'), 'v292Teste5x2', {area:'#v292Teste5x2Area',habilitar:'#v292Teste5x2Habilitar',simular:'#v292Teste5x2Simular',limpar:'#v292Teste5x2Limpar',resultado:'#v292Teste5x2Resultado'}, async p => { await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(1800); await mudarMes(p, 9, 2026); await p.evaluate(() => window.v45GotoStep?.(1, false)); }); await testarAreaTeste5x2(browser, APP_ENC, 'Encarregados', path.join(DADOS, 'encarregados_15_pares.txt'), 'v196Teste5x2', {area:'#v196Teste5x2Card',habilitar:'#v196Teste5x2Habilitar',simular:'#v196Teste5x2Simular',limpar:'#v196Teste5x2Limpar',resultado:'#v196Teste5x2Resultado'}, async p => { await p.click('.hero-cta').catch(() => {}); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt')); await p.waitForTimeout(1800); await mudarMes(p, 9, 2026); await p.evaluate(() => window.v171AbrirMes?.()); await p.waitForTimeout(500); }); } else if(process.argv.includes('--gabriel-dialogos')){ await testarDialogosGabriel(browser, APP_SETORES, 'Setores'); await testarDialogosGabriel(browser, APP_ENC, 'Encarregados'); } else if(process.argv.includes('--aviso-6x1')){ await testarAviso6x1Cct(browser); } else { await testarSync(browser, APP_SETORES, 'Setores', 364); await testarSync(browser, APP_ENC, 'Encarregados', 237); await testarRegimeCompensatorio(browser, APP_SETORES, 'Setores', 362); await testarRegimeCompensatorio(browser, APP_ENC, 'Encarregados', 231); await testarDuplaDomingo(browser); await testarHistoricoDoisMeses(browser); await testarAviso6x1Cct(browser); await testarSetores(browser); await testarEncarregados(browser); if(/V(\d+)\.html$/.test(APP_ENC) && +APP_ENC.match(/V(\d+)\.html$/)[1] >= 167) await testarEncManual(browser); if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 269) await testarSetoresAlternada(browser); await testarGabriel(browser, APP_SETORES, 'Setores', abrirSetoresFL, 270); if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 271) await testarPlanilhaGabriel(browser); await testarGabriel272(browser, APP_SETORES, 'Setores', abrirSetoresFL, 272); await testarGabriel272(browser, APP_ENC, 'Encarregados', abrirEnc15, 180); await testarMemoria273(browser, APP_SETORES, 'Setores', abrirSetoresFL, 273); await testarMemoria273(browser, APP_ENC, 'Encarregados', abrirEnc15, 181); await testarRegime274(browser, APP_SETORES, 'Setores', abrirSetoresFL, 274); await testarRegime274(browser, APP_ENC, 'Encarregados', abrirEnc15, 182); await testarMotoresPorData(browser, APP_SETORES, 'Setores', 286); await testarMotoresPorData(browser, APP_ENC, 'Encarregados', 190); await testarMotor5x2Nucleo(browser, APP_SETORES, 'Setores', abrirSetoresFL, 290); await testarMotor5x2Nucleo(browser, APP_ENC, 'Encarregados', abrirEnc15, 194); await testarDomingos5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL, 290); await testarDomingos5x2(browser, APP_ENC, 'Encarregados', abrirEnc15, 194); await testarRegimeParametrizado(browser, APP_SETORES, 'Setores', abrirSetoresFL, 303); await testarFeriadoNaoEDsr(browser, APP_SETORES, 'Setores', abrirSetoresFL, 321, true); await testarModeloEscala(browser, APP_SETORES, 'Setores', abrirSetoresFL, 322); await testarSemEnsaio(browser, APP_SETORES, 'Setores', abrirSetoresFL); if(+APP_SETORES.match(/V(\d+)\.html$/)[1]<366) await testarSegundaFolga(browser, APP_SETORES, 'Setores', abrirSetoresFL, 323); if(+APP_SETORES.match(/V(\d+)\.html$/)[1]<366) await testarSugestao2aFolgaMesmoSetor(browser, APP_SETORES, 'Setores'); await testarHistoricoTudo(browser, APP_SETORES, 'Setores', abrirSetoresFL, 324); await testarSetorForaDaEscala(browser, APP_SETORES, 'Setores'); await testarSesmtNoGrafico(browser, APP_SETORES, 'Setores'); await testarCompFeriadoSoQuemTrabalha(browser, APP_SETORES, 'Setores'); await testarOrdemCompensatorias(browser, APP_SETORES, 'Setores'); await testarQuantidadeManualNaoBloqueia(browser, APP_SETORES, 'Setores'); await testarCpdManualPiloto(browser, APP_SETORES, 'Setores'); await testarTabelaDomingoClicavel(browser, APP_SETORES, 'Setores'); await testarAMaoNaoBloqueia(browser, APP_SETORES, 'Setores'); await testarResumoEGerarNosPassos(browser, APP_SETORES, 'Setores'); await testarPreviaClicavelTodosModos(browser, APP_SETORES, 'Setores'); await testarHorarioAoColocarPelaTabela(browser, APP_SETORES, 'Setores'); await testarTextosResumo(browser, APP_SETORES, 'Setores'); await testarFolgaNoDiaDaFolgaFixa(browser, APP_SETORES, 'Setores'); await testarFeriadoFolgaFixaSeTrabalhaDomingo(browser, APP_SETORES, 'Setores'); await testarInicioFolgaFixaSoComDomingo(browser, APP_SETORES, 'Setores'); await testarDomingoEspecialAte2340(browser, APP_SETORES, 'Setores'); await testarFeriasProgramadas(browser, APP_SETORES, 'Setores'); await testarRegimeDomingo(browser, APP_SETORES, 'Setores'); await testarTabelaFeriadoClicavel(browser, APP_SETORES, 'Setores'); await testarMoverFolgaFeriado(browser, APP_SETORES, 'Setores'); await testarFeriadoFolgaEvitaMesmoTurno(browser, APP_SETORES, 'Setores'); await testarEncResumoGerar(browser, APP_ENC); await testarEncPreviaClicavel(browser, APP_ENC); await testarEncFolgaFeriadoQuemTrabalha(browser, APP_ENC); await testarEncAMaoConcordancia(browser, APP_ENC); await testarEncManualQuantidadeFlexivel(browser, APP_ENC); await testarEncFeriadoClicavelMover(browser, APP_ENC); await testarEncRegimeDomingo(browser, APP_ENC); await testarEncFeriasProgramadas(browser, APP_ENC); await testarLogoEBotoesHome(browser, APP_SETORES, 'Setores'); await testarAvisoReimportarTst(browser, APP_SETORES, 'Setores'); await testarRegimeParametrizado(browser, APP_ENC, 'Encarregados', abrirEnc15, 199); await testarFeriadoNaoEDsr(browser, APP_ENC, 'Encarregados', abrirEnc15, 201, false); await testarModeloEscala(browser, APP_ENC, 'Encarregados', abrirEnc15, 202); await testarSemEnsaio(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarSegundaFolga(browser, APP_ENC, 'Encarregados', abrirEnc15, 203); await testarHistoricoTudo(browser, APP_ENC, 'Encarregados', abrirEnc15, 204); await testarSugestao2aFolgaEnc(browser, APP_ENC, 'Encarregados'); await testarEncDesativar2aFolga6x1(browser, APP_ENC, 'Encarregados'); await testarFolgas5x2Encarregados(browser, APP_ENC); await testarEnc5x2FolgaAMais(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarConversa275(browser, APP_SETORES, 'Setores', abrirSetoresFL, 275); await testarConversa275(browser, APP_ENC, 'Encarregados', abrirEnc15, 183); await testarDialogosGabriel(browser, APP_SETORES, 'Setores'); await testarDialogosGabriel(browser, APP_ENC, 'Encarregados'); await testarGabriel(browser, APP_ENC, 'Encarregados', abrirEnc15, 179); await testarApk(browser, APP_SETORES); if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 291) await testarToastNaoCobreGabriel(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarApk(browser, APP_ENC); if(+APP_ENC.match(/V(\d+)\.html$/)[1] >= 195) await testarToastNaoCobreGabriel(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarAdmissao(browser, APP_SETORES, 'Setores', 'setores_frente_de_loja_50.txt'); await testarTurnoEditor(browser, APP_SETORES); await testarCopiaLogo(browser, APP_SETORES); await testarEncAssistente(browser); await testarEncPrevia(browser); await testarAssistenteEstresse(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarAssistenteEstresse(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarChatAssistente(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarChatAssistente(browser, APP_ENC, 'Encarregados', abrirEnc15); await testarHorarioDomingoAuto(browser, APP_SETORES); await testarHorarioPorFuncao(browser, APP_SETORES); await testarAssistenteTelaInicial(browser, APP_SETORES); await testarAssistenteRobusto(browser, APP_SETORES, 'Setores', async p => { await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500); }); await testarAssistenteRobusto(browser, APP_ENC, 'Encarregados', async p => { await p.click('.hero-cta').catch(() => {}); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt')); await p.waitForTimeout(1800); }); await testarPorCargo(browser, APP_SETORES); await testarLiderTurno(browser, APP_SETORES); await testarAdmissao(browser, APP_ENC, 'Encarregados', 'encarregados_15_pares.txt'); await testarSemTxt(browser, APP_SETORES, 'Setores', 'setores_frente_de_loja_50.txt'); await testarFolgasMesmoHorario(browser, APP_SETORES); await testarFolgasHorarioEnxuto(browser, APP_SETORES); await testarSemTxt(browser, APP_ENC, 'Encarregados', 'encarregados_15_pares.txt');
 
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 292 && +APP_SETORES.match(/V(\d+)\.html$/)[1] < 300) await testarAreaTeste5x2(browser, APP_SETORES, 'Setores', path.join(DADOS, 'setores_frente_de_loja_50.txt'), 'v292Teste5x2', {area:'#v292Teste5x2Area',habilitar:'#v292Teste5x2Habilitar',simular:'#v292Teste5x2Simular',limpar:'#v292Teste5x2Limpar',resultado:'#v292Teste5x2Resultado'}, async p => { await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(1800); await mudarMes(p, 9, 2026); await p.evaluate(() => window.v45GotoStep?.(1, false)); });   // V300: a área automática foi retirada do Setores; o ensaio 5×2 continua só na escala à mão (testado em testarSugestao5x2/testarTabelaMensal5x2/…)
        if(+APP_ENC.match(/V(\d+)\.html$/)[1] >= 196) await testarAreaTeste5x2(browser, APP_ENC, 'Encarregados', path.join(DADOS, 'encarregados_15_pares.txt'), 'v196Teste5x2', {area:'#v196Teste5x2Card',habilitar:'#v196Teste5x2Habilitar',simular:'#v196Teste5x2Simular',limpar:'#v196Teste5x2Limpar',resultado:'#v196Teste5x2Resultado'}, async p => { await p.click('.hero-cta').catch(() => {}); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt')); await p.waitForTimeout(1800); await mudarMes(p, 9, 2026); await p.evaluate(() => window.v171AbrirMes?.()); await p.waitForTimeout(500); });
@@ -4460,7 +4521,7 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
        if(+APP_ENC.match(/V(\d+)\.html$/)[1] >= 198) await testarCobertura5x2(browser, APP_ENC, 'Encarregados', abrirEnc15);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 246) await testarBalancos(browser, APP_SETORES, 'Setores', 'v246', 'escalaSetores.v246Balancos');
        if(+APP_ENC.match(/V(\d+)\.html$/)[1] >= 175) await testarBalancos(browser, APP_ENC, 'Encarregados', 'v175', 'enc.v175Balancos'); } }
-  catch(e){ console.error('\n❌ O teste parou: ' + e.message); falhas++; }
+  catch(e){ console.error('\n❌ O teste parou: ' + e.stack); falhas++; }
   finally{ await browser.close(); }
   console.log(`\n${falhas ? '❌ ' + falhas + ' falha(s)' : '✅ Tudo certo'} — ${Math.round((Date.now() - t0) / 1000)} s`);
   process.exit(falhas ? 1 : 0);
@@ -4905,6 +4966,7 @@ async function testarRegime274(browser, app, nome, abrir, versaoMin){
   const inv = await p.evaluate(() => { const R = window.v274Regime; R.restaurar(); R.configurar({ maxSeguidos: 0 }); R.configurar({ maxSeguidos: 7 }); R.configurar({ maxSeguidos: 'x' }); R.configurar({ regime: '9x9' }); R.configurar({ ativo: 'sim' }); R.configurar({ vigenciaInicio: '2026-13-45' }); R.configurar('lixo'); R.configurar(null); R.configurar([1]);
     const e = R.estado(); R.restaurar(); return { e, m: R.maxSeguidos() }; });
   ok(!inv.e.ativo && inv.e.regime === '6x1' && inv.e.maxSeguidos === 6 && inv.e.vigenciaInicio === '' && inv.m === 6, 'valor inválido (0, 7, texto, regime desconhecido, data impossível, lixo) é ignorado');
+  if(!enc)await mudarMes(p,9,2026); // A auditoria antiga deve ser exercitada num mês de 6×1.
   // 3) o limite de verdade vem da camada: mesmo resultado desligado/religado, e mais rígido com limite 5
   const a = await contar(); await p.evaluate(() => window.v274Regime.configurar({ ativo: true, maxSeguidos: 2, regime: '5x2' })); const b = await contar();
   await p.evaluate(() => window.v274Regime.configurar({ ativo: false })); const c = await contar(); await p.evaluate(() => window.v274Regime.restaurar()); const d = await contar();
@@ -4929,12 +4991,13 @@ async function testarRegime274(browser, app, nome, abrir, versaoMin){
     ok([g.a, g.b].every(x => /6×1/.test(x) && /01\/11/.test(x) && /14\/12\/2026/.test(x) && /5×2/.test(x)), `Gabriel diz qual regime vale: 6×1 até 31/10, escolha de 01/11 a 13/12 e só 5×2 a partir de 14/12/2026: “${g.a.slice(0, 80)}…”`);
   else ok(/6×1/.test(g.a) && /desligada/.test(g.a) && /desligada/.test(g.b), `Gabriel diz qual regime vale e que a 5×2 está desligada: “${g.a.slice(0, 80)}…”`);
   ok(/6 dias seguidos/.test(g.c) && !/desligada/.test(g.c), 'a pergunta de regra “como funciona o 6x1” continua com a resposta de sempre');
+  if(!enc)await mudarMes(p,0,2027);
   // 6) o histórico anota o regime, mas abrir histórico NÃO liga nem desliga o regime
   await p.evaluate(() => window.v274Regime.configurar({ ativo: true, maxSeguidos: 5, regime: '5x2' }));
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800); await p.evaluate(() => window.v266Horarios?.confirmar?.());
-  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.evaluate(() => document.getElementById('btnHistorico').click())]).catch(() => [null]);
+  const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click())).catch(e => { console.log(e.message); return null; });
   if(dl){ const arq = path.join(require('os').tmpdir(), `teste_reg_${nome}_` + dl.suggestedFilename()); await dl.saveAs(arq); const j = JSON.parse(fs.readFileSync(arq, 'utf8'));
     ok(j.regime && j.regime.ativo === true && j.regime.maxSeguidos === 5 && j.regime.regime === '5x2', 'o histórico guardado anota o regime do mês (registro)');
     const o = await novaPagina(browser); await o.p.goto('file://' + app); await o.p.waitForTimeout(1200); await abrir(o.p);
@@ -4968,20 +5031,35 @@ async function testarMotoresPorData(browser, app, nome, versaoMin){
   ok(/13\/12\/2026/.test(r.resumo)||/14\/12\/2026/.test(r.resumo),'o resumo da configuração explica a data de troca');
   const legado=await p.evaluate(()=>{ window.v274Regime?.configurar({ativo:true,regime:'5x2',maxSeguidos:5}); const x=window.escalaMotor.motorParaData('2026-12-11'); window.v274Regime?.restaurar(); return x; });
   ok(legado==='6x1','uma configuração legada V274 não antecipa o motor 5×2');
-  const cct=await p.evaluate(()=>{
-    const api=window.motor5x2, cb=document.querySelector('input[id$="CctMensal"]');
+  const escopo6x3=!enc&&+path.basename(app).match(/V(\d+)\.html$/)[1]>=368;
+  if(escopo6x3)await mudarMes(p,0,2027);
+  const cct=await p.evaluate(escopo6x3=>{
+    const api=window.motor5x2;
+    const seletor='input[id$="CctMensal"]', busca=()=>document.querySelector(seletor);
+    const semFilial=busca()?.disabled;
+    if(escopo6x3){window.escalaSync.usarFilialLocalFPRE('05');api.render();}
     api?.configurar({cctMensal:false});
-    const chave=Object.keys(localStorage).find(k=>/\.motor5x2$/.test(k));
-    const inicial=api?.estado(), texto=document.querySelector('[id$="Motor5x2Config"]')?.innerText||'';
-    if(cb){ cb.checked=true; cb.dispatchEvent(new Event('change',{bubbles:true})); }
+    const cb=busca(),chave=Object.keys(localStorage).find(k=>/\.motor5x2$/.test(k));
+    const inicial=api?.estado(), texto=document.querySelector('[id$="Motor5x2Config"]')?.textContent||'';
+    if(cb&&!cb.disabled){cb.checked=true;cb.dispatchEvent(new Event('change',{bubbles:true}));}
     const ligada=api?.estado(), salvo=JSON.parse(localStorage.getItem(chave)||'null');
-    api?.configurar({cctMensal:false}); const invalida=api?.configurar({cctMensal:'sim'});
+    let outraFilial, outroMes, confirmado;
+    if(escopo6x3){
+      confirmado=Object.values(salvo?.confirmacoes6x3||{}).some(x=>x.filial==='05'&&x.periodo==='2027-01'&&x.setor===ligada?.confirmacao6x3?.setor&&x.fonte==='confirmacao-do-responsavel');
+      window.escalaSync.usarFilialLocalFPRE('01');outraFilial=api.estado().cctMensal;
+      window.escalaSync.usarFilialLocalFPRE('05');
+      const m=document.getElementById('mes');m.value='1';m.dispatchEvent(new Event('change',{bubbles:true}));outroMes=api.estado().cctMensal;
+      m.value='0';m.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    api?.configurar({cctMensal:false});const invalida=api?.configurar({cctMensal:'sim'});
     const snapshot=window.v147MontarProjeto?.()||null;
-    return { inicial, ligada, salvo, invalida, texto, snapshot, restauracao:!!(window.v147RestaurarProjeto||window.v290RestaurarProjeto||window.v194RestaurarProjeto||window.v289RestaurarProjeto||window.v193RestaurarProjeto) };
-  });
-  ok(cct.inicial?.cctMensal===false && cct.ligada?.cctMensal===true && cct.ligada?.geracaoPendente===true,
+    return {inicial,ligada,salvo,invalida,texto,snapshot,semFilial,outraFilial,outroMes,confirmado,restauracao:!!(window.v147RestaurarProjeto||window.v290RestaurarProjeto||window.v194RestaurarProjeto||window.v289RestaurarProjeto||window.v193RestaurarProjeto)};
+  },escopo6x3);
+  ok(cct.inicial?.cctMensal===false&&cct.ligada?.cctMensal===true&&cct.ligada?.geracaoPendente===true,
     `${nome}: compensação mensal começa desligada e mudar a opção exige nova geração`);
-  ok(cct.salvo?.cctMensal===true && /somente com CCT|CCT aprovada/i.test(cct.texto),
+  if(escopo6x3)ok(cct.semFilial&&cct.confirmado&&cct.outraFilial===false&&cct.outroMes===false&&/RH ou a gerência.*acordo coletivo/i.test(cct.texto),
+    'Setores: a confirmação do 6+3 fica guardada só para a filial e o mês definidos');
+  else ok(cct.salvo?.cctMensal===true&&/somente com CCT|CCT aprovada/i.test(cct.texto),
     `${nome}: CCT fica guardada offline e a tela avisa que só deve ser usada com CCT`);
   ok(cct.invalida?.cctMensal===false && cct.restauracao && (!cct.snapshot || cct.snapshot.config?.motor5x2?.domingoPolicy),
     `${nome}: configuração inválida não liga CCT e o histórico/restauração expõe a política dominical`);
@@ -5366,7 +5444,7 @@ async function testarMemoria273(browser, app, nome, abrir, versaoMin){
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800); await p.evaluate(() => window.v266Horarios?.confirmar?.());
-  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.evaluate(() => { (document.getElementById('btnHistorico') || document.querySelector('[onclick*=exportarProjeto]'))?.click(); })]).catch(e => { console.log('   (download falhou: ' + String(e.message).slice(0, 80) + ')'); return [null]; });
+  const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => { (document.getElementById('btnHistorico') || document.querySelector('[onclick*=exportarProjeto]'))?.click(); })).catch(e => { console.log('   (guardar histórico falhou: ' + String(e.message).slice(0, 80) + ')'); return null; });
   if(!dl) console.log('   estado:', JSON.stringify(await p.evaluate(() => ({ ger: typeof escalaGeradaParaPeriodo === 'function' && escalaGeradaParaPeriodo(), mes: document.getElementById('mes').value, ano: document.getElementById('ano').value, n: equipe.length, t: [...document.querySelectorAll('.toast')].map(e => e.textContent.slice(0, 90)) }))));
   if(dl){ const arq = path.join(require('os').tmpdir(), `teste_mem_${nome}_` + dl.suggestedFilename()); await dl.saveAs(arq); const j = JSON.parse(fs.readFileSync(arq, 'utf8'));
     ok(j.memoriaGabriel && Array.isArray(j.memoriaGabriel.itens) && j.memoriaGabriel.itens.some(i => i.id === 'x-1'), 'o histórico guardado leva a memória do Gabriel (memoriaGabriel)');
