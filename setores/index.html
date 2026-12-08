@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V377</title>
+<title>Escala de Setores — V378</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V378 [ChatGPT] — FOLGAS AUTOMÁTICAS: Editar equipe pode limpar as duas folgas fixas da equipe do setor de uma vez.
 V377 [ChatGPT] — COBERTURA: distribui as folgas por cargo e horário em todos os setores e avisa se o posto ficar sem ninguém.
 V376 [ChatGPT] — DIAS SEGUIDOS: a conformidade usa a conferência do 5×2 e mostra a exceção de 6 dias só quando o 6+3 foi confirmado.
 V375 [ChatGPT] — CÓDIGO NO GABRIEL: PIN de seis números na janela, código de uso único após atualização do servidor e sessão preservada no aparelho.
@@ -3159,7 +3160,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V377 · Cobertura por cargo e horário</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V378 · Folgas automáticas em lote</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3227,13 +3228,16 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
       <div id="sugestaoFolgaEditorResumo" class="folga-sugestao-resumo"></div>
       <div id="sugestaoFolgaEditorLista" class="folga-sugestao-lista"></div>
     </div>
+    <div class="actions">
+      <button type="button" class="btn secondary" id="btnRetirarFolgasFixas">Retirar todas as folgas fixas</button>
+    </div>
     <div id="equipeEditorRows" class="editor-list"></div>
     <div class="actions">
       <button type="button" class="btn secondary" id="btnAdicionarFuncionario">➕ Adicionar</button>
       <button type="button" class="btn success" id="btnSalvarEquipe">💾 Salvar equipe</button>
       <button type="button" class="btn secondary" id="btnGerarEquipeTxt" hidden style="display:none">⬇️ Baixar Equipe.txt</button>
     </div>
-    <div id="equipeEditorStatus" class="alert"></div>
+    <div id="equipeEditorStatus" class="alert" role="status"></div>
   </div>
 </section>
 
@@ -3783,7 +3787,7 @@ function parseEquipe(txt){
    const aptoFinal = aptoPorSituacao && aptoDomingo!==false;
    const aptidaoNovoId=`func-${todasEquipes.length}`;
    if(aptoPorSituacao && aptoDomingo===false) naoAptosDomingo.add(aptidaoNovoId);   // V184: “não apto a domingo” explícito (campo 13) entra na lista que o motor consulta
-   todasEquipes.push({matricula,nome,horario,cargo,setor:setorCanonico||'Outros',setorEmprestimo,subsetor:subsetorCanonico,turno:turnoCalculado||turn,folgaFixa:normalizarFolgaFixa(fol,2),folgaFixaExtra:diaFolgaExtra(p[14]),situacao:situacaoCanonica,statusErp,situacaoDetalhe,admissao,aptoDomingo:aptoFinal,aptidaoId:aptidaoNovoId,tipo:tipo(cargo)});
+   todasEquipes.push({matricula,nome,horario,cargo,setor:setorCanonico||'Outros',setorEmprestimo,subsetor:subsetorCanonico,turno:turnoCalculado||turn,folgaFixa:normalizarFolgaFixa(fol,2),folgaPendente:fol==='auto',folgaFixaExtra:diaFolgaExtra(p[14]),situacao:situacaoCanonica,statusErp,situacaoDetalhe,admissao,aptoDomingo:aptoFinal,aptidaoId:aptidaoNovoId,tipo:tipo(cargo)});
  });
  equipe.forEach(f=>{f.folgaFixa=normalizarFolgaFixa(f.folgaFixa,2);});
  todasEquipes.forEach(f=>{f.folgaFixa=normalizarFolgaFixa(f.folgaFixa,2);});
@@ -3912,6 +3916,26 @@ function atualizarSubsetorEditor(row){
 
 function obterLinhasEditor(){
   return [...$('equipeEditorRows').querySelectorAll('.editor-row')];
+}
+function retirarFolgasFixasEditor(){
+  const area=$('setorSelecionado')?.value;
+  if(!area)return false;
+  const linhas=obterLinhasEditor().filter(row=>{
+    const setor=row.querySelector('.ed-setor')?.value||'',cargo=row.querySelector('.ed-cargo')?.value||'';
+    return row.querySelector('.ed-matricula')?.value.trim()&&pertenceAoGrupo({setor,cargo},area);
+  });
+  const campos=linhas.flatMap(row=>['.ed-folga','.ed-folga-extra'].map(sel=>row.querySelector(sel))).filter(sel=>sel&&sel.value!=='');
+  if(!campos.length){window.showToast('Não há folgas fixas para retirar neste setor.','info');return false;}
+  if(!window.confirm('Retirar as duas folgas fixas da equipe de '+area+'? Depois, clique em “Salvar equipe” para confirmar.'))return false;
+  campos.forEach(sel=>{sel.value='';});
+  sugestaoFolgasEditorAplicada=false;
+  ultimaSugestaoFolgasEditor=null;
+  const aplicar=$('btnAplicarTodasFolgasEditor');if(aplicar)aplicar.style.display='none';
+  renderSugestaoFolgasEditor();
+  const status=$('equipeEditorStatus');
+  status.className='alert info';
+  status.textContent='Folgas fixas retiradas dos campos. Clique em “Salvar equipe” e gere a escala de novo para o motor escolher.';
+  return true;
 }
 function dadosAtuaisEditorFolgas(){
   return obterLinhasEditor().map((row,i)=>({
@@ -4548,7 +4572,7 @@ function equipeTextoDosDados(dados){
     `Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo;SetorEmprestimo;SegundaFolgaFixa\n`+
     dados.map(x=>{ const f=porId.get(String(x.aptidaoId||'')) || (todasEquipes||[]).find(y=>String(y.matricula)===String(x.matricula));
       const horario=String(x.horario||f?.horario||'').trim(); const mh=horario.match(/^(\d{1,2}):\d{2}/); const turno=mh?(+mh[1]<12?'Abertura':'Fechamento'):turnoSaida(x.turno);
-      return [String(x.matricula||'').trim(),String(x.nome||'').trim().toUpperCase(),horario,String(x.cargo||'').trim().toUpperCase(),turno,String(x.setor||setorArquivo||'').trim(),String(x.subsetor||f?.subsetor||'').trim(),nomeDiaFolga(x.folga),situacaoSaida(x.situacao),String(f?.statusErp||'').trim(),String(f?.situacaoDetalhe||'').trim(),String((x.admissao!==undefined?x.admissao:f?.admissao)||'').trim(),f?.aptoDomingo===false?'0':'1',String(x.setorEmprestimo||f?.setorEmprestimo||'').trim(),x.folgaFixaExtra??''].join(';'); }).join('\n');
+      return [String(x.matricula||'').trim(),String(x.nome||'').trim().toUpperCase(),horario,String(x.cargo||'').trim().toUpperCase(),turno,String(x.setor||setorArquivo||'').trim(),String(x.subsetor||f?.subsetor||'').trim(),x.pendente?'AUTO':nomeDiaFolga(x.folga),situacaoSaida(x.situacao),String(f?.statusErp||'').trim(),String(f?.situacaoDetalhe||'').trim(),String((x.admissao!==undefined?x.admissao:f?.admissao)||'').trim(),f?.aptoDomingo===false?'0':'1',String(x.setorEmprestimo||f?.setorEmprestimo||'').trim(),x.folgaFixaExtra??''].join(';'); }).join('\n');
 }
 
 function nomeArquivoEquipe(setorNome){
@@ -4583,12 +4607,12 @@ function salvarEquipeEditor(){
   const {dados,erros}=coletarEquipeEditor();
   if(erros.length){window.showToast(erros.join('\n'),'danger',true);return false;}
   if(!dados.length){window.showToast('Adicione pelo menos um funcionário.','warn');return false;}
-  let mudouFolgaExtra=false;
+  let mudouFolga=false;
   dados.forEach(d=>{
     const existente=d.aptidaoId
       ? todasEquipes.find(f=>String(f.aptidaoId)===String(d.aptidaoId))
       : todasEquipes.find(f=>String(f.matricula)===String(d.matricula));
-    mudouFolgaExtra||=diaFolgaExtra(existente?.folgaFixaExtra)!==d.folgaFixaExtra;
+    mudouFolga||=!!existente?.folgaPendente!==d.pendente||(!d.pendente&&Number(existente?.folgaFixa)!==d.folga)||diaFolgaExtra(existente?.folgaFixaExtra)!==d.folgaFixaExtra;
     if(existente){existente.nome=d.nome;existente.cargo=d.cargo;existente.horario=d.horario||existente.horario||'';existente.setor=d.setor;existente.setorEmprestimo=d.setorEmprestimo||'';existente.subsetor=d.subsetor||existente.subsetor||'';const mh=String(existente.horario||'').match(/^(\d{1,2}):\d{2}/); existente.turno=mh?(+mh[1]<12?'ABERTURA':'FECHAMENTO'):d.turno;existente.folgaFixa=d.folga;existente.folgaFixaExtra=d.folgaFixaExtra;existente.situacao=d.situacao||existente.situacao||'A';if(d.admissao!==undefined)existente.admissao=d.admissao;   /* V239 */
       const chave=chaveFuncionario(existente); if(d.naoAptoDomingo) naoAptosDomingo.add(chave); else naoAptosDomingo.delete(chave);
       existente.aptoDomingo=!d.naoAptoDomingo;}
@@ -4604,20 +4628,21 @@ function salvarEquipeEditor(){
       return idsNaTela.has(String(f.aptidaoId||'')) || matsNaTela.has(String(f.matricula||'').trim());   // desta área: só fica quem ainda está na lista
     });
     const removidos=antes-todasEquipes.length;
-    todasEquipes.forEach(f=>{ f.folgaFixa=normalizarFolgaFixa(f.folgaFixa,2); f.tipo=tipo(f.cargo); { const d=dados.find(x=>String(x.matricula)===String(f.matricula)); if(d){ f.folgaPendente=!!d.pendente; if(!d.pendente) f.folgaDefinida=true; window.v222DomManual?.marcar(f,!d.pendente&&Number(d.folga)===0); } } });   // V222: domingo escolhido à mão fica guardado   // V221: “a definir” continua a definir
+    todasEquipes.forEach(f=>{ f.folgaFixa=normalizarFolgaFixa(f.folgaFixa,2); f.tipo=tipo(f.cargo); { const d=dados.find(x=>String(x.matricula)===String(f.matricula)); if(d){ f.folgaPendente=!!d.pendente; if(!d.pendente) f.folgaDefinida=true; else delete f.folgaDefinida; window.v222DomManual?.marcar(f,!d.pendente&&Number(d.folga)===0); } } });   // V222: domingo escolhido à mão fica guardado   // V221: “a definir” continua a definir
     equipe=equipeDoSetor(area);
-    if(mudouFolgaExtra)window.motor5x2?.configurar({});
+    if(mudouFolga)window.motor5x2?.configurar({});
     sugestaoFolgasEditorAplicada=false;
     atualizarTituloEscala(); renderEquipe(); montarHistoricoManual(); montarEscalaFeriados(); renderLiderancaDomingo();
     $('statusBadge').textContent=equipe.filter(f=>String(f.situacao||'A').toUpperCase()!=='EP').length+' funcionário(s) disponíveis no setor';
     $('equipeResumo').className='alert ok'; $('equipeResumo').textContent='✅ Equipe atualizada: '+equipe.filter(f=>String(f.situacao||'A').toUpperCase()!=='EP').length+' funcionário(s) disponíveis neste setor'+(removidos?' ('+removidos+' removido(s))':'')+'.';
     $('equipeEditorStatus').className='alert ok'; $('equipeEditorStatus').textContent='Alterações salvas. Para levar a equipe para outro aparelho, use ⋮ → Guardar histórico do mês.';
     $('equipeEditor').style.display='block';
-    window.v45Persist?.();
+    window.v45Persist?.(true);
     return true;
   }
   const ok=salvarEquipePersistente(equipeTextoDosDados(dados));
   if(ok){
+    if(mudouFolga)window.motor5x2?.configurar({});
     equipe=equipeDoSetor($('setorSelecionado')?.value||'');
     renderEquipe();
     $('equipeEditor').style.display='block';
@@ -4675,6 +4700,7 @@ function carregarEquipeAutomatica(){
     abrirEditorEquipe();
   }
 }
+$('btnRetirarFolgasFixas').onclick=retirarFolgasFixasEditor;
 $('btnSalvarEquipe').onclick=salvarEquipeEditor;
 $('btnGerarEquipeTxt').onclick=gerarEquipeTxtDownload;
 $('btnAdicionarFuncionario').onclick=()=>{
@@ -10166,10 +10192,10 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
 
   let saveTimer = null;
   let restauracaoConcluida=false; // V127: não sobrescrever a sessão salva antes de restaurá-la
-  function persist(){
+  function persist(imediatamente){
     if(!restauracaoConcluida) return;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
+    const gravar=()=>{
       try {
         const snap = {
           v:127, ts:Date.now(), feriadosExtras: $('feriadosExtras')?.value||'', previsoesDomingo: previsoesDomingo,
@@ -10182,17 +10208,18 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
           perfilHorarioDomingo: perfilHorarioDomingo,
           liderancaManualDomingo: liderancaManualDomingo,
           step: V45.step,
-          equipe: (window.todasEquipes||[]).map(f => ({
+          equipe: (Array.isArray(todasEquipes)?todasEquipes:[]).map(f => ({
             matricula:f.matricula, nome:f.nome, cargo:f.cargo,
             setor:f.setor, subsetor:f.subsetor||'',
-            turno:f.turno||'', folgaFixa:Number(f.folgaFixa), horario:f.horario||'', situacao:f.situacao||'A',folgaFixaExtra:f.folgaFixaExtra??null,
+            turno:f.turno||'', folgaFixa:Number(f.folgaFixa), folgaPendente:!!f.folgaPendente, horario:f.horario||'', situacao:f.situacao||'A',folgaFixaExtra:f.folgaFixaExtra??null,
             statusErp:f.statusErp||'', situacaoDetalhe:f.situacaoDetalhe||'', admissao:f.admissao||'', aptoDomingo:f.aptoDomingo!==false, setorEmprestimo:f.setorEmprestimo||''   // V239
           }))
         };
         const txt=JSON.stringify(snap);
         try{ localStorage.setItem(STORAGE_KEY, txt); }catch(e){ sessionStorage.setItem(STORAGE_KEY, txt); }
       } catch(e){}
-    }, 350);
+    };
+    if(imediatamente===true)gravar();else saveTimer=setTimeout(gravar,350);
   }
   window.v45Persist = persist;
   document.addEventListener('change', persist);
@@ -10236,10 +10263,10 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         if(snap.previsoesDomingo && typeof snap.previsoesDomingo==='object') previsoesDomingo={...snap.previsoesDomingo,...previsoesDomingo};
         if(typeof snap.feriadosExtras==='string' && $('feriadosExtras') && !$('feriadosExtras').value) $('feriadosExtras').value=snap.feriadosExtras;
         // Equipe da última sessão (somente no navegador, quando nada foi carregado).
-        if(!(window.Android && typeof Android.lerEquipe==='function') && !(window.todasEquipes||[]).length && Array.isArray(snap.equipe) && snap.equipe.length){
+        if(!(window.Android && typeof Android.lerEquipe==='function') && !todasEquipes.length && Array.isArray(snap.equipe) && snap.equipe.length){
           const dn=['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
           const limpa=v=>String(v??'').replace(/[;\r\n]/g,' ').trim();
-          const linhas=snap.equipe.map(f=>[f.matricula,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor,dn[Number(f.folgaFixa)]||'TER',f.situacao||'A',f.statusErp,f.situacaoDetalhe,f.admissao,f.aptoDomingo===false?'0':'',f.setorEmprestimo,f.folgaFixaExtra??''].map(limpa).join(';'));   // V239: 14 colunas (admissão e ERP)
+          const linhas=snap.equipe.map(f=>[f.matricula,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor,f.folgaPendente?'AUTO':dn[Number(f.folgaFixa)]||'TER',f.situacao||'A',f.statusErp,f.situacaoDetalhe,f.admissao,f.aptoDomingo===false?'0':'',f.setorEmprestimo,f.folgaFixaExtra??''].map(limpa).join(';'));   // V239: 14 colunas (admissão e ERP)
           const setorSel=$('setorSelecionado')?.value;
           if(parseEquipe('Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo;SetorEmprestimo\n'+linhas.join('\n'))!==false){
             if(setorSel && $('setorSelecionado')) $('setorSelecionado').value=setorSel;
@@ -11066,7 +11093,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   // a leitura abaixo migra automaticamente esse formato legado.
   const serializar=()=>(Array.isArray(todasEquipes)?todasEquipes:[]).map(f=>[
     f.matricula,f.nome,f.horario||'',f.cargo,f.turno||'',f.setor,f.subsetor||'',Number(f.folgaFixa),
-    f.situacao||'A',f.statusErp||'',f.situacaoDetalhe||'',f.admissao||'',f.aptoDomingo===false?0:1,f.folgaPendente?1:0
+    f.situacao||'A',f.statusErp||'',f.situacaoDetalhe||'',f.admissao||'',f.aptoDomingo===false?0:1,f.folgaPendente?1:0,f.folgaFixaExtra??null
   ]);
   window.v219QuadroInfo=()=>(quadroAtivo&&meta)?{...meta}:null;   // V219: data do quadro deste aparelho
   window.v219GravarQuadro=async extra=>{ try{ quadroAtivo=true; await salvarQuadro(extra||{},'histórico aberto'); mostrarQuadro(); }catch(e){ console.warn('[V219] quadro',e); } };
@@ -11088,6 +11115,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       const r=por.get(String(f.matricula||'').trim()); if(!r) return;
       if(r[12]===0) marcarNaoAptoDomingo(f);
       if(r[13]===1) f.folgaPendente=true;
+      if(r.length>14) f.folgaFixaExtra=diaFolgaExtra(r[14]);
       if(r[10]) f.situacaoDetalhe=r[10];
       if(r[11]) f.admissao=r[11];
       if(r[9]) f.statusErp=r[9];
