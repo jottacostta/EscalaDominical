@@ -10,7 +10,7 @@ const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(x=
 const select=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
 const contexto=()=>{
   const avisos=[], rpc=[], filtros=[], requisicoes=[], local=new Map();
-  const user={id:'usuario-ficticio'}, resposta={status:'valido',loja_id:'loja-ficticia'};
+  const user={id:'usuario-ficticio',is_anonymous:true}, resposta={status:'valido',loja_id:'loja-ficticia'};
   const ctx={avisos,rpc,filtros,requisicoes,user,resposta,console,Promise,pergunta:0,confirmar:false,estadoFPRE:'base-existente',
     navigator:{onLine:true},document:{readyState:'loading',getElementById:()=>null,addEventListener(){}},
     setTimeout(){},localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},
@@ -28,7 +28,7 @@ const contexto=()=>{
   const sync=scripts.find(s=>s.includes('var LSK_FILA')&&s.includes('function validarFPRE'));
   assert.ok(sync);
   vm.runInContext(sync.replace('var ST = { supa:null,','var ST = { supa:window.supa,')
-    .replace('window.escalaSync = { estadoFPRE,','window.escalaSync = { puxar, resgatarCodigo, estadoFPRE,'),ctx);
+    .replace('window.escalaSync = { gerarCodigoFilial,','window.escalaSync = { puxar, gerarCodigoFilial,'),ctx);
   vm.runInContext(select('  function filialDoRelatorio(', '  function analisar(linhas){'),ctx);
   return ctx;
 };
@@ -253,7 +253,7 @@ test('cancelar a janela de código deixa a importação no aparelho sem fila',as
 });
 test('primeiro salvamento autoriza código, pergunta e só envia matrículas após consentimento',async()=>{
   const c=contexto(),api=c.escalaSync;api.registrarImportacaoFPRE('05',['000505']);
-  c.estadoFPRE='primeiro-historico';api.pedirCodigoFPRE=async()=>true;
+  c.temSessao=true;c.estadoFPRE='primeiro-historico';api.pedirCodigoFPRE=async()=>{throw Error('pediu código mesmo com sessão ativa');};
   assert.equal(await api.liberarSalvamentoFPRE(api.importacaoFPRE()),false);
   assert.equal(c.pergunta,1);
   assert.equal(c.rpc.length,1);
@@ -263,9 +263,9 @@ test('primeiro salvamento autoriza código, pergunta e só envia matrículas ap�
 });
 test('sem acesso à filial ou com matrículas divergentes não ativa a nuvem',async()=>{
   const c=contexto(),api=c.escalaSync;api.registrarImportacaoFPRE('05',['000505']);
-  c.estadoFPRE='sem-autorizacao';api.pedirCodigoFPRE=async()=>true;
+  c.temSessao=true;c.estadoFPRE='sem-autorizacao';api.pedirCodigoFPRE=async()=>true;
   assert.equal(await api.liberarSalvamentoFPRE(api.importacaoFPRE()),false);
-  assert.equal(c.rpc.length,1);
+  assert.equal(c.rpc.length,2);
   c.estadoFPRE='base-existente';c.resposta.status='filial-invalida';
   assert.equal(await api.liberarSalvamentoFPRE(api.importacaoFPRE()),false);
   await assert.rejects(api.puxar(),/Importe uma FPRE815/);
