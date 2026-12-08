@@ -7,6 +7,7 @@ async function testarFolgasLider5x2(browser, app){
   const ctx=await browser.newContext({viewport:{width:1366,height:900}});
   const p=await ctx.newPage(), erros=[];
   p.on('pageerror',e=>erros.push(e.message));
+  p.on('console',e=>{if(e.type()==='error' && e.text().includes('[5×2]'))console.error(e.text());});
   try{
     await p.goto(pathToFileURL(app).href);
     await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
@@ -66,7 +67,8 @@ async function testarFolgasLider5x2(browser, app){
     assert.ok(await p.locator('.lider-dsr').count()>0,'Desligada, volta a escolha manual');
     assert.equal(await p.evaluate(()=>Object.values(liderancaManualDomingo).some(r=>Object.values(r?.dsr||{}).some(d=>d.ant==='2027-10-07'))),true);
     await p.evaluate(()=>{$('ano').value='2026';$('mes').value='9';renderLiderancaDomingo();});
-    assert.equal(await auto.isVisible(),false,'No mês 6×1 a opção não aparece');
+    const so5x2=+app.match(/V(\d+)\.html$/)[1]>=374;
+    assert.equal(await auto.isVisible(),so5x2,so5x2?'A opção funciona em qualquer mês novo':'No mês 6×1 a opção não aparece');
     assert.deepEqual(erros,[]);
   }finally{await ctx.close();}
 }
