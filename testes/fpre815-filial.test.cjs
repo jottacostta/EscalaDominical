@@ -84,7 +84,7 @@ test('uma ou nenhuma folga fixa: domingo conta e a antiga segunda fixa não mand
     chaveData:d=>d.toISOString().slice(0,10),v147RestaurarProjeto:()=>true,domingoForaDoMesTrabalhado:()=>false,
     ehDescansoAssociado:(i,d)=>i===1&&d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===24};
   c.window=c;vm.createContext(c);
-  vm.runInContext(select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
+  vm.runInContext(select('const diaFolgaExtra=', 'const foraDom=')+select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
   vm.runInContext(scripts.find(s=>s.includes('CONFIGURAÇÃO E HISTÓRICO DO MOTOR 5×2')),c);
   vm.runInContext(scripts.find(s=>s.includes('Gabriel explica a escolha;')),c);
   const motor=c.motor5x2, anterior=motor.construir();
@@ -136,7 +136,7 @@ test('sem folga fixa: pares de abertura/fechamento e cobertura na semana',()=>{
     v265Chat:{interno:{APP:'setores'}},chaveData:d=>d.toISOString().slice(0,10),domingoForaDoMesTrabalhado:()=>false,
     ehDescansoAssociado:(_i,d)=>d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===24};
   c.window=c;vm.createContext(c);
-  vm.runInContext(select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
+  vm.runInContext(select('const diaFolgaExtra=', 'const foraDom=')+select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
   vm.runInContext(scripts.find(s=>s.includes('CONFIGURAÇÃO E HISTÓRICO DO MOTOR 5×2')),c);
   const m=c.motor5x2,plano=m.construir(),segundo=m.construir();
   assert.ok(plano.auditoria.ok,JSON.stringify(plano.auditoria.erros));
@@ -190,7 +190,7 @@ test('6+3 oficial depende da marcação no mês, filial e setor; histórico pres
       chaveData:d=>d.toISOString().slice(0,10),domingoForaDoMesTrabalhado:()=>false,
       ehDescansoAssociado:(_i,d)=>[20,23,27].includes(d.getDate())&&d.getMonth()===11&&d.getFullYear()===2026};
     c.window=c;vm.createContext(c);
-    vm.runInContext(select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
+    vm.runInContext(select('const diaFolgaExtra=', 'const foraDom=')+select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
     const script=scripts.find(s=>s.includes('CONFIGURAÇÃO E HISTÓRICO DO MOTOR 5×2'));
     vm.runInContext(script.replace('construir,aplicar,auditar,','construir,aplicar,auditar,decidirCompensacao,confirmacao6x3,'),c);
     const m=c.motor5x2,reg=m.construir(),p=reg.pessoas[0];
