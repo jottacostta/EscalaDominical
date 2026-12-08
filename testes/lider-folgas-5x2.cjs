@@ -1,0 +1,73 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {pathToFileURL} = require('node:url');
+const path = require('node:path');
+
+async function testarFolgasLider5x2(browser, app){
+  const ctx=await browser.newContext({viewport:{width:1366,height:900}});
+  const p=await ctx.newPage(), erros=[];
+  p.on('pageerror',e=>erros.push(e.message));
+  try{
+    await p.goto(pathToFileURL(app).href);
+    await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
+    await p.locator('[data-home-setor="Frente de Loja"]').click();
+    await p.locator('.is-abrir:visible').first().click();
+    await p.locator('#arquivoTxt').setInputFiles(path.join(__dirname,'dados','setores_frente_de_loja_50.txt'));
+    await p.waitForFunction(()=>window.equipe?.length===50);
+    await p.evaluate(()=>{
+      $('ano').value='2027';$('mes').value='9';
+      v45GotoStep(3,false);
+      definirLiderTurno(false);definirLiderVarias(false);definirLiderancaUnica(true);
+      const enc=equipe.findIndex(f=>tipoLiderancaDomingo(f)==='enc');
+      const dom=domingosDoMes(2027,9)[1];
+      liderancaManualDomingo={__ref:refLideranca(),[dom]:{enc,dsr:{[enc]:{ant:'2027-10-07'}}}};
+      renderLiderancaDomingo();
+    });
+    const auto=p.getByRole('checkbox',{name:'Escolher folgas 5×2 do encarregado automaticamente'});
+    await auto.waitFor();
+    assert.equal(await auto.isChecked(),false);
+    assert.ok(await p.locator('.lider-dsr').count()>0);
+    await auto.check();
+    assert.equal(await p.locator('.lider-dsr').count(),0);
+    assert.equal(await p.locator('[data-folga-lider-auto]').count(),2);
+    assert.equal(await p.evaluate(()=>window.motor5x2.estado().geracaoPendente),true);
+    await p.evaluate(()=>window.gerarSetores());
+    await p.waitForFunction(()=>document.getElementById('v45Progress')?.hidden);
+    const r=await p.evaluate(()=>{
+      const i=equipe.findIndex(f=>tipoLiderancaDomingo(f)==='enc'),d=domingosDoMes(2027,9)[1];
+      const j=equipe.findIndex(f=>tipoLiderancaDomingo(f)==='sub');
+      const autoAntes=window.v373Lider5x2.ladoAutomatico(d,i,'ant');
+      const sub=window.v373Lider5x2.ladoAutomatico(d,j,'ant');
+      const manualPermaneceu=liderancaManualDomingo[d].dsr[i].ant==='2027-10-07';
+      const plano=window.motor5x2.plano();
+      const sem=plano?.pessoas[i]?.semanas.find(w=>w.inicio==='2027-10-04');
+      const cfg=window.v147MontarProjeto();
+      const cobre=plano&&Object.values(plano.equilibrioTurnos).some(x=>x.lideres&&x.lideres.total.ABERTURA>0&&x.lideres.total.FECHAMENTO>0);
+      return {autoAntes,sub,manualPermaneceu,status:$('validacao').innerText,escalado:trabalhoDomingo[d]?.includes(i),auditoria:plano?.auditoria,sem,cobre,config:cfg.config.folgasLider5x2Automaticas};
+    });
+    assert.equal(r.autoAntes,true);
+    assert.equal(r.sub,false);
+    assert.equal(r.manualPermaneceu,true);
+    assert.equal(r.escalado,true,r.status);
+    assert.equal(r.auditoria?.ok,true,r.status);
+    assert.ok(r.sem.folgas.includes('2027-10-08'),'Mantém a sexta fixa do encarregado');
+    assert.equal(r.sem.folgas.length,2,'Semana com domingo trabalhado tem duas folgas no plano');
+    assert.equal(r.cobre,true);
+    assert.equal(r.config,true);
+    assert.ok(await p.locator('[data-v373-resultado]').count()>0,'O cartão de domingo mostra as folgas calculadas');
+    await p.evaluate(()=>{
+      const salvo=window.v147MontarProjeto();
+      window.v373Lider5x2.definir(false);
+      window.v290RestaurarProjeto(salvo);
+      v45GotoStep(3,false);
+    });
+    assert.equal(await auto.isChecked(),true,'A recuperação do histórico devolve a opção');
+    await auto.uncheck();
+    assert.ok(await p.locator('.lider-dsr').count()>0,'Desligada, volta a escolha manual');
+    assert.equal(await p.evaluate(()=>Object.values(liderancaManualDomingo).some(r=>Object.values(r?.dsr||{}).some(d=>d.ant==='2027-10-07'))),true);
+    await p.evaluate(()=>{$('ano').value='2026';$('mes').value='9';renderLiderancaDomingo();});
+    assert.equal(await auto.isVisible(),false,'No mês 6×1 a opção não aparece');
+    assert.deepEqual(erros,[]);
+  }finally{await ctx.close();}
+}
+module.exports={testarFolgasLider5x2};
