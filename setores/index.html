@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V378</title>
+<title>Escala de Setores — V379</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V379 [ChatGPT] — GABRIEL CONFERE A ESCALA: mostra postos sem ninguém e explica folgas com base no que ficou registrado.
 V378 [ChatGPT] — FOLGAS AUTOMÁTICAS: Editar equipe pode limpar as duas folgas fixas da equipe do setor de uma vez.
 V377 [ChatGPT] — COBERTURA: distribui as folgas por cargo e horário em todos os setores e avisa se o posto ficar sem ninguém.
 V376 [ChatGPT] — DIAS SEGUIDOS: a conformidade usa a conferência do 5×2 e mostra a exceção de 6 dias só quando o 6+3 foi confirmado.
@@ -3160,7 +3161,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V378 · Folgas automáticas em lote</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V379 · Gabriel confere a escala</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -19921,6 +19922,178 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     const t=String(texto??'');
     if(ocultar(t))return perguntar.call(this,'Onde digito o PIN?');
     return perguntar.call(this,texto);
+  };
+  if(window.v270Gabriel)window.v270Gabriel.responder=chat.responder;
+})();
+</script>
+<script>
+/* ═════ V379 [ChatGPT] — 🔎 Gabriel consulta a escala aberta, sem editar ═════ */
+(function(){
+  'use strict';
+  const chat=window.v265Chat, anterior=chat?.responder, I=chat?.interno;
+  if(typeof anterior!=='function'||!I)return;
+  const el=id=>document.getElementById(id), esc=I.es;
+  const norm=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const palavras=x=>norm(x).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  const tokens=x=>palavras(x).split(' ').map(t=>t.length>4?t.replace(/s$/,''):t);
+  const p2=x=>String(x).padStart(2,'0'), fmt=d=>p2(d.getDate())+'/'+p2(d.getMonth()+1);
+  const dias=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+  const fonte='<br><small>Fonte: escala do setor aberta no app. Não é registro de ponto.</small>';
+  const semMinimo='<br><small>Mostro postos com zero pessoas. Isso não confirma que os demais têm gente suficiente.</small>';
+  const equipeAtiva=f=>String(f?.situacao||'A').trim().toUpperCase()==='A';
+  const marcaTrabalho=new Set(['trab','dom','bal','ftrab']);
+  let memoria=null;
+
+  function escopo(){
+    const setor=el('setorSelecionado')?.value?.trim()||'', ano=Number(el('ano')?.value), mes=Number(el('mes')?.value);
+    const eq=Array.isArray(equipe)?equipe:[];
+    const filial=window.escalaSync?.importacaoFPRE?.()?.filial||'';
+    return {setor,ano,mes,eq,gerada:ultimaEscala,filial};
+  }
+  function mesmo(a,b){
+    return a&&a.eq===b.eq&&a.gerada===b.gerada&&a.filial===b.filial&&a.setor===b.setor&&a.ano===b.ano&&a.mes===b.mes;
+  }
+  function dentro(d,s){return d.getFullYear()===s.ano&&d.getMonth()===s.mes;}
+  function lerDia(q,s){
+    const comData=q.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\b/);
+    const dia=q.match(/\bdia\s+(\d{1,2})\b/), iso=q.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+    if(iso||comData||dia){
+      const n=Number(iso?.[3]||comData?.[1]||dia?.[1]), m=iso?+iso[2]-1:comData?+comData[2]-1:s.mes;
+      const a=iso?+iso[1]:comData?.[3]?+comData[3]+(comData[3].length===2?2000:0):s.ano;
+      const data=new Date(a,m,n,12);
+      return data.getDate()===n&&data.getMonth()===m?{data}:{erro:'Essa data não existe. Digite, por exemplo, dia 18.'};
+    }
+    const rel=q.match(/\b(depois de amanha|hoje|amanha|ontem)\b/)?.[1], diaSemana=dias.findIndex(w=>new RegExp('\\b'+w+'\\b').test(q));
+    if(!rel&&diaSemana<0)return {};
+    const relogio=window.v270Gabriel?.relogio?.(), agora=relogio instanceof Date?relogio:new Date();
+    const data=new Date(agora.getFullYear(),agora.getMonth(),agora.getDate(),12);
+    if(rel)data.setDate(data.getDate()+({'hoje':0,'amanha':1,'ontem':-1,'depois de amanha':2}[rel]));
+    else{
+      const base=memoria?.data||data;
+      if(!dentro(base,s))return {erro:'Qual dia do mês aberto? Digite, por exemplo, dia 18.'};
+      data.setTime(base.getTime());
+      data.setDate(data.getDate()+(diaSemana-base.getDay()+7)%7);
+    }
+    return {data};
+  }
+  function turno(f){return palavras(f?.turno).replace(/^turno (?:da |de |do )?/,'');}
+  function inicio(h){const m=String(h||'').match(/\b([01]?\d|2[0-3])[:h]([0-5]\d)?(?:\b|$)/i);return m?p2(m[1])+':'+(m[2]||'00'):'';}
+  function filtroCargo(q,eq){
+    const qt=tokens(q), nomes=[...new Set(eq.map(f=>palavras(f.cargo)).filter(Boolean))];
+    const exatos=nomes.filter(n=>(' '+qt.join(' ')+' ').includes(' '+tokens(n).join(' ')+' '));
+    if(exatos.length)return exatos.filter(n=>!exatos.some(outro=>outro!==n&&outro.includes(n)));
+    return [];
+  }
+  function motivo(f,i,d,status,plano){
+    const data=chaveData(d), marca=plano.pessoas?.[String(i)], fixo=diaFolgaExtra(f.folgaFixaExtra)===d.getDay()||(!f.folgaPendente&&diaFolgaExtra(f.folgaFixa)===d.getDay());
+    if(status==='ferias')return 'Férias programadas.';
+    if(status==='comp')return 'Folga para compensar um feriado trabalhado.';
+    if(status==='fdom')return fixo?'Folga no domingo. O domingo também consta como folga fixa.':'Não está na escala desse domingo. Não tenho o motivo individual da escolha.';
+    const associado=(descansosDomingo[data]||[]).find(v=>v.i===i);
+    if(associado)return 'Descanso semanal ligado à escala de domingo'+(Number.isInteger(associado.origem)?' do dia '+associado.origem:'')+'.'+(fixo?' O dia também consta como folga fixa no cadastro.':'');
+    if(status==='ffol')return 'Não está na escala desse feriado. Isso não confirma uma folga semanal.';
+    if(status==='ffix'||(fixo&&folgaFixaAtivaNaData(i,d)))return 'O dia consta como folga fixa no cadastro.';
+    if(plano.compensacoes6x3?.some(x=>Number(x.i)===i&&x.compensada===data))return 'Folga registrada como compensação da exceção de 6 dias de trabalho e 3 de folga.';
+    if(marca?.folgas?.includes(data))return 'O plano 5×2 registra a folga nessa data. Ele não registra por que escolheu esse dia em vez de outro.';
+    return 'A escala mostra a folga, mas não tenho um registro que explique a escolha.';
+  }
+  function auditar(texto){
+    const q=norm(texto), s=escopo();
+    if(!mesmo(memoria?.escopo,s))memoria=null;
+    if(!q||q.length>400||chat.ocultarCredencial?.(texto)||/\b(pin|senha|codigo|filial|mude|troque|remaneje|redistribua|altere|salve)\b/.test(q)){
+      memoria=null;return null;
+    }
+    const porQue=/\b(por que|porque|pq|motivo|explica|explique)\b/.test(q);
+    const cargosMencionados=filtroCargo(q,s.eq);
+    const faltaCargo=cargosMencionados.length&&/\b(sem|falta|faltou|faltam)\b/.test(q)&&!/\b(folga|folgas|horarios?) (?:de|d[oa]s?)\b/.test(q);
+    const faltaCargoNaoCadastrado=porQue&&/\b(fiquei|ficamos|ficou|ficaram) sem \w+\b/.test(q)&&/\b(dia|abertura|fechamento|noturno)\b/.test(q)
+      &&!/\bsem (?:internet|conexao|acesso|arquivo|planilha|historico)\b/.test(q);
+    const cobertura=faltaCargo||faltaCargoNaoCadastrado||/\b(?:sem (?:gente|ninguem)|(?:falta|faltou|faltam) (?:gente|pessoas?|pessoal|alguem)|(?:posto|turno|horario|abertura|fechamento).{0,16}sem cobertura|buracos? (?:na|de) escala)\b/.test(q)
+      ||(/\bcobertura\b/.test(q)&&/\b(onde|sem|falt\w*|confira|verifi\w*)\b/.test(q));
+    const porFolga=porQue&&/\b(folga|folgou|folgam|folgando|folgar|folgas)\b/.test(q)&&!/\b(como funciona|direito|regra|lei)\b/.test(q);
+    const cont=!!memoria&&/^(?:e\s+)?(?:(?:no|na|em)\s+)?(?:dia\s+\d{1,2}(?:\/\d{1,2}(?:\/\d{2,4})?)?|hoje|amanha|ontem|depois de amanha|(?:segunda|terca|quarta|quinta|sexta)(?:-feira)?|sabado|domingo|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{4}-\d{2}-\d{2})\s*[?.!]*$/.test(q);
+    if(!cobertura&&!porFolga&&!cont){memoria=null;return null;}
+    if(!s.setor||!s.eq.length)return 'Abra um setor com a equipe carregada. Aí posso conferir a escala.';
+    const gerada=s.gerada;
+    const plano=window.motor5x2?.plano?.();
+    if(!gerada||gerada.ano!==s.ano||gerada.mes!==s.mes||norm(gerada.setor)!==norm(s.setor)||
+       plano?.periodo!==s.ano+'-'+p2(s.mes+1)||plano.auditoria?.ok!==true)
+      return 'Não há escala 5×2 gerada e válida para este setor e mês. Gere a escala ou abra o histórico correspondente.';
+    const nomesSetores=new Set([...GRUPOS_SETOR.flatMap(g=>[g.id,g.nome,...g.inclui]),...(Array.isArray(todasEquipes)?todasEquipes:[]).map(f=>f.setor)].map(palavras));
+    const outro=[...nomesSetores].filter(n=>n&&n!==palavras(s.setor)&&n.length>2)
+      .some(n=>(' '+palavras(q)+' ').includes(' '+n+' ')&&new RegExp('(?:setor|na|no|da|do) '+n+'\\b').test(palavras(q)));
+    if(outro)return 'Essa consulta só usa o setor aberto. Abra o outro setor para conferi-lo.';
+    const dat=lerDia(q,s);
+    const tipo=porFolga?'folga':cobertura?'cobertura':memoria.tipo;
+    const turn=q.match(/\b(abertura|fechamento|noturno)\b/)?.[1]||(cont?memoria.turn:'');
+    const hora=inicio(q.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,''))||(cont?memoria.hora:'');
+    const pessoas=tipo==='folga'?I.pessoas(' '+palavras(q.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\b/g,''))+' '):[];
+    if(pessoas.length>1)return 'Achei mais de uma pessoa. Escreva o nome e o sobrenome.';
+    const cargos=cargosMencionados.length?cargosMencionados:(cont?memoria.cargos:[]);
+    const pessoa=pessoas[0]??(cont?memoria.pessoa:null);
+    const termoSem=q.match(/\bsem (?:nenhum(?:a)? |um(?:a)? )?([a-z]+)\b/)?.[1];
+    if(cobertura&&termoSem&&!cargos.length&&!/^(?:gente|pessoas?|pessoal|alguem|ninguem|cobertura)$/.test(termoSem))
+      return 'Não reconheci esse cargo na equipe aberta. Confira como ele está escrito no cadastro.';
+    const data=dat.data||(cont?memoria.data:null), explicar=porQue||(cont&&memoria.explicar);
+    memoria={escopo:s,tipo,turn,hora,cargos,pessoa,data:data&&dentro(data,s)?data:null,explicar};
+    if(dat.erro)return dat.erro;
+    if(data&&!dentro(data,s))return 'Essa data não está no mês aberto. Troque o mês para conferir a escala certa.';
+    const ativos=s.eq.map((f,i)=>({f,i})).filter(({f,i})=>equipeAtiva(f)&&(!turn||turno(f).startsWith(turn))&&
+      (!cargos.length||cargos.includes(palavras(f.cargo)))&&(!hora||inicio(f.horario)===hora)&&(pessoa==null||i===pessoa));
+    const cab='<b>'+esc(s.setor)+'</b> · ';
+    if(tipo==='cobertura'&&explicar&&!data)return 'Qual dia ficou sem cobertura? Digite a data para eu conferir. Exemplo: dia 18.';
+    const fer=feriados(s.ano,s.mes);
+    const especial=d=>d.getDay()===0||!!fer[d.getDate()];
+    const status=(i,d)=>statusDiaSet(i,d,s.mes,s.ano,gerada.bal);
+    if(tipo==='folga'){
+      if(!data)return 'Qual dia você quer conferir? Digite, por exemplo, dia 18.';
+      if(!pessoas.length&&pessoa==null&&!cargos.length&&!turn&&!hora)
+        return 'Qual pessoa ou cargo você quer conferir em '+fmt(data)+'? Exemplo: “Por que os padeiros folgaram em '+fmt(data)+'?”';
+      if(!ativos.length)return 'Não encontrei pessoas ativas que correspondam à consulta neste setor.';
+      const emFolga=ativos.map(x=>({...x,st:status(x.i,data)})).filter(x=>!marcaTrabalho.has(x.st));
+      if(!emFolga.length)return cab+fmt(data)+': a escala não mostra folga para '+(pessoa==null?'as pessoas desse filtro':'essa pessoa')+'.'+fonte;
+      const linhas=emFolga.slice(0,12).map(({f,i,st})=>'<li><b>'+esc(f.nome)+'</b>: '+motivo(f,i,data,st,plano)+'</li>');
+      return cab+fmt(data)+': <b>'+emFolga.length+'</b> fora da operação no filtro.<ul>'+linhas.join('')+'</ul>'+
+        (emFolga.length>12?'Refine por cargo ou horário para ver os outros motivos.':'')+fonte;
+    }
+    if(!ativos.length)return 'Não encontrei pessoas ativas para esse filtro no setor aberto.';
+    const postos=new Map();
+    ativos.forEach(({f,i})=>{
+      const h=inicio(f.horario);
+      if(!palavras(f.cargo)||!turno(f)||!h)return;
+      const k=JSON.stringify([palavras(f.cargo),turno(f),h]);
+      if(!postos.has(k))postos.set(k,{rot:esc(f.cargo)+' · '+esc(turno(f))+' · '+h,ids:[]});
+      postos.get(k).ids.push(i);
+    });
+    const incompletos=ativos.length-[...postos.values()].reduce((n,p)=>n+p.ids.length,0);
+    const incompleto=incompletos?'<br><small>'+incompletos+' cadastro(s) sem cargo, turno ou horário não entraram na análise por posto.</small>':'';
+    if(data&&especial(data)){
+      const n=ativos.filter(({i})=>marcaTrabalho.has(status(i,data))).length;
+      return cab+fmt(data)+': <b>'+n+'</b> de '+ativos.length+' no filtro estão escalados. '+
+        'Em domingo e feriado, a escala usa horários próprios. Este filtro usa o cadastro habitual e não mede a cobertura dos horários especiais.'+fonte;
+    }
+    if(!postos.size)return 'Faltam cargo, turno ou horário no cadastro para conferir os postos desse filtro.';
+    const alvo=data?[data]:Array.from({length:new Date(s.ano,s.mes+1,0).getDate()},(_,j)=>new Date(s.ano,s.mes,j+1,12)).filter(d=>!especial(d));
+    const vazios=alvo.flatMap(d=>[...postos.values()].filter(p=>!p.ids.some(i=>marcaTrabalho.has(status(i,d))))
+      .map(p=>{
+        const causas=new Map();
+        if(explicar&&data)p.ids.forEach(i=>{
+          const r=motivo(s.eq[i],i,d,status(i,d),plano);
+          causas.set(r,(causas.get(r)||0)+1);
+        });
+        const detalhe=causas.size?'<br><small>'+[...causas].map(([r,n])=>n+' — '+r).join(' ')+'</small>':'';
+        return '<li>'+fmt(d)+' · '+p.rot+' — <b>0 escalados</b>'+detalhe+'</li>';
+      }));
+    const ref=data?fmt(data):p2(s.mes+1)+'/'+s.ano+' (sem domingos e feriados)';
+    const res=vazios.length?'<b>'+vazios.length+' posto(s) sem ninguém</b> no filtro.<ul>'+vazios.slice(0,12).join('')+'</ul>'+
+      (vazios.length>12?'Mostrei os 12 primeiros. Informe um dia ou horário para ver os demais.':''):
+      'Não encontrei posto com zero pessoas no filtro.';
+    return cab+ref+': '+res+semMinimo+incompleto+fonte;
+  }
+  chat.responder=function(texto){
+    try{const r=auditar(texto);if(r!==null)return r;}
+    catch(e){memoria=null;console.warn('[V379 Gabriel]',e);return 'Não consegui conferir a escala neste momento. Confira o setor e o mês e tente novamente.';}
+    return anterior.call(this,texto);
   };
   if(window.v270Gabriel)window.v270Gabriel.responder=chat.responder;
 })();
