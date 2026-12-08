@@ -18165,7 +18165,8 @@ function domingosQuantidadeForaDoSugerido(){
       for(let dt=new Date(ini);dt<=fim;dt.setDate(dt.getDate()+1)){
         const k=dataKey(dt),trabalha=trabalhandoNoPlano(plano,i,dt)&&!window.estaDeFeriasNaData?.(i,dt);
         const lim=x&&k===x.fim?6:parametros(baseRegime(k)).maxSeguidos; // V303
-        if(trabalha){seq++;if(seq>lim)add(`${f?.nome||'Pessoa '+(i+1)}: ${seq} dias seguidos na fronteira ${dataKey(dt)} (máximo ${lim}).`);}else seq=0;
+        // Os dias anteriores dão continuidade à contagem, mas não fazem parte deste plano.
+        if(trabalha){seq++;if(dt>=primeiro&&seq>lim)add(`${f?.nome||'Pessoa '+(i+1)}: ${seq} dias seguidos na fronteira ${dataKey(dt)} (máximo ${lim}).`);}else seq=0;
       }
     });
     for(const [data,dia] of Object.entries(plano.equilibrioTurnos||{})){

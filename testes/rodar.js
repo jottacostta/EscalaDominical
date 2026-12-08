@@ -359,6 +359,8 @@ async function testarSetores(browser){
       const d = destino.find(x => String(x.matricula) === mat);
       const txt = equipeTextoDosDados([{aptidaoId:f.aptidaoId,matricula:mat,nome:f.nome,cargo:f.cargo,horario:f.horario,setor:f.setor,setorEmprestimo:f.setorEmprestimo,subsetor:'',turno:'ABERTURA',folga:2,pendente:false,situacao:'EP',naoAptoDomingo:false}]);
       const linhaTxt = txt.split(/\r?\n/).find(l=>l.startsWith(mat+';')) || '';
+      const colunasTxt = (txt.split(/\r?\n/).find(l=>l.startsWith('Matricula;'))||'').split(';');
+      const idxEmprestimo=colunasTxt.indexOf('SetorEmprestimo');
       const projeto = window.v147MontarProjeto();
       const result = {origemEP:!!o && o.situacao === 'EP', origemBloqueada:!origem.filter(x=>String(x.matricula)===mat&&String(x.situacao||'A')!=='EP').length,
         origemContaReduzida:origem.filter(x=>String(x.situacao||'A').toUpperCase()!=='EP').length===antesOrigem-1,
@@ -370,7 +372,7 @@ async function testarSetores(browser){
         destinoDisponivel:!!d && d.situacao === 'A' && d.aptoDomingo === true,
         destinoContaAumentada:destino.filter(x=>String(x.situacao||'A').toUpperCase()!=='EP').length===antesDestino+1,
         matriculaUnica:todasEquipes.filter(x=>String(x.matricula)===mat).length===1,
-        equipeTxtPersiste:txt.includes('AptidaoDomingo;SetorEmprestimo')&&linhaTxt.endsWith(';Padaria'),
+        equipeTxtPersiste:idxEmprestimo>0&&colunasTxt[idxEmprestimo-1]==='AptidaoDomingo'&&linhaTxt.split(';')[idxEmprestimo]==='Padaria',
         historicoPersiste:projeto?.equipe?.todas?.find(x=>String(x.matricula)===mat)?.setorEmprestimo==='Padaria'};
       todasEquipes.splice(0,todasEquipes.length,...backup);
       return result;
@@ -1740,7 +1742,7 @@ async function testarRodizio2x1Automatico(browser, app, nome, abrir){
       for(let k = 2; k < s.length; k++){ trans++; if(s[k - 2] && s[k - 1] && s[k]) tres++; else if(!s[k - 2] && s[k - 1] && !s[k]) quebras++; else if(!s[k - 1] && !s[k]) quebras++; } });
     const d1 = t(doms[0]);
     return { porDom, tres, quebras, trans, doisNo1: g.dois.filter(i => d1.includes(i)).length, ultNo1: g.ult.filter(i => d1.includes(i)).length, nadaNo1: g.nada.filter(i => d1.includes(i)).length,
-      val: $('validacao').innerText, alvoMao: alvoCoberturaAtual() };
+      val: $('validacao').innerText, planoOK:window.motor5x2?.plano()?.auditoria?.ok===true, alvoMao: alvoCoberturaAtual() };
   }, grupos);
   const esperado = Math.round(grupos.n * 2 / 3);
   ok(/rodízio 2×1/.test(grupos.resumo), nome + ': o cartão “Como dividir o setor” explica o rodízio 2×1 do automático');
@@ -1749,7 +1751,7 @@ async function testarRodizio2x1Automatico(browser, app, nome, abrir){
   ok(r.doisNo1 === 0, nome + ': quem trabalhou os 2 últimos domingos do mês passado folga o 1º domingo (' + r.doisNo1 + ' de ' + grupos.dois.length + ' entraram)');
   ok(r.ultNo1 >= grupos.ult.length - 1 && r.nadaNo1 >= grupos.nada.length - 1, nome + ': quem trabalhou só o último (' + r.ultNo1 + '/' + grupos.ult.length + ') e quem folgou (' + r.nadaNo1 + '/' + grupos.nada.length + ') trabalham o 1º domingo');
   ok(r.quebras <= Math.ceil(r.trans * 0.05), nome + ': o padrão trabalha 2, folga 1 se mantém no mês (' + r.quebras + ' quebra(s) em ' + r.trans + ' passagens)');
-  ok(/rodízio 2×1/.test(r.val), nome + ': o resultado diz que a escala segue o rodízio 2×1');
+  ok(/rodízio 2×1/.test(r.val)&&(!so5x2(app)||r.planoOK), nome + ': o resultado confirma o rodízio 2×1, com folgas auditadas'+(r.planoOK||!so5x2(app)?'':': '+r.val));
   ok(r.alvoMao === Math.max(1, Math.round(grupos.n / 2)), nome + ': a escala à mão continua com a metade da equipe (' + r.alvoMao + ')');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
   await p.close();
@@ -4516,6 +4518,11 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
     }
     if(process.argv.some(a=>a==='--so-5x2'||a==='--folgas-lider')){
       // Apenas a conferência acima.
+    } else if(process.argv.includes('--v374-ci')){
+      await testarSetores(browser);
+      await testarDomingos5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL, 290);
+      await testarConversa275(browser, APP_SETORES, 'Setores', abrirSetoresFL, 275);
+      await testarRodizio2x1Automatico(browser, APP_SETORES, 'Setores', abrirSetoresFL);
     } else if(process.argv.includes('--setores-regressoes')){
     await testarGabriel(browser, APP_SETORES, 'Setores', abrirSetoresFL, 270);
     await testarMotoresPorData(browser, APP_SETORES, 'Setores', 286);
@@ -5166,10 +5173,11 @@ async function testarDomingos5x2(browser, app, nome, abrir, versaoMin){
       const domingoArtificial=Object.keys(plano.adicionadas||{}).some(k=>new Date(k+'T12:00:00').getDay()===0);
       const semanaComTres=planFolgas.some(f=>f.length>2);
       const status=(typeof statusDiaSet==='function'?statusDiaSet:statusDiaEnc)(i,new Date(a,m,domingoTeste,12),m,a,balancoDoMes(a,m));
-      return {mes:`${a}-${String(m+1).padStart(2,'0')}`,antes,depois,igual:JSON.stringify(antes.td)===JSON.stringify(depois.td)&&JSON.stringify(antes.dd)===JSON.stringify(depois.dd)&&JSON.stringify(antes.pv)===JSON.stringify(depois.pv),maxLegado:antes.max===6,domingoArtificial,semanaComTres,status,bal:balancoDoMes(a,m),balExpected:domingoTeste,planoPolicy:plano.domingoPolicy,planoErros:plano.auditoria?.erros||[]};
+      return {mes:`${a}-${String(m+1).padStart(2,'0')}`,antes,depois,igual:JSON.stringify(antes.td)===JSON.stringify(depois.td)&&JSON.stringify(antes.dd)===JSON.stringify(depois.dd)&&JSON.stringify(antes.pv)===JSON.stringify(depois.pv),domingoArtificial,semanaComTres,status,bal:balancoDoMes(a,m),balExpected:domingoTeste,planoPolicy:plano.domingoPolicy,planoErros:plano.auditoria?.erros||[]};
     },[m,a,nome==='Encarregados']);
     ok(r.igual,`${nome} ${r.mes}: aplicar o 5×2 preserva trabalhoDomingo, descansosDomingo e previsão`);
-    ok(r.maxLegado,`${nome} ${r.mes}: o limite dominical legado continua em 6 (o 5×2 não troca a regra do domingo)`);
+    const teto=so5x2(app)?5:6;
+    ok(r.antes.max===teto,`${nome} ${r.mes}: limite de dias seguidos em ${teto}; o domingo mantém seu rodízio`);
     ok(!r.domingoArtificial&&!r.semanaComTres,`${nome} ${r.mes}: não cria folga 5×2 no domingo nem uma terceira folga na semana`);
     ok(r.status!=='f5x2'&&r.planoPolicy===(nome==='Setores'?'existente':'2x1'),`${nome} ${r.mes}: domingo continua no motor próprio${nome==='Encarregados'?' 2×1':''} (status ${r.status}, política ${r.planoPolicy})`);
     if(m===0) ok(r.bal===r.balExpected&&r.status!=='ffol'&&r.status!=='ftrab',`${nome} janeiro/2027: balanço/feriado no domingo não vira folga 5×2`);
@@ -5289,7 +5297,8 @@ async function testarConversa275(browser, app, nome, abrir, versaoMin){
   r = await p.evaluate(qs => qs.map(q => { window.v270Gabriel.reset(); return String(window.v265Chat.responder(q)).replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, ' '); }), [
     'Como funcionam as folgas fixas?', 'Vc sabe como funciona o dia de folga fixo?', 'Rapidinho: o que significa descanso fixo?'
   ]);
-  ok(r.every(x => /dia da semana definido/.test(x) && /Editar equipe/.test(x) && /gere a escala novamente/.test(x) && !/Não entendi/i.test(x)), 'perguntas gerais sobre folga fixa e seus sinônimos recebem explicação sem desviar a conversa pessoal');
+  const falaFolga=so5x2(app)?/dia de descanso escolhido.*até dois dias diferentes/:/dia da semana definido/;
+  ok(r.every(x => falaFolga.test(x) && /Editar equipe/.test(x) && /gere a escala novamente/.test(x) && !/Não entendi/i.test(x)), 'perguntas gerais sobre folga fixa e seus sinônimos recebem explicação sem desviar a conversa pessoal');
   r = await p.evaluate(qs => qs.map(q => { window.v270Gabriel.reset(); return String(window.v265Chat.responder(q)).replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, ' '); }), [
     'Como funciona a escala manual?', 'Ô, como funciona a escala manual?', 'Vc sabe como funciona a escala manual?',
     'Rapidinho: como funciona a escala manual?', 'Preciso confirmar isso para montar a escala corretamente: como funciona a escala manual?'
