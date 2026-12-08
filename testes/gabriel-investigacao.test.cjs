@@ -40,6 +40,7 @@ test('Gabriel lê a escala no chat, explica fatos e não muda a geração',async
     const estado=()=>p.evaluate(()=>JSON.stringify({equipe,trabalhoDomingo,trabalhoFeriado,descansosDomingo,folgasCompensatorias,plano:window.motor5x2.plano()}));
     const antes=await estado();
     const q='Por que fiquei sem padeiros da abertura às 6h no dia 22?';
+    assert.match(await responder('Faltou padeiro na abertura às 6h no dia 22?'),/0 escalados/);
     const r=await responder(q);
     assert.match(r,/22\/12.*Padeiro.*abertura.*06:00.*0 escalados/is);
     assert.match(r,/folga fixa no cadastro/i);
@@ -62,6 +63,8 @@ test('Gabriel lê a escala no chat, explica fatos e não muda a geração',async
     assert.match(await responder('Por que Laura Simulada folgou no dia '+Number(auto.slice(-2))+'?'),/não registra por que escolheu/);
     assert.match(await responder('Onde falta gente na cobertura no dia 25?'),/horários próprios/);
     assert.match(await responder('Onde falta gente por cargo e horário no Açougue?'),/só usa o setor aberto/);
+    assert.match(await responder('Onde falta gente na Cozinha?'),/só usa o setor aberto/);
+    assert.doesNotMatch(await responder('Você funciona sem internet?'),/Não reconheci esse cargo|Não há escala 5×2 gerada|posto\(s\) sem ninguém/);
     assert.equal(await estado(),antes,'as consultas não alteram a equipe, a escala nem o plano');
     await p.locator('#v265Txt').waitFor({state:'attached'});
     await p.evaluate(()=>window.v265Chat.abrirChat());

@@ -20004,7 +20004,11 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
       memoria=null;return null;
     }
     const porQue=/\b(por que|porque|pq|motivo|explica|explique)\b/.test(q);
-    const cobertura=/\b(?:sem (?:gente|ninguem|\w+)|(?:falta|faltou|faltam) (?:gente|pessoas?|pessoal|alguem)|(?:posto|turno|horario|abertura|fechamento).{0,16}sem cobertura|buracos? (?:na|de) escala)\b/.test(q)
+    const cargosMencionados=filtroCargo(q,s.eq);
+    const faltaCargo=cargosMencionados.length&&/\b(sem|falta|faltou|faltam)\b/.test(q)&&!/\b(folga|folgas|horarios?) (?:de|d[oa]s?)\b/.test(q);
+    const faltaCargoNaoCadastrado=porQue&&/\b(fiquei|ficamos|ficou|ficaram) sem \w+\b/.test(q)&&/\b(dia|abertura|fechamento|noturno)\b/.test(q)
+      &&!/\bsem (?:internet|conexao|acesso|arquivo|planilha|historico)\b/.test(q);
+    const cobertura=faltaCargo||faltaCargoNaoCadastrado||/\b(?:sem (?:gente|ninguem)|(?:falta|faltou|faltam) (?:gente|pessoas?|pessoal|alguem)|(?:posto|turno|horario|abertura|fechamento).{0,16}sem cobertura|buracos? (?:na|de) escala)\b/.test(q)
       ||(/\bcobertura\b/.test(q)&&/\b(onde|sem|falt\w*|confira|verifi\w*)\b/.test(q));
     const porFolga=porQue&&/\b(folga|folgou|folgam|folgando|folgar|folgas)\b/.test(q)&&!/\b(como funciona|direito|regra|lei)\b/.test(q);
     const cont=!!memoria&&/^(?:e\s+)?(?:(?:no|na|em)\s+)?(?:dia\s+\d{1,2}(?:\/\d{1,2}(?:\/\d{2,4})?)?|hoje|amanha|ontem|depois de amanha|(?:segunda|terca|quarta|quinta|sexta)(?:-feira)?|sabado|domingo|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{4}-\d{2}-\d{2})\s*[?.!]*$/.test(q);
@@ -20015,7 +20019,8 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(!gerada||gerada.ano!==s.ano||gerada.mes!==s.mes||norm(gerada.setor)!==norm(s.setor)||
        plano?.periodo!==s.ano+'-'+p2(s.mes+1)||plano.auditoria?.ok!==true)
       return 'Não há escala 5×2 gerada e válida para este setor e mês. Gere a escala ou abra o histórico correspondente.';
-    const outro=(Array.isArray(todasEquipes)?todasEquipes:[]).map(f=>palavras(f.setor)).filter(n=>n&&n!==palavras(s.setor)&&n.length>2)
+    const nomesSetores=new Set([...GRUPOS_SETOR.flatMap(g=>[g.id,g.nome,...g.inclui]),...(Array.isArray(todasEquipes)?todasEquipes:[]).map(f=>f.setor)].map(palavras));
+    const outro=[...nomesSetores].filter(n=>n&&n!==palavras(s.setor)&&n.length>2)
       .some(n=>(' '+palavras(q)+' ').includes(' '+n+' ')&&new RegExp('(?:setor|na|no|da|do) '+n+'\\b').test(palavras(q)));
     if(outro)return 'Essa consulta só usa o setor aberto. Abra o outro setor para conferi-lo.';
     const dat=lerDia(q,s);
@@ -20024,7 +20029,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     const hora=inicio(q.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,''))||(cont?memoria.hora:'');
     const pessoas=tipo==='folga'?I.pessoas(' '+palavras(q.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\b/g,''))+' '):[];
     if(pessoas.length>1)return 'Achei mais de uma pessoa. Escreva o nome e o sobrenome.';
-    const cargo=filtroCargo(q,s.eq), cargos=cargo.length?cargo:(cont?memoria.cargos:[]);
+    const cargos=cargosMencionados.length?cargosMencionados:(cont?memoria.cargos:[]);
     const pessoa=pessoas[0]??(cont?memoria.pessoa:null);
     const termoSem=q.match(/\bsem (?:nenhum(?:a)? |um(?:a)? )?([a-z]+)\b/)?.[1];
     if(cobertura&&termoSem&&!cargos.length&&!/^(?:gente|pessoas?|pessoal|alguem|ninguem|cobertura)$/.test(termoSem))
