@@ -5,7 +5,7 @@ alter table private.escala_codigo add column if not exists resgatado_em timestam
 
 -- Se um código ainda em circulação já abriu uma sessão, não permita mais resgates.
 update private.escala_codigo c set resgatado_em=now()
-  where c.resgatado_em is null and c.ativo and c.expira_em>now()
+  where c.resgatado_em is null and c.ativo and coalesce(c.expira_em,'infinity'::timestamptz)>now()
     and exists(select 1 from private.escala_codigo_sessao s
       where s.escopo=c.escopo and s.geracao=c.geracao);
 
@@ -45,9 +45,9 @@ begin
   if v_count>8 then return jsonb_build_object('status','aguarde'); end if;
   update private.escala_codigo c
     set resgatado_em=now()
-    where c.escopo=p_escopo and c.ativo and c.expira_em>now()
+    where c.escopo=p_escopo and c.ativo and coalesce(c.expira_em,'infinity'::timestamptz)>now()
       and c.hash=extensions.digest(v_limpo,'sha256') and c.resgatado_em is null
-    returning c.geracao,c.expira_em into v_geracao,v_expira;
+    returning c.geracao,coalesce(c.expira_em,'infinity'::timestamptz) into v_geracao,v_expira;
   if v_geracao is null then return jsonb_build_object('status','codigo-invalido'); end if;
   insert into private.escala_codigo_sessao(usuario,escopo,geracao,vence_em) values(v_uid,p_escopo,v_geracao,v_expira)
     on conflict(usuario,escopo) do update set geracao=excluded.geracao,vence_em=excluded.vence_em,fpre_validada_loja=null;
@@ -79,16 +79,16 @@ begin
   if v_pin !~ '^[0-9]{6}$' then
     return jsonb_build_object('status','pin-invalido');
   end if;
-  select pin_hash into v_hash from private.escala_admin_pin where escopo=v_filial;
-  if v_hash is null then
-    return jsonb_build_object('status','sem-pin');
-  end if;
   insert into private.escala_pin_tentativa(usuario,janela,tentativas) values(v_uid,now(),1)
     on conflict(usuario) do update set
       tentativas=case when escala_pin_tentativa.janela<=now()-interval '15 minutes' then 1 else least(escala_pin_tentativa.tentativas+1,9) end,
       janela=case when escala_pin_tentativa.janela<=now()-interval '15 minutes' then now() else escala_pin_tentativa.janela end
     returning tentativas into v_count;
   if v_count>8 then return jsonb_build_object('status','aguarde'); end if;
+  select pin_hash into v_hash from private.escala_admin_pin where escopo=v_filial;
+  if v_hash is null then
+    return jsonb_build_object('status',case when v_count>=8 then 'aguarde' else 'sem-pin' end);
+  end if;
   if extensions.crypt(v_pin, v_hash) is distinct from v_hash then
     return jsonb_build_object('status',case when v_count>=8 then 'aguarde' else 'pin-invalido' end);
   end if;
