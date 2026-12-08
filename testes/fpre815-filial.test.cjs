@@ -223,6 +223,27 @@ test('6+3 oficial depende da marcação no mês, filial e setor; histórico pres
   assert.deepEqual([...reg.designadas['2027-01-19']],[0]);
   const depois=m.auditar(reg);assert.ok(depois.ok,JSON.stringify(depois.erros));
   assert.ok(m.aplicar(reg));
+  // Mesma conformidade usada pelo painel, com o plano real da auditoria.
+  const tela = alvo => {
+    const c=alvo.c;
+    Object.assign(c,{domingosDoMes:()=>[],historicoManual:()=>({}),foraDom:()=>false,
+      auditarProtecao6x1:()=>[],domingosSemLideranca:()=>[],candidatosLideranca:()=>[],
+      $:()=>null,alvosPorDomingo:{}});
+    vm.runInContext(select('function conformidadeMesSet(', '/* V151'),c);
+    return c.conformidadeMesSet(0,2027,0).itens.find(x=>/dias seguidos de trabalho/.test(x.t));
+  };
+  const recusado=exec();
+  const semExcecao=JSON.parse(JSON.stringify(reg));
+  delete semExcecao.compensacoes6x3;
+  assert.equal(recusado.m.aplicar(semExcecao),false);
+  assert.ok(recusado.m.estado().auditoria.erros.some(e=>/6 dias seguidos/.test(e)));
+  const erro=tela(recusado);
+  assert.equal(erro.st,'bad','seis dias sem 6+3 não podem receber verde');
+  assert.match(erro.d,/Mais de 5 dias seguidos: Pessoa A/);
+  const valido=tela({c});
+  assert.equal(valido.st,'ok');
+  assert.match(valido.d,/6\+3 confirmado.*6 e depois folga 3/);
+
   assert.equal(c.estadoFinalMes.motor5x2.compensacoes6x3[0].confirmadoEm,confirmado.confirmadoEm);
   assert.ok([...ls.values()].some(v=>v.includes('confirmacao-do-responsavel')));
   const sem=exec();
