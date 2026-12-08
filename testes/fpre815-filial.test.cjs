@@ -152,6 +152,43 @@ test('sem folga fixa: pares de abertura/fechamento e cobertura na semana',()=>{
   assert.ok(m.auditar(cenarioSemSaida).avisos.some(x=>x.includes('não sobrou pessoa na abertura')));
 });
 
+function escalaTesteCobertura(setor,cargo,ajustar=()=>{}){
+  const ls=new Map(),campos={mes:{value:0,addEventListener(){}},ano:{value:2027,addEventListener(){}},setorSelecionado:{value:setor,addEventListener(){}}};
+  const equipe=Array.from({length:12},(_,i)=>({matricula:String(100+i),nome:'Pessoa fictícia '+i,folgaPendente:true,folgaFixa:2,cargo:(i===0?' '+cargo.toUpperCase()+' ':i===2?cargo:'Apoio '+i),horario:i%2?'14:00-22:00':'07:00-15:00'}));
+  const c={console,Date,document:{readyState:'complete',getElementById:k=>campos[k],addEventListener(){}},
+    localStorage:{getItem:k=>ls.get(k),setItem:(k,v)=>ls.set(k,v)},equipe,
+    trabalhoDomingo:{3:[],10:[0,1,2,3,4,5],17:[6,7,8,9,10,11],24:[0,1,2,3,4,5],31:[6,7,8,9,10,11]},
+    trabalhoFeriado:{},folgasCompensatorias:{},feriados:()=>({}),estadoFinalMes:{},escalaMotor:{motorParaData:()=>'5x2'},
+    v265Chat:{interno:{APP:'setores'}},chaveData:d=>d.toISOString().slice(0,10),domingoForaDoMesTrabalhado:()=>false,
+    ehDescansoAssociado:(_i,d)=>d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===24};
+  c.window=c;vm.createContext(c);
+  vm.runInContext(select('const diaFolgaExtra=', 'const foraDom=')+select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
+  vm.runInContext(scripts.find(s=>s.includes('CONFIGURAÇÃO E HISTÓRICO DO MOTOR 5×2')),c);
+  ajustar(c);
+  return c.motor5x2.construir();
+}
+test('5×2 protege o mesmo cargo e horário na Padaria e nos demais setores',()=>{
+  for(const [setor,cargo] of [['PADARIA','Padeiro'],['AÇOUGUE','Açougueiro']]){
+    const plano=escalaTesteCobertura(setor,cargo);
+    assert.ok(plano.auditoria.ok,JSON.stringify(plano.auditoria.erros));
+    const emConjunto=Object.entries(plano.designadas).filter(([,ids])=>ids.includes(0)&&ids.includes(2));
+    assert.deepEqual(emConjunto.map(([dia])=>dia),[],`${setor}: não tirar os dois profissionais de 07:00 no mesmo dia`);
+    assert.ok(plano.pessoas[0].folgas.length>0&&plano.pessoas[2].folgas.length>0);
+  }
+});
+
+
+
+test('5×2 avisa quando folgas fixas deixam um cargo sem cobertura, sem mudar as folgas',()=>{
+  const plano=escalaTesteCobertura('PADARIA','Padeiro',c=>{
+    for(const i of [0,2])Object.assign(c.equipe[i],{folgaFixa:1,folgaPendente:false});
+  });
+  assert.ok(plano.auditoria.ok,JSON.stringify(plano.auditoria.erros));
+  assert.ok(plano.designadas['2027-01-11'].includes(0)&&plano.designadas['2027-01-11'].includes(2));
+  assert.ok(plano.equilibrioTurnos['2027-01-11'].total.ABERTURA>plano.equilibrioTurnos['2027-01-11'].folgas.ABERTURA);
+  assert.ok(plano.auditoria.avisos.some(m=>m.includes('2027-01-11: ninguém de padeiro · 07:00')));
+});
+
 
 test('6+3 escolhe a próxima semana de segunda a domingo, sem mexer no domingo',()=>{
   const c=vm.createContext({});
