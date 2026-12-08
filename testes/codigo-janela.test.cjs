@@ -12,6 +12,7 @@ test('Salvar na nuvem pede código numa janela; cancelar não chama o Supabase',
     const chamadas=[];
     await p.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*/**',route=>{chamadas.push(route.request().url());return route.abort();});
     await p.route('https://*.supabase.co/**',route=>{chamadas.push(route.request().url());return route.abort();});
+    await require('./gabriel-codigo-v372.cjs').instalar(p);
     await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
     if(await p.evaluate(()=>Number(document.title.match(/V(\d+)/)?.[1])>=374)){
       await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
@@ -34,5 +35,6 @@ test('Salvar na nuvem pede código numa janela; cancelar não chama o Supabase',
     await campo.waitFor({state:'hidden'});
     assert.deepEqual(await p.evaluate(()=>({fila:window.escalaSync.filaCount(),nuvem:window.escalaSync.filialFPRE(),local:window.escalaSync.filialLocalFPRE()})),{fila:0,nuvem:null,local:'05'});
     assert.equal(chamadas.length,0,'cancelar não envia nada');
+    assert.deepEqual(await p.evaluate(()=>window.__testeCodigo?.chamadas||[]),[],'sem sessão, cancelar não chama RPC de resgate nem salva');
   }finally{await b.close();}
 });

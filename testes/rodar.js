@@ -4504,6 +4504,10 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
   testarPwaInstalavel('encarregados', APP_ENC, 'Encarregados', 230);
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try{
+    if(+APP_SETORES.match(/V(\d+)\.html$/)[1]>=375){
+      await require('./gabriel-codigo-v372.cjs').testarGabrielCodigo(browser,APP_SETORES);
+      ok(true,'Gabriel: PIN protegido, código na janela e histórico validado com e sem sessão');
+    }
     if(+APP_SETORES.match(/V(\d+)\.html$/)[1]>=373){
       await require('./lider-folgas-5x2.cjs').testarFolgasLider5x2(browser,APP_SETORES);
       ok(true,'folgas 5×2 do encarregado: fluxo automático, folga fixa, histórico e opção desligada');
@@ -4516,7 +4520,7 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
       await require('./setores-dividir-por-turno.cjs').verificarTrio(browser);
       ok(true,'Setores: trio de confeiteiros distribui as duplas e continua na virada do mês');
     }
-    if(process.argv.some(a=>a==='--so-5x2'||a==='--folgas-lider')){
+    if(process.argv.some(a=>a==='--so-5x2'||a==='--folgas-lider'||a==='--codigo-filial')){
       // Apenas a conferência acima.
     } else if(process.argv.includes('--v374-ci')){
       await testarSetores(browser);

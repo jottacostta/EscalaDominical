@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V374</title>
+<title>Escala de Setores — V375</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V375 [ChatGPT] — CÓDIGO NO GABRIEL: PIN de seis números na janela, código de uso único após atualização do servidor e sessão preservada no aparelho.
 V374 [ChatGPT] — SÓ 5×2 NO SETORES: geração oficial sem ensaio separado, divisão dinâmica do domingo por cargo e turno e segunda folga fixa opcional. Os históricos antigos continuam abrindo.
        Com três pessoas aptas no mesmo cargo, planeja as duplas do domingo sem concentrar as folgas.
 V373 [ChatGPT] — FOLGAS DO ENCARREGADO: a opção em Quem lidera no domingo deixa o motor escolher as folgas 5×2 com base na cobertura do setor.
@@ -3048,6 +3049,16 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
 .v337-acoes{display:flex;justify-content:flex-end;margin-top:14px}
 .v337-acoes button{min-height:44px}
 </style>
+<style id="v375-codigo">
+#v375Janela{width:min(28rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;border:1px solid var(--border);border-radius:14px;padding:1.25rem;background:var(--surface,#fff);color:var(--ink,#111827)}
+#v375Janela::backdrop{background:#0f172ac9}
+#v375Janela h2{margin:0 0 1rem}
+#v375Janela p,#v375Janela label{font-size:1rem;line-height:1.45}
+#v375Mensagem:not(:empty){min-height:1.45em}
+#v375Janela button,#v375Janela input{min-height:44px;margin:.4rem .3rem .3rem 0}
+#v375Pin{display:block;width:100%;padding:.5rem}
+#v375Codigo{display:block;font:bold 1.3rem/1.4 monospace;overflow-wrap:anywhere;user-select:all}
+</style>
 </head>
 <body>
 <script>
@@ -3146,7 +3157,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V374 · Somente 5×2 no Setores</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V375 · Código da filial no Gabriel</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -15229,7 +15240,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       +conversa.map(m=>`<div class="v265-msg ${m.de}">${m.de==='eu'?es(m.t):m.t}</div>`).join('');
     box.scrollTop=box.scrollHeight;
     const sug=$i('v265Sug'); if(sug) sug.innerHTML=exemplos().map(x=>`<button type="button">${es(x)}</button>`).join('');
-    sug?.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>perguntar(b.textContent)));
+    sug?.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>window.v265Chat.perguntar(b.textContent)));
   }
   function perguntar(t){ t=String(t||'').trim(); if(!t) return; let r; try{ r=(window.v265Chat.responder||responder)(t); }catch(e){ console.warn('[V265]',e); r='Ops, não consegui responder essa agora. Tente de novo.'; }   // V270: passa pela camada Gabriel
     conversa.push({de:'eu',t},{de:'bot',t:r}); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar(); }
@@ -15247,7 +15258,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       lista.hidden=aba!=='dicas'; chat.hidden=aba!=='chat'; if(sub) sub.textContent=aba==='chat'?'Pergunte e eu respondo (sem internet)':'Dicas do passo em que você está';
       if(aba==='chat'){ desenhar(); setTimeout(()=>$i('v265Txt')?.focus(),50); } };
     abas.addEventListener('click',e=>{ const b=e.target.closest('[data-aba]'); if(b) ir(b.dataset.aba); });
-    chat.querySelector('form').addEventListener('submit',e=>{ e.preventDefault(); const inp=$i('v265Txt'); const t=inp.value; inp.value=''; perguntar(t); inp.focus(); });
+    chat.querySelector('form').addEventListener('submit',e=>{ e.preventDefault(); const inp=$i('v265Txt'); const t=inp.value; inp.value=''; window.v265Chat.perguntar(t); inp.focus(); });
     window.v265Chat.abrirChat=()=>{ window.v262Assistente?.abrir?.(); ir('chat'); };
     return true;
   }
@@ -16534,7 +16545,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   const TRAB=['salario','salarios','ferias','intervalo','almoco','refeicao','extra','extras','banco','fgts','demissao','rescisao','decimo','insalubridade','adicional','atestado','licenca','maternidade','aviso','previo','comissao','vale','beneficio','beneficios','plano','pagamento','pagar','receber','holerite','contracheque'];
   const DOM=new Set(('escala escalado escalada escalados folga folgas domingo domingos feriado feriados equipe funcionario funcionarios setor setores horario horarios turno turnos '+
     'regra regras balanco cobertura dsr trabalha trabalham folgam planilha excel historico mes semana gerar gerada passo cargo lider lideranca encarregado subencarregado emprestado afastado '+
-    'ativo ativos pessoal gente colaborador colaboradores abertura fechamento hoje amanha ontem sabado segunda terca quarta quinta sexta seguidos 6x1 2x1 5x2 gabriel app aplicativo importar salvar guardar').split(' '));
+    'ativo ativos pessoal gente colaborador colaboradores abertura fechamento hoje amanha ontem sabado segunda terca quarta quinta sexta seguidos 6x1 2x1 5x2 gabriel app aplicativo importar salvar guardar codigo pin filial').split(' '));
 
   function responder(texto){
     const t=String(texto==null?'':texto);
@@ -16754,7 +16765,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   /* perguntas ao Gabriel: o que foi escrito (ou o atalho tocado) e o começo da resposta */
   let pendente=null;
   const txt=h=>String(h).replace(/<br\s*\/?>/g,' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
-  document.addEventListener('submit',e=>{ seguro(()=>{ if(!e.isTrusted||!e.target.closest||!e.target.closest('.v265-form')) return; const q=$i('v265Txt')?.value; if(q&&q.trim()) pendente=registrar('perguntou','Gabriel',q.trim(),''); }); },true);
+  document.addEventListener('submit',e=>{ seguro(()=>{ if(!e.isTrusted||!e.target.closest||!e.target.closest('.v265-form')) return; const q=$i('v265Txt')?.value; if(q&&q.trim()&&!window.v265Chat?.ocultarCredencial?.(q)) pendente=registrar('perguntou','Gabriel',q.trim(),''); }); },true);
   document.addEventListener('click',e=>{ seguro(()=>{ if(!e.isTrusted) return; const b=e.target.closest&&e.target.closest('.v265-sug button'); if(b) pendente=registrar('perguntou','Gabriel (atalho)',b.textContent.trim(),''); }); },true);
   const antesResp=base&&base.responder;
 
@@ -19241,10 +19252,14 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   async function liberarSalvamentoFPRE(origem,criar=true){
     if(!origem||ST.importacao!==origem)return false;
     const filial=origem.filial;
-    // Mesmo se o código foi usado antes, uma gravação manual pede confirmação novamente.
-    if(!await (window.escalaSync?.pedirCodigoFPRE||pedirCodigoFPRE)(filial)||ST.importacao!==origem)return false;
-    const estado=await estadoFPRE(filial);
+    // V375: código só quando não há sessão ativa para a filial.
+    let estado=await estadoFPRE(filial);
     if(ST.importacao!==origem)return false;
+    if(estado?.status==='sem-autorizacao'){
+      if(!await (window.escalaSync?.pedirCodigoFPRE||pedirCodigoFPRE)(filial)||ST.importacao!==origem)return false;
+      estado=await estadoFPRE(filial);
+      if(ST.importacao!==origem)return false;
+    }
     let r=estado;
     if(estado?.status==='primeiro-historico'){
       if(!criar){toast('Esta filial ainda não tem histórico na nuvem. Salve a primeira escala para iniciar.','info');return false;}
@@ -19265,8 +19280,9 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   async function estadoFPRE(filial){
     if(!navigator.onLine)return {status:'indisponivel'};
     try{
-      const c=await carregarSupa(),{data:u}=await c.auth.getUser();
-      if(!u?.user?.id)return {status:'sem-autorizacao'};
+      const c=await carregarSupa(),{data:u,error:falha}=await c.auth.getSession();
+      if(falha)return {status:'indisponivel'};
+      if(!u?.session?.user?.id)return {status:'sem-autorizacao'};
       const {data,error}=await c.rpc('estado_fpre815_setores',{p_filial:filial});
       return !error&&data?data:{status:'indisponivel'};
     }catch(e){return {status:'indisponivel'};}
@@ -19400,17 +19416,37 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
 
   // ---- auth / loja ----
   const codigoFilial=v=>String(v||'').trim().replace(/^0+/,'');
+  // V375: compartilha a entrada anônima entre geração e resgate.
+  let entrandoAnonimo=null;
+  async function sessaoAnonima(c){
+    const {data,error}=await c.auth.getSession();
+    if(error)return false;
+    if(data?.session)return data.session.user?.is_anonymous===true;
+    if(!entrandoAnonimo)entrandoAnonimo=Promise.resolve(c.auth.signInAnonymously())
+      .then(r=>!r.error&&r.data?.session?.user?.is_anonymous===true).finally(()=>{entrandoAnonimo=null;});
+    return entrandoAnonimo;
+  }
+  async function gerarCodigoFilial(filial,pin){
+    if(!navigator.onLine)return {status:'indisponivel'};
+    const escopo=codigoFilial(filial);
+    if(!/^[1-9][0-9]{0,5}$/.test(escopo))return {status:'filial-invalida'};
+    if(!/^[0-9]{6}$/.test(pin))return {status:'pin-invalido'};
+    try{
+      const c=await carregarSupa();
+      if(!await sessaoAnonima(c))return {status:'sem-autorizacao'};
+      const {data,error}=await c.rpc('gerar_codigo_setores',{p_filial:escopo,p_pin:pin});
+      if(error||!data)return {status:'indisponivel'};
+      if(data.status!=='valido')return {status:data.status};
+      return /^[0-9a-f]{32}$/.test(data.codigo)?{status:'valido',codigo:data.codigo,expira_em:data.expira_em}:{status:'indisponivel'};
+    }catch{return {status:'indisponivel'};}
+  }
   async function resgatarCodigo(escopo,codigo){
     if(!navigator.onLine)return {status:'indisponivel'};
     const v=String(codigo||'').trim().toLowerCase();
     if(!/^[0-9a-f]{32}$/.test(v))return {status:'codigo-invalido'};
     try{
       const c=await carregarSupa();
-      const sessao=await c.auth.getSession();
-      if(!sessao?.data?.session){
-        const r=await c.auth.signInAnonymously();
-        if(r.error||!r.data?.session)return {status:'indisponivel'};
-      }
+      if(!await sessaoAnonima(c))return {status:'indisponivel'};
       const {data,error}=await c.rpc('resgatar_codigo_setores',{p_escopo:escopo,p_codigo:v});
       return !error&&data?data:{status:'indisponivel'};
     }catch(e){return {status:'indisponivel'};}
@@ -19557,7 +19593,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   window.addEventListener('online', function(){ flush({silencioso:true}); });
 
   // API pública (usada pelo app no "Guardar histórico" e pelos testes)
-  window.escalaSync = { estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
+  window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
 })();
 </script>
@@ -19660,6 +19696,130 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   });
   ['ano','mes','setorSelecionado','v322Modelo'].forEach(id=>campo(id)?.addEventListener('change',render));
   render();
+})();
+</script>
+<script>
+/* ═════ V375 [ChatGPT] — Gabriel gera o código da filial ═════ */
+(function(){
+  'use strict';
+  const chat=window.v265Chat, anterior=chat?.responder;
+  if(!anterior)return;
+  let aguardaFilial=false;
+  const filialValida=v=>/^[1-9][0-9]{0,5}$/.test(String(v||'').replace(/^0+/,''));
+  const ocultar=t=>/^\d{6,}$/.test(t.trim())||/\b[0-9a-f]{32}\b/i.test(t)||/\bpin\b[^\d]*\d{6,}\b/i.test(t);
+  chat.ocultarCredencial=ocultar;
+  const avisoPin='Não digite o PIN aqui na conversa. Use a janela do código da filial.';
+  const mensagens={
+    'pin-invalido':'PIN errado. Confira e tente de novo.',
+    'aguarde':'Muitas tentativas erradas. Espere 15 minutos ou peça o código ao administrador pelo Validade.',
+    'sem-pin':'Esta filial ainda não tem PIN. Peça ao administrador para cadastrar no Validade.',
+    'filial-invalida':'Não encontrei essa filial. Confira o número.',
+    'sem-autorizacao':'Não consegui entrar na nuvem. Reabra o Setores e tente de novo.'
+  };
+  function abrir(filial){
+    if(document.getElementById('v375Janela'))return;
+    const dialog=document.createElement('dialog'), foco=document.activeElement;
+    dialog.id='v375Janela';
+    dialog.setAttribute('data-v273-ignorar','');
+    dialog.setAttribute('aria-labelledby','v375Titulo');
+    dialog.innerHTML='<h2 id="v375Titulo">🔑 Código da filial</h2><form id="v375Form">'+
+      '<p>Digite o PIN que o administrador cadastrou no Validade.</p>'+
+      '<label for="v375Pin">PIN da filial</label>'+
+      '<input id="v375Pin" type="password" inputmode="numeric" autocomplete="off" minlength="6" maxlength="6" required>'+
+      '<button class="btn primary" type="submit">🔑 Gerar código</button></form>'+
+      '<section id="v375Resultado" hidden><p>Este código vale por 1 hora e só pode ser usado uma vez.</p>'+
+      '<output id="v375Codigo" aria-label="Código gerado"></output><p id="v375Vence"></p>'+
+      '<button class="btn" type="button" id="v375Copiar">📋 Copiar</button>'+
+      '<button class="btn primary" type="button" id="v375Usar">☁️ Usar neste aparelho agora</button></section>'+
+      '<p id="v375Mensagem" role="status" aria-live="polite"></p>'+
+      '<button class="btn" type="button" id="v375Fechar">Cancelar</button>';
+    const el=id=>dialog.querySelector('#v375'+id);
+    el('Titulo').textContent='🔑 Código da filial '+filial;
+    const form=el('Form'), pin=el('Pin'), resultado=el('Resultado'), mensagem=el('Mensagem'), codigo=el('Codigo'),
+      gerar=form.querySelector('button'), usar=el('Usar'), copiar=el('Copiar'), fechar=el('Fechar');
+    function limpar(){pin.value='';codigo.textContent='';dialog.remove();foco?.focus();}
+    dialog.addEventListener('close',limpar,{once:true});
+    dialog.addEventListener('cancel',e=>{e.preventDefault();dialog.close();limpar();});
+    fechar.onclick=()=>{dialog.close();limpar();};
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      if(gerar.disabled)return;
+      const entrada=pin.value.trim();
+      pin.value='';
+      if(!/^[0-9]{6}$/.test(entrada)){mensagem.textContent='Digite um PIN de 6 números.';pin.focus();return;}
+      gerar.disabled=true;mensagem.textContent='Gerando o código…';
+      const r=await window.escalaSync.gerarCodigoFilial(filial,entrada);
+      if(!dialog.open)return;
+      gerar.disabled=false;
+      if(r.status!=='valido'){
+        mensagem.textContent=mensagens[r.status]||'Não consegui gerar o código agora. Confira a internet e tente de novo.';
+        pin.focus();return;
+      }
+      codigo.textContent=r.codigo;
+      const vence=new Date(r.expira_em);
+      el('Vence').textContent=Number.isFinite(vence.valueOf())?'Vence às '+vence.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.':'';
+      form.hidden=true;resultado.hidden=false;mensagem.textContent='';fechar.textContent='Fechar';copiar.focus();
+    };
+    copiar.onclick=async()=>{
+      try{await navigator.clipboard.writeText(codigo.textContent);if(dialog.open)mensagem.textContent='Código copiado.';}
+      catch{
+        if(!dialog.open)return;
+        const selecao=window.getSelection(), intervalo=document.createRange();
+        intervalo.selectNodeContents(codigo);selecao?.removeAllRanges();selecao?.addRange(intervalo);
+        mensagem.textContent='O código está selecionado. Copie pelo menu do aparelho.';
+      }
+    };
+    usar.onclick=async()=>{
+      if(usar.disabled)return;
+      usar.disabled=true;copiar.disabled=true;
+      mensagem.textContent='Ativando a nuvem neste aparelho…';
+      const r=await window.escalaSync.resgatarCodigo(filial.replace(/^0+/,''),codigo.textContent);
+      if(!dialog.open)return;
+      if(r.status==='valido'){
+        resultado.hidden=true;codigo.textContent='';
+        const atual=window.escalaSync.importacaoFPRE()?.filial;
+        mensagem.textContent=String(atual||'').replace(/^0+/,'')===filial.replace(/^0+/,'')
+          ?'Código usado neste aparelho. Você já pode salvar ou abrir o histórico da filial.'
+          :'Código usado neste aparelho. Importe a FPRE815 da filial para salvar ou abrir o histórico.';
+        fechar.focus();return;
+      }
+      usar.disabled=false;copiar.disabled=false;
+      mensagem.textContent=r.status==='aguarde'?'Muitas tentativas. Espere 15 minutos.':
+        r.status==='indisponivel'?'Não consegui entrar na nuvem. Confira a internet.':
+        'Este código já foi usado ou venceu. Gere outro.';
+    };
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    pin.focus();
+  }
+  chat.responder=function(texto){
+    let q;
+    try{q=String(texto??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();}
+    catch{return anterior.call(this,texto);}
+    if(ocultar(q)||q==='onde digito o pin?')return avisoPin;
+    const explicito=/\b(?:gere|gera|gerar|preciso(?: do| de um)?|novo)\b.{0,24}\bcodigo\b|\bcodigo\s+(?:(?:da|de)\s+filial|unico)\b/.test(q);
+    const respostaFilial=aguardaFilial&&/^(?:a\s+)?(?:filial\s+)?\d{1,5}[.!?]?$/.test(q);
+    aguardaFilial=false;
+    if((explicito||respostaFilial)&&!/\b(?:nao\s+(?:gere|gera|gerar)|codigo\s+(?:fonte|de barras))\b/.test(q)){
+      const numero=q.match(/\bfilial\s*(?:n[º°.]?\s*)?(\d+)\b/)?.[1]||
+        q.match(/\b(?:codigo(?: unico)?|filial)\s+(\d+)\b/)?.[1]||(respostaFilial?q.match(/\d+/)[0]:null);
+      const filial=numero||window.escalaSync?.importacaoFPRE()?.filial;
+      if(!filial){aguardaFilial=true;return 'Para qual filial? Digite só o número da filial.';}
+      if((numero&&numero.length>5)||!filialValida(filial))return mensagens['filial-invalida'];
+      abrir(filial);
+      return 'Digite o PIN na janela para gerar o código. Não digite o PIN aqui na conversa.';
+    }
+    if(/\bpin\b/.test(q))return 'O PIN é a senha da filial. Só o administrador pode cadastrar ou trocar no Validade.';
+    return anterior.call(this,texto);
+  };
+  // V375: se um segredo for colado no chat por engano, não o exiba na conversa.
+  const perguntar=chat.perguntar;
+  chat.perguntar=function(texto){
+    const t=String(texto??'');
+    if(ocultar(t))return perguntar.call(this,'Onde digito o PIN?');
+    return perguntar.call(this,texto);
+  };
+  if(window.v270Gabriel)window.v270Gabriel.responder=chat.responder;
 })();
 </script>
 </body>
