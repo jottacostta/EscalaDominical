@@ -179,6 +179,31 @@ test('5×2 protege o mesmo cargo e horário na Padaria e nos demais setores',()=
 
 
 
+test('5×2 não acumula folgas em horário de equipe pequena, mesmo com cargos diferentes',()=>{
+  const plano=escalaTesteCobertura('PADARIA','Padeiro',c=>{
+    c.equipe.forEach((f,i)=>Object.assign(f,{horario:[0,2,4].includes(i)?'06:00-14:20':i%2?'14:00-22:20':'07:00-15:20',
+      turno:i%2?'FECHAMENTO':'ABERTURA',cargo:i===0?'Padeiro':i===2?'Confeiteiro':i===4?'Auxiliar de padaria':f.cargo}));
+  });
+  assert.ok(plano.auditoria.ok,JSON.stringify(plano.auditoria.erros));
+  const apertos=Object.entries(plano.designadas).filter(([,ids])=>ids.filter(i=>[0,2,4].includes(i)).length>1);
+  assert.deepEqual(apertos.map(([d])=>d),[],'sem sobrepor folgas no grupo de três da abertura às 06:00');
+});
+
+test('5×2 preserva folgas fixas e avisa só quando a faixa perde mais da metade',()=>{
+  for(const ids of [[0,2,4],[0,2,4,6]]){
+    const plano=escalaTesteCobertura('AÇOUGUE','Açougueiro',c=>{
+      c.equipe.forEach((f,i)=>Object.assign(f,{horario:ids.includes(i)?'06:00-14:20':i%2?'14:00-22:20':'07:00-15:20',
+        turno:i%2?'FECHAMENTO':'ABERTURA',cargo:'Cargo fictício '+i}));
+      for(const i of [0,2])Object.assign(c.equipe[i],{folgaFixa:1,folgaPendente:false});
+    });
+    const d='2027-01-11',alerta=plano.auditoria.avisos.filter(m=>m.includes(d)&&m.includes('horário abertura · 06:00'));
+    assert.ok(plano.auditoria.ok,JSON.stringify(plano.auditoria.erros));
+    assert.ok(plano.designadas[d].includes(0)&&plano.designadas[d].includes(2),'preserva as folgas fixas');
+    if(ids.length===3)assert.ok(alerta.some(m=>m.includes('só 1 de 3')));
+    else assert.equal(alerta.length,0,'dois descansos cabem quando a faixa tem quatro pessoas');
+  }
+});
+
 test('5×2 avisa quando folgas fixas deixam um cargo sem cobertura, sem mudar as folgas',()=>{
   const plano=escalaTesteCobertura('PADARIA','Padeiro',c=>{
     for(const i of [0,2])Object.assign(c.equipe[i],{folgaFixa:1,folgaPendente:false});
