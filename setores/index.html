@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V375</title>
+<title>Escala de Setores — V376</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V376 [ChatGPT] — DIAS SEGUIDOS: a conformidade usa a conferência do 5×2 e mostra a exceção de 6 dias só quando o 6+3 foi confirmado.
 V375 [ChatGPT] — CÓDIGO NO GABRIEL: PIN de seis números na janela, código de uso único após atualização do servidor e sessão preservada no aparelho.
 V374 [ChatGPT] — SÓ 5×2 NO SETORES: geração oficial sem ensaio separado, divisão dinâmica do domingo por cargo e turno e segunda folga fixa opcional. Os históricos antigos continuam abrindo.
        Com três pessoas aptas no mesmo cargo, planeja as duplas do domingo sem concentrar as folgas.
@@ -3157,7 +3158,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V375 · Código da filial no Gabriel</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V376 · Conferência dos dias seguidos</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -7055,8 +7056,25 @@ function conformidadeMesSet(mes,ano,bal){
   const semDsr=[];
   doms.filter(d=>d!==bal).forEach(d=>(trabalhoDomingo[d]||[]).forEach(i=>{ const tem=Object.values(descansosDomingo||{}).flat().some(x=>x.i===i&&x.origem===d); if(!tem && Number(equipe[i].folgaFixa)!==6) semDsr.push(`${equipe[i].nome} (${String(d).padStart(2,'0')})${ehLiderDoDomingo(d,i)?' — liderança':''}`); }));
   itens.push(semDsr.length?{st:'bad',t:'Folga semanal de quem trabalha no domingo',d:`Sem folga lançada: ${semDsr.slice(0,6).join(', ')}${semDsr.length>6?` (+${semDsr.length-6})`:''}.`}:{st:'ok',t:'Folga semanal de quem trabalha no domingo',d:'Todo mundo que trabalha no domingo tem um dia de folga na mesma semana.'});
-  let seis=[]; try{ seis=[...new Set((auditarProtecao6x1(trabalhoDomingo)||[]).map(e=>e.split(':')[0]))]; }catch(e){}
-  itens.push(seis.length?{st:'bad',t:'No máximo 6 dias seguidos de trabalho',d:`7 dias seguidos sem folga: ${seis.join(', ')}. Folga depois do 7º dia gera pagamento em dobro (OJ 410 do TST).`}:{st:'ok',t:'No máximo 6 dias seguidos de trabalho',d:'Ninguém chega a 7 dias seguidos de trabalho (inclui a virada do mês).'});
+  // V376: o painel exibe a decisão do motor oficial, inclusive quando ele recusa o plano.
+  const motor=window.motor5x2,plano=motor?.plano?.(),auditoria=plano?.auditoria||motor?.estado?.()?.auditoria;
+  const nomesSeguidos=[...new Set((auditoria?.erros||[]).flatMap(m=>{
+    const nome=String(m).match(/^(.+): \d+ dias seguidos na fronteira \d{4}-\d{2}-\d{2} \(máximo \d+\)\.$/)?.[1];
+    return nome?[nome]:[];
+  }))];
+  const tituloSeguidos='No máximo 5 dias seguidos de trabalho';
+  if(nomesSeguidos.length){
+    const nomes=nomesSeguidos.slice(0,6).join(', '),mais=nomesSeguidos.length>6?` (+${nomesSeguidos.length-6})`:'';
+    itens.push({st:'bad',t:tituloSeguidos,d:`Mais de 5 dias seguidos: ${nomes}${mais}.`});
+  }else if(!plano||auditoria?.ok!==true){
+    itens.push({st:'warn',t:tituloSeguidos,d:auditoria?.ok===false
+      ?'O motor não aprovou a escala. Revise os avisos e gere novamente.'
+      :'Gere a escala para conferir os dias seguidos.'});
+  }else{
+    itens.push({st:'ok',t:tituloSeguidos,d:plano.compensacoes6x3?.length
+      ?'Ninguém passa de 5 dias seguidos. Quem está no 6+3 confirmado trabalha 6 e depois folga 3.'
+      :'Ninguém trabalha mais de 5 dias seguidos.'});
+  }
   // liderança
   const semLid=doms.filter(d=>d!==bal).filter(d=>validarLiderancaManualDomingo(d).length);   // V187: só conflitos (liderança é opcional)
   const semLider=domingosSemLideranca();
