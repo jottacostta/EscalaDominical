@@ -88,13 +88,22 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     assert.equal(motivo.depois,true);
     assert.match(limpo(motivo.t),/Carlos Simulado.*folga fixa/i);
 
-    // 5. IA inventa (hora não escrita, cargo fora da equipe, pessoa não escrita, pedido de mudança) → resposta local de sempre.
+    // 5a. Filtro inventado é apagado e o resto é aproveitado (resposta mais ampla, nunca dado falso).
+    proxima={assunto:'cobertura',dia:22,cargo:'Padeiro',turno:'abertura',hora:'07:00'};   // 07:00 não está escrito
+    const semHora=await responder(buraco);
+    assert.match(limpo(semHora.t),/Entendi assim: “Faltou padeiro na abertura no dia 22\?”/);
+    proxima={assunto:'motivo_folga',pessoa:'Carlos Simulado',dia:22,cargo:'Padeiro'};   // cargo não escrito
+    const semCargo=await responder('O Carlos Simulado não trabalhou dia 22, qual a razão?');
+    assert.match(limpo(semCargo.t),/Entendi assim: “Por que Carlos Simulado folgou no dia 22\?”/);
+    proxima={assunto:'cobertura',dia:23,cargo:'Padeiro',turno:'fechamento'};
+    const fechamento=await responder('Ficou alguém sozinho no fechamento dia 23?');
+    assert.match(limpo(fechamento.t),/Entendi assim: “Faltou gente no fechamento no dia 23\?”/);
+    // 5b. Descarta tudo → resposta local de sempre.
     for(const inventado of [
-      {assunto:'cobertura',dia:22,cargo:'Padeiro',turno:'abertura',hora:'06:00'},
-      {assunto:'cobertura',dia:22,cargo:'Confeiteiro'},
-      {assunto:'motivo_folga',pessoa:'Renata Simulada',dia:22},
       {assunto:'cobertura',dia:22,mudar:true},
-      {assunto:'cobertura',dia:21},
+      {assunto:'nao_entendi',dia:22},
+      {assunto:'cobertura',dia:21,cargo:'Confeiteiro',hora:'05:00'},   // nada sobra
+      {assunto:'cobertura',dia:'22'},                                    // tipo errado
     ]){
       proxima=inventado;
       const r=await responder(buraco);
@@ -103,8 +112,9 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     }
     // validação pura
     const v=(s,q)=>p.evaluate(([s,q])=>window.v381GabrielIA.validar(s,['Padeiro','Auxiliar de padaria'],q),[s,q]);
-    assert.equal(await v({...vazio,assunto:'cobertura',extra:1},'faltou?'),null,'chave a mais');
-    assert.equal(await v({...vazio,assunto:'cobertura',turno:'fechamento'},'teve buraco dia 22?'),null,'turno sem sinal');
+    assert.equal(await v({...vazio,assunto:'cobertura',extra:1,dia:22},'faltou dia 22?'),null,'chave a mais');
+    assert.equal((await v({...vazio,assunto:'cobertura',turno:'fechamento',dia:22},'teve buraco dia 22?')).turno,'','turno sem sinal é apagado');
+    assert.equal((await v({...vazio,assunto:'motivo_folga',pessoa:'Renata Simulada',dia:22},'por que ele folgou dia 22?')).pessoa,'','pessoa não escrita é apagada');
     assert.ok(await v({...vazio,assunto:'cobertura',cargo:'Auxiliar de padaria',hora:'14:00'},'faltou auxiliares às 14h?'));
 
     // 6. Frases que não chamam a IA: pedido de mudança e pergunta comum.

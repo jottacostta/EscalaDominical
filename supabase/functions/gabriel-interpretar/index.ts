@@ -11,7 +11,7 @@ const PC_URL = (Deno.env.get("GABRIEL_PC_URL") ?? "").replace(/\/+$/, "");
 const PC_SEGREDO = Deno.env.get("GABRIEL_PC_SEGREDO") ?? "";
 const SUPA_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const CARGO = /^[\p{L}\p{N} .\-/()º°ª]{1,60}$/u;
-const ESPERA_MS = 28000;
+const ESPERA_MS = 38000; // a ponte do PC desiste aos 35 s; o app espera até 42 s
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",

@@ -15297,7 +15297,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   }
   function perguntar(t){ t=String(t||'').trim(); if(!t) return; let r; try{ r=(window.v265Chat.responder||responder)(t); }catch(e){ console.warn('[V265]',e); r='Ops, não consegui responder essa agora. Tente de novo.'; }   // V270: passa pela camada Gabriel
     if(r&&typeof r.then==='function'){   // V381: resposta que chega depois (ajuda da IA do PC): mostra o aviso e troca quando chegar
-      const msg={de:'bot',t:'🔎 Vou pensar melhor nessa pergunta. Pode levar até 30 segundos.'};
+      const msg={de:'bot',t:'🔎 Vou pensar melhor nessa pergunta. Pode levar até 40 segundos.'};
       conversa.push({de:'eu',t},msg); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar();
       Promise.resolve(r).then(x=>{ msg.t=typeof x==='string'&&x?x:'Ops, não consegui responder essa agora. Tente de novo.'; },()=>{ msg.t='Ops, não consegui responder essa agora. Tente de novo.'; }).then(desenhar);
       return r; }
@@ -20147,7 +20147,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   if(!chat||!v||typeof v.auditar!=='function'||typeof v.anterior!=='function'||!I)return;
   const FUNCAO='https://hyptbwebjoqfcjzobuoy.supabase.co/functions/v1/gabriel-interpretar';
   const CHAVE='sb_publishable_FCkgV3Axtnp6WMygwb9eeg_g7EoOLFO';
-  const ESPERA_MS=32000, PAUSA_MS=120000;
+  const ESPERA_MS=42000, PAUSA_MS=120000;   // o PC leva ~15–25 s por pergunta; a ponte desiste aos 35 s e a função aos 38 s
   const norm=x=>String(x??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
   const CARGO=/^[\p{L}\p{N} .\-/()º°ª]{1,60}$/u;
   // Só frases com jeito de investigação: para elas as camadas antigas respondem outra coisa (ex.: os domingos da pessoa).
@@ -20175,34 +20175,33 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
       &&!!ultimaEscala&&cargosDaEquipe().length>0;
   }
 
-  // Confere o que a IA devolveu. Qualquer campo inventado (que não está na frase ou na equipe) descarta tudo.
+  // Confere o que a IA devolveu.
+  // - Formato errado, assunto fora da lista ou pedido de mudança: descarta tudo (resposta local).
+  // - Filtro inventado (cargo fora da equipe ou não escrito, dia/hora/pessoa que não estão na frase, turno sem palavra que o indique):
+  //   apaga só esse filtro. Tirar um filtro deixa a resposta mais ampla, nunca mostra dado falso.
+  // - Se não sobrar nenhum filtro, descarta (a pergunta ficaria vaga demais).
   function validar(s,cargos,texto){
     const chaves=['assunto','pessoa','dia','cargo','turno','hora','mudar'];
     if(!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).length!==chaves.length||!chaves.every(k=>k in s))return null;
     if(!['cobertura','motivo_folga'].includes(s.assunto)||s.mudar!==false)return null;
+    if(!Number.isInteger(s.dia)||typeof s.hora!=='string'||typeof s.cargo!=='string'||typeof s.turno!=='string'||typeof s.pessoa!=='string')return null;
     const q=norm(texto), nums=(q.match(/\d+/g)||[]).map(Number);
-    if(!Number.isInteger(s.dia)||s.dia<0||s.dia>31||(s.dia&&!nums.includes(s.dia)))return null;
-    let hora='';
-    if(s.hora!==''){
-      const m=String(s.hora).match(/^([01]\d|2[0-3]):([0-5]\d)$/);
-      if(!m||!new RegExp('\\b0?'+Number(m[1])+'\\s*(?:h|:|horas?\\b)').test(q))return null;
-      hora=m[1]+':'+m[2];
-    }
-    let cargo='';
-    if(s.cargo!==''){
-      cargo=cargos.find(c=>norm(c)===norm(s.cargo))||'';
-      const raiz=norm(cargo).replace(/[^a-z ]/g,' ').split(' ').sort((a,b)=>b.length-a.length)[0]?.slice(0,5)||'';
-      if(!cargo||raiz.length<3||!q.includes(raiz))return null;
-    }
-    if(!['','abertura','fechamento','noturno'].includes(s.turno)||(s.turno&&!SINAL_TURNO[s.turno].test(q)))return null;
-    const pessoa=typeof s.pessoa==='string'?s.pessoa.trim():null;
-    if(pessoa===null||pessoa.length>60||(pessoa&&(pessoa.length<2||!q.includes(norm(pessoa)))))return null;
-    return {assunto:s.assunto,dia:s.dia,cargo,turno:s.turno,hora,pessoa};
+    const dia=s.dia>=1&&s.dia<=31&&nums.includes(s.dia)?s.dia:0;
+    const m=s.hora.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+    const hora=m&&new RegExp('\\b0?'+Number(m[1])+'\\s*(?:h|:|horas?\\b)').test(q)?m[1]+':'+m[2]:'';
+    let cargo=cargos.find(c=>norm(c)===norm(s.cargo))||'';
+    const raiz=norm(cargo).replace(/[^a-z ]/g,' ').split(' ').sort((a,b)=>b.length-a.length)[0]?.slice(0,5)||'';
+    if(!cargo||raiz.length<3||!q.includes(raiz))cargo='';
+    const turno=SINAL_TURNO[s.turno]?.test(q)?s.turno:'';
+    let pessoa=s.pessoa.trim();
+    if(pessoa.length<2||pessoa.length>60||!q.includes(norm(pessoa)))pessoa='';
+    if(!dia&&!hora&&!cargo&&!turno&&!pessoa)return null;
+    return {assunto:s.assunto,dia,cargo,turno,hora,pessoa};
   }
   // Reescreve no formato que o V379 entende.
   function reescrever(f){
     f={...f,cargo:String(f.cargo||'').toLocaleLowerCase('pt-BR')};
-    const turno=f.turno?' na '+f.turno:'', hora=f.hora?' às '+f.hora:'', dia=f.dia?' no dia '+f.dia:'';
+    const turno=f.turno?(f.turno==='abertura'?' na ':' no ')+f.turno:'', hora=f.hora?' às '+f.hora:'', dia=f.dia?' no dia '+f.dia:'';
     if(f.assunto==='cobertura')return 'Faltou '+(f.cargo||'gente')+turno+hora+dia+'?';
     if(f.pessoa)return 'Por que '+f.pessoa+' folgou'+dia+'?';
     if(f.cargo)return 'Por que os '+f.cargo+' folgaram'+turno+hora+dia+'?';
