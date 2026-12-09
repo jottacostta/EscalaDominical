@@ -140,7 +140,13 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     await entrada.fill(buraco);
     await entrada.press('Enter');
     await p.locator('#v265Msgs .bot').filter({hasText:'Vou pensar melhor nessa pergunta'}).waitFor({state:'visible'});
-    await p.locator('#v265Msgs .bot').filter({hasText:'Entendi assim'}).waitFor({state:'visible',timeout:5000});
+    // V382 [Claude]: no GitHub (Linux) os 5 s não bastaram uma vez; espera até 15 s e, se falhar, mostra o que havia na tela.
+    try{ await p.locator('#v265Msgs .bot').filter({hasText:'Entendi assim'}).waitFor({state:'visible',timeout:15000}); }
+    catch(e){
+      const tela=await p.evaluate(()=>({chatAberto:!document.querySelector('.v265-chat')?.hidden,
+        msgs:[...document.querySelectorAll('#v265Msgs .bot')].slice(-3).map(x=>x.textContent.replace(/\s+/g,' ').slice(0,160))}));
+      throw new Error('a resposta da IA não apareceu na tela: '+JSON.stringify({...tela,pedidos:pedidos.length,ultimo:pedidos.at(-1)?.corpo}));
+    }
     assert.equal(await p.locator('#v265Msgs .bot').filter({hasText:'Vou pensar melhor nessa pergunta'}).count(),0);
 
     assert.equal(await estado(),antes,'nada muda na equipe, na escala nem no plano');
