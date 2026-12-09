@@ -20262,5 +20262,52 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   window.v381GabrielIA={validar,reescrever,podeTentar};   // para os testes
 })();
 </script>
+<script>
+/* ═════ V382 [Claude] — 🙋 “NÃO ERA ISSO? ME ENSINE” ═════
+   Pedido do dono (09/12/2026): treinar o Gabriel com frases reais. Embaixo de cada resposta do Gabriel, quem entrou com o
+   código do setor pode mandar a frase e, se quiser, o que queria saber. ANTES de sair do aparelho, nomes da equipe viram
+   [pessoa] e matrículas viram [matrícula]. Vai para gabriel_ensinar (Supabase). Sem internet, fica numa fila e vai depois.
+   O dono lê a lista com o Claude, que ensina frases novas às regras e exemplos ao Qwen. Nada muda na escala. */
+(function(){
+  'use strict';
+  const LIGA=new Set(['de','da','do','das','dos','e','di','du','del','della','van','von']);
+  const baseCh=ch=>{ const b=ch.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); return b.length===1?b:ch.toLowerCase().slice(0,1)||' '; };
+  const semAcento=s=>Array.from(String(s)).map(baseCh).join('');
+  const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  function tirarHtml(t){
+    return String(t??'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+      .replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
+  }
+  function pessoas(){
+    const todas=[].concat(typeof todasEquipes!=='undefined'&&Array.isArray(todasEquipes)?todasEquipes:[],typeof equipe!=='undefined'&&Array.isArray(equipe)?equipe:[]);
+    const nomes=new Set(), mats=new Set();
+    todas.forEach(f=>{
+      const n=semAcento(String(f?.nome||'')).replace(/[^\p{L}\p{N}' -]/gu,' ').replace(/\s+/g,' ').trim();
+      if(n.length>=3){ nomes.add(n); n.split(' ').forEach(x=>{ if(x.length>=3&&!LIGA.has(x)) nomes.add(x); }); }
+      const m=String(f?.matricula??'').trim(); if(/^\d{3,}$/.test(m)) mats.add(m);
+    });
+    return {nomes:[...nomes].sort((a,b)=>b.length-a.length), mats:[...mats].sort((a,b)=>b.length-a.length)};
+  }
+  // Troca cada ocorrência (palavra inteira, sem olhar acento nem maiúscula) mantendo o resto do texto como foi escrito.
+  function trocar(texto,alvos,por){
+    let t=Array.from(texto);
+    for(const a of alvos){
+      const re=new RegExp('(?<![\\p{L}\\p{N}])'+escRe(a).replace(/ /g,'\\s+')+'(?![\\p{L}\\p{N}])','gu');
+      const base=t.map(baseCh).join(''), achados=[];
+      let x; while((x=re.exec(base))) achados.push([x.index,x[0].length]);
+      for(let k=achados.length-1;k>=0;k--){ const [i,n]=achados[k]; t.splice(i,n,...Array.from(por)); }
+    }
+    return t.join('');
+  }
+  function mascarar(texto){
+    const {nomes,mats}=pessoas();
+    let t=tirarHtml(texto);
+    t=trocar(t,nomes,'\u0000');   // marca primeiro: “[pessoa]” não pode ser confundido com um nome depois
+    t=trocar(t,mats,'\u0001');
+    return t.replace(/\u0000/g,'[pessoa]').replace(/\u0001/g,'[matrícula]').replace(/\s+/g,' ').trim();
+  }
+  window.v382Ensinar={mascarar};
+})();
+</script>
 </body>
 </html>
