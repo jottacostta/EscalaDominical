@@ -21,8 +21,10 @@ V382 [Claude] — FOLGA CASADA SÓ EM ÚLTIMO CASO (pedido do dono, 09/12/2026):
        mas ela não funcionava (custoCombinacao recebia as datas novas como Date e dataDe() as descartava, então 16+17 passava por "separada"). Agora conta certo
        e também evita colar a folga nova no domingo de folga ou no feriado de folga (inclusive na segunda passada, redistribuirTurnos). A operação continua
        mandando: se separar deixar a loja descoberta, junta como último recurso. Conformidade: a "Folga semanal de quem trabalha no domingo" passa a contar as
-       folgas que o motor 5×2 distribuiu (antes acusava "Sem folga lançada" para quem não tem folga fixa). Teste: testes/folgas-separadas-v382.test.cjs.
-       Dezembro/2026 com 14 pessoas sem folga fixa: casadas seg–sáb 22→9 (as 9 encostam no Natal) e coladas no domingo 11→3; cobertura igual. Assinado: Claude.
+       folgas que o motor 5×2 distribuiu (antes acusava "Sem folga lançada" para quem não tem folga fixa). DSR NO FERIADO (pedido do dono): a folga semanal
+       pode cair no feriado e, se cair, vale como DSR — o feriado de folga passa a ser 1 das folgas da semana (antes, V321/V201, era descanso a mais).
+       O domingo de folga já contava (V303). Teste: testes/folgas-separadas-v382.test.cjs; rodar.js (abril/2027) segue a regra nova no Setores.
+       Dezembro/2026 com 14 pessoas sem folga fixa: casadas seg–sáb 22→0 e coladas no domingo 11→0; cobertura igual. Assinado: Claude.
 V381 [Claude] — GABRIEL PEDE AJUDA À IA DO PC: quando o Gabriel não entende uma pergunta sobre folga ou falta de gente, e o aparelho já entrou com o código do setor,
        ele pede a uma inteligência artificial (Qwen, no PC do dono, pela função gabriel-interpretar do Supabase) só para entender a frase. O app confere o que veio,
        reescreve a pergunta do jeito que o Gabriel já sabe responder e mostra “Entendi assim: …”. A resposta continua vindo da escala aberta.
@@ -17818,7 +17820,7 @@ function domingosQuantidadeForaDoSugerido(){
   }
   const alvoSemana=(i,sem,cct)=>cct?1:Math.max(0,parametros('5x2').descansos-(domingoDeFolga(i,sem)?1:0));
   // V303: a folga compensatória do feriado é folga a mais; não conta como descanso da semana.
-  // V321/V201: feriado (seg–sáb) em que a pessoa não trabalha — é descanso a mais, não conta nas 2 folgas da semana.
+  // V321/V201: feriado (seg–sáb) em que a pessoa não trabalha. V382 (pedido do dono): se a folga semanal cair nele, vale como DSR (é 1 das folgas da semana).
   function feriadoDeFolga(i,dt){
     const m=dataHojeMes(),fer=feriadosAtuais(),tf=trabalhoFeriadoAtual();
     return !!(m&&dt.getMonth()===m.mes&&dt.getFullYear()===m.ano&&fer[dt.getDate()]&&!(tf[dt.getDate()]||[]).map(Number).includes(Number(i)));
@@ -18221,8 +18223,9 @@ function domingosQuantidadeForaDoSugerido(){
         // Preferimos duas folgas em dias diferentes; só juntamos quando não há outra combinação válida.
         if(faltouFixa||(selecionadas.size!==alvo&&!herdada)){
           selecionadas=new Set();
-          const existentes=sem.filter(dt=>dt.getDay()>=1&&dt.getDay()<=6&&dataGerenciada(dt)&&descansoExistente(i,dt)&&!ehCompensatoria(i,dt)&&!feriadoDeFolga(i,dt)).sort((a,b)=>pontuar(i,b,carga,pessoaDesignadas)-pontuar(i,a,carga,pessoaDesignadas));   // V321/V201: o feriado de folga é descanso a mais (Lei 605, art. 1º), não é 1 das 2 folgas da semana
+          const existentes=sem.filter(dt=>dt.getDay()>=1&&dt.getDay()<=6&&dataGerenciada(dt)&&descansoExistente(i,dt)&&!ehCompensatoria(i,dt)).sort((a,b)=>pontuar(i,b,carga,pessoaDesignadas)-pontuar(i,a,carga,pessoaDesignadas));   // V382 (pedido do dono, 09/12/2026): a folga semanal (DSR) pode cair no feriado; se cair, vale como DSR (antes, V321/V201: feriado era descanso a mais)
           existentes.filter(dt=>folgaDuplaNaData(f,dt)).forEach(dt=>selecionadas.add(dataKey(dt)));
+          existentes.filter(dt=>feriadoDeFolga(i,dt)&&!selecionadas.has(dataKey(dt))).slice(0,Math.max(0,alvo-selecionadas.size)).forEach(dt=>selecionadas.add(dataKey(dt)));   // V382: o feriado de folga entra antes como DSR
           existentes.filter(dt=>!selecionadas.has(dataKey(dt))).slice(0,Math.max(0,alvo-selecionadas.size)).forEach(dt=>selecionadas.add(dataKey(dt)));
           const escolha=escolherFolgas(i,sem,selecionadas,alvo,pessoaDesignadas,carga);
           if(!escolha)erros.push(`${f?.nome||'Pessoa '+(i+1)}: não encontrei ${cctMensal?'uma':'duas'} folga(s) possíveis na semana de ${inicio}.`);

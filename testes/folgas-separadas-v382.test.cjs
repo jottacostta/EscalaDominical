@@ -43,10 +43,17 @@ test('V382: folga casada só em último caso e Conformidade sem alarme falso',as
       for(let d=1;d<=31;d++){const dt=new Date(2026,11,d);if(dt.getDay()===0||fer[d])continue;
         for(const t of ['ABERTURA','FECHAMENTO'])if(equipe.filter((f,i)=>String(f.turno).toUpperCase()===t&&statusDiaSet(i,dt,11,2026,bal)==='trab').length<=1)turnoFraco++;}
       const item=conformidadeMesSet(11,2026,bal).itens.find(x=>/Folga semanal/.test(x.t));
-      return {casadas,comDomingo,turnoFraco,auditoria:window.motor5x2.plano().auditoria.ok,conformidade:item.st+' — '+item.d};
+      // Pedido do dono (09/12/2026): a folga semanal (DSR) pode cair no feriado; quem folga o Natal tem o dia 25 como uma das folgas da semana.
+      const plano=window.motor5x2.plano(),natalForaDaSemana=[];
+      equipe.forEach((f,i)=>{ if(statusDiaSet(i,new Date(2026,11,25),11,2026,bal)!=='ffol')return;
+        const w=(plano.pessoas[String(i)]?.semanas||[]).find(x=>x.inicio==='2026-12-21');
+        // (uma folga além do alvo só entra se a pessoa passaria de 5 dias seguidos — regra V303)
+        if(!w||!w.folgas.includes('2026-12-25')||w.folgas.length>w.alvo+1)natalForaDaSemana.push(f.nome+' '+(w?w.folgas.join('+')+' (alvo '+w.alvo+')':'sem semana')); });
+      return {casadas,comDomingo,turnoFraco,natalForaDaSemana,auditoria:plano.auditoria.ok,conformidade:item.st+' — '+item.d};
     });
     assert.deepEqual(r.casadas,[],'duas folgas seguidas de segunda a sábado (longe de feriado): '+r.casadas.join(', '));
     assert.ok(r.comDomingo.length<=3,'folga colada no domingo de folga demais ('+r.comDomingo.length+'): '+r.comDomingo.join(', '));
+    assert.deepEqual(r.natalForaDaSemana,[],'o Natal de folga é a folga semanal (DSR) e não gera folga a mais');
     assert.equal(r.turnoFraco,0,'a operação vem primeiro: nenhum turno fica com 1 pessoa ou menos');
     assert.ok(r.auditoria,'a auditoria do motor 5×2 aprova o plano');
     assert.match(r.conformidade,/^ok — /,'Conformidade não acusa "Sem folga lançada" para quem tem folga do motor: '+r.conformidade);
