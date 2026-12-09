@@ -1,0 +1,55 @@
+'use strict';
+// V382 [Claude] — Folga casada só em último caso: o motor 5×2 separa as duas folgas da semana e não cola a folga no domingo
+// de folga quando a operação permite; a Conformidade conta as folgas que o motor distribuiu. Dados fictícios.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+
+const CAB='Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo;SetorEmprestimo;SegundaFolgaFixa';
+
+test('V382: folga casada só em último caso e Conformidade sem alarme falso',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const p=await b.newPage({viewport:{width:430,height:860}});
+    const erros=[];
+    p.on('pageerror',e=>erros.push(e.message));
+    await p.route('https://**',r=>r.abort());
+    await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
+    await p.locator('[data-home-setor="Padaria"]').click();
+    await p.locator('.is-abrir:visible').first().click();
+    // 14 pessoas sem folga fixa ("AUTO"): o motor 5×2 escolhe todas as folgas.
+    const linhas=[CAB];
+    for(let k=0;k<14;k++)linhas.push(`${101+k};Pessoa ${String.fromCharCode(65+k)} Simulada;${k%2?'14:00-22:20':'06:00-14:20'};Padeiro;${k%2?'Fechamento':'Abertura'};Padaria;;AUTO;A;;;;1;;`);
+    await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Padaria.txt',mimeType:'text/plain',buffer:Buffer.from(linhas.join('\n'))});
+    await p.waitForFunction(()=>equipe.length===14);
+    await p.evaluate(()=>{document.getElementById('mes').value='11';document.getElementById('ano').value='2026';gerarSetoresCore();});
+    await p.waitForFunction(()=>ultimaEscala?.mes===11&&window.motor5x2.plano()?.auditoria,null,{timeout:90000});
+
+    const r=await p.evaluate(()=>{
+      const bal=balancoDoMes(2026,11),fer=feriados(2026,11),casadas=[],comDomingo=[];
+      let turnoFraco=0;
+      equipe.forEach((f,i)=>{
+        const folga=d=>!['trab','dom','ftrab','bal'].includes(statusDiaSet(i,new Date(2026,11,d),11,2026,bal));
+        for(let d=1;d<31;d++){
+          if(!folga(d)||!folga(d+1))continue;
+          const domingo=[d,d+1].some(x=>new Date(2026,11,x).getDay()===0);
+          if(domingo)comDomingo.push(f.nome+' '+d+'-'+(d+1));
+          else if(!fer[d]&&!fer[d+1])casadas.push(f.nome+' '+d+'-'+(d+1));   // perto do feriado a loja pode não ter outra saída
+        }
+      });
+      for(let d=1;d<=31;d++){const dt=new Date(2026,11,d);if(dt.getDay()===0||fer[d])continue;
+        for(const t of ['ABERTURA','FECHAMENTO'])if(equipe.filter((f,i)=>String(f.turno).toUpperCase()===t&&statusDiaSet(i,dt,11,2026,bal)==='trab').length<=1)turnoFraco++;}
+      const item=conformidadeMesSet(11,2026,bal).itens.find(x=>/Folga semanal/.test(x.t));
+      return {casadas,comDomingo,turnoFraco,auditoria:window.motor5x2.plano().auditoria.ok,conformidade:item.st+' — '+item.d};
+    });
+    assert.deepEqual(r.casadas,[],'duas folgas seguidas de segunda a sábado (longe de feriado): '+r.casadas.join(', '));
+    assert.ok(r.comDomingo.length<=3,'folga colada no domingo de folga demais ('+r.comDomingo.length+'): '+r.comDomingo.join(', '));
+    assert.equal(r.turnoFraco,0,'a operação vem primeiro: nenhum turno fica com 1 pessoa ou menos');
+    assert.ok(r.auditoria,'a auditoria do motor 5×2 aprova o plano');
+    assert.match(r.conformidade,/^ok — /,'Conformidade não acusa "Sem folga lançada" para quem tem folga do motor: '+r.conformidade);
+    assert.deepEqual(erros,[]);
+  }finally{await b.close();}
+});

@@ -13,10 +13,16 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V381</title>
+<title>Escala de Setores — V382</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V382 [Claude] — FOLGA CASADA SÓ EM ÚLTIMO CASO (pedido do dono, 09/12/2026): o motor 5×2 tinha uma regra para não pôr as duas folgas da semana em dias seguidos,
+       mas ela não funcionava (custoCombinacao recebia as datas novas como Date e dataDe() as descartava, então 16+17 passava por "separada"). Agora conta certo
+       e também evita colar a folga nova no domingo de folga ou no feriado de folga (inclusive na segunda passada, redistribuirTurnos). A operação continua
+       mandando: se separar deixar a loja descoberta, junta como último recurso. Conformidade: a "Folga semanal de quem trabalha no domingo" passa a contar as
+       folgas que o motor 5×2 distribuiu (antes acusava "Sem folga lançada" para quem não tem folga fixa). Teste: testes/folgas-separadas-v382.test.cjs.
+       Dezembro/2026 com 14 pessoas sem folga fixa: casadas seg–sáb 22→9 (as 9 encostam no Natal) e coladas no domingo 11→3; cobertura igual. Assinado: Claude.
 V381 [Claude] — GABRIEL PEDE AJUDA À IA DO PC: quando o Gabriel não entende uma pergunta sobre folga ou falta de gente, e o aparelho já entrou com o código do setor,
        ele pede a uma inteligência artificial (Qwen, no PC do dono, pela função gabriel-interpretar do Supabase) só para entender a frase. O app confere o que veio,
        reescreve a pergunta do jeito que o Gabriel já sabe responder e mostra “Entendi assim: …”. A resposta continua vindo da escala aberta.
@@ -3166,7 +3172,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V381 · Gabriel pede ajuda à IA do PC</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V382 · Folga casada só em último caso</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -7087,7 +7093,11 @@ function conformidadeMesSet(mes,ano,bal){
   itens.push(tres.length?{st:'bad',t:'No máximo 2 domingos seguidos',d:`3 domingos seguidos: ${tres.join(', ')}.`}:{st:'ok',t:'No máximo 2 domingos seguidos',d:'Ninguém trabalha 3 domingos em sequência (conta o histórico do mês anterior).'});
   itens.push(tres.length?{st:'bad',t:'Folga no domingo a cada 3 semanas',d:'Lei 10.101/2000, art. 6º: o repouso deve cair no domingo ao menos 1 vez a cada 3 semanas.'}:{st:'ok',t:'Folga no domingo a cada 3 semanas',d:'Quem trabalha 2 domingos folga no terceiro (Lei 10.101/2000, art. 6º).'});
   const semDsr=[];
-  doms.filter(d=>d!==bal).forEach(d=>(trabalhoDomingo[d]||[]).forEach(i=>{ const tem=Object.values(descansosDomingo||{}).flat().some(x=>x.i===i&&x.origem===d); if(!tem && Number(equipe[i].folgaFixa)!==6) semDsr.push(`${equipe[i].nome} (${String(d).padStart(2,'0')})${ehLiderDoDomingo(d,i)?' — liderança':''}`); }));
+  // V382: no 5×2, quem não tem folga fixa recebe as folgas do motor (segunda a sábado antes do domingo); elas também contam.
+  const plano5x2=window.motor5x2?.plano?.();
+  const folgaDoMotor=(i,d)=>{ const fs=plano5x2?.pessoas?.[String(i)]?.folgas; if(!Array.isArray(fs)||window.escalaMotor?.motorParaData?.(chaveData(new Date(ano,mes,d)))!=='5x2') return false;
+    for(let k=1;k<=6;k++) if(fs.includes(chaveData(new Date(ano,mes,d-k)))) return true; return false; };
+  doms.filter(d=>d!==bal).forEach(d=>(trabalhoDomingo[d]||[]).forEach(i=>{ const tem=Object.values(descansosDomingo||{}).flat().some(x=>x.i===i&&x.origem===d)||folgaDoMotor(i,d); if(!tem&& Number(equipe[i].folgaFixa)!==6) semDsr.push(`${equipe[i].nome} (${String(d).padStart(2,'0')})${ehLiderDoDomingo(d,i)?' — liderança':''}`); }));
   itens.push(semDsr.length?{st:'bad',t:'Folga semanal de quem trabalha no domingo',d:`Sem folga lançada: ${semDsr.slice(0,6).join(', ')}${semDsr.length>6?` (+${semDsr.length-6})`:''}.`}:{st:'ok',t:'Folga semanal de quem trabalha no domingo',d:'Todo mundo que trabalha no domingo tem um dia de folga na mesma semana.'});
   // V376: o painel exibe a decisão do motor oficial, inclusive quando ele recusa o plano.
   const motor=window.motor5x2,plano=motor?.plano?.(),auditoria=plano?.auditoria||motor?.estado?.()?.auditoria;
@@ -17953,9 +17963,13 @@ function domingosQuantidadeForaDoSugerido(){
     return preferencia+urgencia+demanda-impactoFolga(i,dt,carga).penalidade-perto*3+(sorteio>>>0)/4294967296/1000;
   }
   function custoCombinacao(i,base,datas,carga,pessoaDesignadas){
-    const todas=[...base,...datas].map(dataDe).filter(Boolean);let adj=0;
+    // V382: as datas novas chegam como Date; antes, dataDe() as descartava e duas folgas seguidas passavam por "separadas".
+    const comoData=d=>d instanceof Date?d:dataDe(d);
+    const novas=datas.map(comoData).filter(Boolean),todas=[...base.map(comoData).filter(Boolean),...novas];let adj=0;
     for(let a=0;a<todas.length;a++)for(let b=a+1;b<todas.length;b++)if(vizinha(todas[a],todas[b]))adj++;
     for(const dt of todas){const antes=new Date(dt);antes.setDate(antes.getDate()-1);const depois=new Date(dt);depois.setDate(depois.getDate()+1);if(pessoaDesignadas.has(dataKey(antes)))adj++;if(pessoaDesignadas.has(dataKey(depois)))adj++;}
+    // V382: folga nova colada no domingo de folga ou no feriado de folga também é casada (só em último caso).
+    for(const dt of novas)for(const k of [-1,1]){const v=new Date(dt);v.setDate(v.getDate()+k);if(!todas.some(x=>dataKey(x)===dataKey(v))&&!pessoaDesignadas.has(dataKey(v))&&(descansoMemo(i,v)||feriadoDeFolga(i,v)))adj++;}
     const score=datas.reduce((n,dt)=>n+pontuar(i,dt,carga,pessoaDesignadas),0);
     const impactos=datas.map(dt=>impactoFolga(i,dt,carga));
     return {adj,score,semCobertura:impactos.reduce((n,x)=>n+x.semCobertura,0),
@@ -18005,6 +18019,9 @@ function domingosQuantidadeForaDoSugerido(){
     };
     const forte=dt=>cfg.folgaMoavi&&vendaForte(dt)?1000:0;
     const pares=ds=>ds.slice().sort().reduce((n,k,j,s)=>n+(j>0&&vizinha(dataDe(k),dataDe(s[j-1]))?1:0),0);
+    // V382: ao mover uma folga, também não pode colar no domingo de folga ou no feriado de folga.
+    const coladas=(ds,i)=>pares(ds)+ds.reduce((n,k)=>{const dt=dataDe(k);if(!dt)return n;
+      for(const s of [-1,1]){const v=new Date(dt);v.setDate(v.getDate()+s);if(!ds.includes(dataKey(v))&&(descansoMemo(i,v)||feriadoDeFolga(i,v)))n++;}return n;},0);
     for(let rodada=0;rodada<3;rodada++){
       let moveu=false;
       for(const [idx,p] of Object.entries(pessoas)){
@@ -18023,7 +18040,7 @@ function domingosQuantidadeForaDoSugerido(){
               const destino=dataKey(b),dadosB=carga[destino];
               if(!dadosB||destino===origem||todas.has(destino)||!candidatoBase(i,b,semOrigem)||window.estaDeFeriasNaData?.(i,b))continue;
               const sim=new Set(todas);sim.add(destino);
-              if(pares([...sim])>pares(p.folgas))continue;
+              if(coladas([...sim],i)>coladas(p.folgas,i))continue;
               const ini=new Date(a<b?a:b),fim=new Date(a>b?a:b);ini.setDate(ini.getDate()-6);fim.setDate(fim.getDate()+6);
               let seq=0,invalido=false;
               for(let d=new Date(ini);d<=fim;d.setDate(d.getDate()+1)){
