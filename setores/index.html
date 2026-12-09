@@ -13,10 +13,13 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V381</title>
+<title>Escala de Setores — V382</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V382 [Claude] — GABRIEL APRENDE COM VOCÊ: embaixo de cada resposta do Gabriel aparece “🙋 Não era isso? Me ensine” (só em aparelho que entrou com o código do setor).
+       A pessoa pode escrever o que queria saber (opcional). Antes de sair do aparelho, nomes da equipe viram [pessoa] e matrículas viram [matrícula].
+       Vai para private.gabriel_ensino pela função gabriel_ensinar (20 por dia, guarda 180 dias). Sem internet, fica na fila e vai depois. — Claude
 V381 [Claude] — GABRIEL PEDE AJUDA À IA DO PC: quando o Gabriel não entende uma pergunta sobre folga ou falta de gente, e o aparelho já entrou com o código do setor,
        ele pede a uma inteligência artificial (Qwen, no PC do dono, pela função gabriel-interpretar do Supabase) só para entender a frase. O app confere o que veio,
        reescreve a pergunta do jeito que o Gabriel já sabe responder e mostra “Entendi assim: …”. A resposta continua vindo da escala aberta.
@@ -3166,7 +3169,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V381 · Gabriel pede ajuda à IA do PC</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V382 · Gabriel aprende com você</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -19733,6 +19736,20 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
   window.escalaSync.tokenGabriel = tokenGabriel;   // V381
+  // V382: "Me ensine" — envia a frase (já sem nomes) para gabriel_ensinar. Nunca lança: devolve um texto curto.
+  function temCodigoGabriel(){ return !!lsGet('escala-setores-codigo-auth'); }
+  async function ensinarGabriel(d){
+    if(!navigator.onLine) return 'offline';
+    if(!temCodigoGabriel()) return 'sem-codigo';
+    try{
+      const c=await carregarSupa();
+      const {data,error}=await c.rpc('gabriel_ensinar',{p_frase:String(d?.frase||''),p_queria:String(d?.queria||''),p_resposta:String(d?.resposta||''),p_versao:String(d?.versao||'')});
+      if(error) return /fetch|network|failed/i.test(String(error.message||''))?'offline':'erro';
+      return ['ok','sem-codigo','limite','invalido'].includes(data)?data:'erro';
+    }catch(e){ return /offline|cdn|fetch|network/i.test(String(e?.message||''))?'offline':'erro'; }
+  }
+  window.escalaSync.temCodigoGabriel = temCodigoGabriel;   // V382
+  window.escalaSync.ensinarGabriel = ensinarGabriel;       // V382
 })();
 </script>
 <!-- ===== fim da camada de sincronização ===== -->
