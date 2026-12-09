@@ -26,7 +26,9 @@ V382 [Claude] — FOLGA CASADA SÓ EM ÚLTIMO CASO (pedido do dono, 09/12/2026):
        O domingo de folga já contava (V303). Na prévia, o feriado que é DSR continua clicável: trabalhar o feriado refaz as folgas 5×2.
        LIDERANÇA (pedido do dono): folga da liderança (encarregado e subencarregado) sem escolha à mão fica com o motor — "🤖 O Gabriel escolhe" —,
        sem o aviso "escolha a folga (DSR)". A escolha à mão continua valendo; a opção V373 segue forçando o automático do encarregado.
-       Teste: testes/folgas-separadas-v382.test.cjs; rodar.js (abril/2027) e lider-folgas-5x2.cjs seguem as regras novas no Setores.
+       DOMINGOS QUE FECHAM MAIS TARDE (pedido do dono): em Configurações → Horários, um calendário 🌙 para tocar no domingo em que a
+       loja fecha mais tarde — só ele ganha os horários até 23:40; os outros seguem até 20:40. Guardado no aparelho, por data.
+       Teste: testes/folgas-separadas-v382.test.cjs e domingos-mais-tarde-v382.test.cjs; rodar.js (abril/2027) e lider-folgas-5x2.cjs seguem as regras novas no Setores.
        Dezembro/2026 com 14 pessoas sem folga fixa: casadas seg–sáb 22→0 e coladas no domingo 11→0; cobertura igual. Assinado: Claude.
 V381 [Claude] — GABRIEL PEDE AJUDA À IA DO PC: quando o Gabriel não entende uma pergunta sobre folga ou falta de gente, e o aparelho já entrou com o código do setor,
        ele pede a uma inteligência artificial (Qwen, no PC do dono, pela função gabriel-interpretar do Supabase) só para entender a frase. O app confere o que veio,
@@ -3288,7 +3290,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
           </label>
           <label class="check-row" style="display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);font-size:12.5px;font-weight:700;cursor:pointer">
             <input type="checkbox" id="flagDomingoEspecial" style="width:18px;height:18px;accent-color:var(--brand)">
-            <span>☑️ Domingo especial — fechamento até 23:40</span>
+            <span>☑️ Domingo especial — fechamento até 23:40 em todos os domingos</span>
           </label>
           <label class="check-row" style="display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);font-size:12.5px;font-weight:700;cursor:pointer">
             <input type="checkbox" id="flagDomingoBalanco" disabled style="width:18px;height:18px;accent-color:var(--warn)">
@@ -3296,6 +3298,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
           </label>
         </div>
         <div id="domingoPerfilResumo" class="horarios-config-resumo" style="margin-bottom:8px"></div>
+        <div id="v382DomTarde" class="v382-dom-tarde"></div>
         <div id="horariosDomingoConfig" class="horarios-config-list"></div>
         <div class="horarios-config-actions">
           <button type="button" class="btn secondary sm" id="btnAddHorarioDomingo">➕ Adicionar horário</button>
@@ -6955,7 +6958,10 @@ function renderResumoPerfilDomingo(){
   const p=perfilHorarioDomingo;
   if(p.balanco) el.innerHTML='🟡 <b>Domingo de balanço:</b> usa a lista de horários de feriado.';
   else if(p.especial) el.innerHTML='🔵 <b>Domingo especial:</b> horários dominicais permitidos até 23:40.';
-  else el.innerHTML='🟢 <b>Domingo regular:</b> horários dominicais permitidos até 20:40.';
+  else{
+    const tarde=window.v382DomTarde?.doMes(+$('ano').value,+$('mes').value)||[];   // V382
+    el.innerHTML='🟢 <b>Domingo regular:</b> horários dominicais permitidos até 20:40.'+(tarde.length?`<br>🌙 <b>Fecham mais tarde (até 23:40):</b> ${tarde.map(k=>k.slice(8,10)+'/'+k.slice(5,7)).join(', ')}.`:'');
+  }
 }
 $('flagDomingoRegular')?.addEventListener('change',e=>sincronizarFlagsDomingo(e.target));
 $('flagDomingoEspecial')?.addEventListener('change',e=>sincronizarFlagsDomingo(e.target));
@@ -9233,6 +9239,8 @@ function perfilHorarioDomingoAtual(d){
   const bal=balancoDoMes(+$('ano').value,+$('mes').value);
   if(Number(d)===Number(bal)) return 'balanco';
   if(perfilHorarioDomingo?.especial) return 'especial';
+  // V382: domingo marcado no calendário "Domingos que fecham mais tarde" também vai até 23:40.
+  if(Number(d)>0&&window.v382DomTarde?.tem(chaveData(new Date(+$('ano').value,+$('mes').value,Number(d))))) return 'especial';
   return 'regular';
 }
 function listaHorariosDomingoParaData(d){
@@ -19852,6 +19860,80 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
 })();
 </script>
 <script>
+/* ═════ V382 [Claude] — 🌙 Calendário: domingos que fecham mais tarde ═════
+   Pedido do dono (09/12/2026): em Configurações, um calendário para tocar no domingo em que a loja vai fechar mais tarde.
+   O domingo marcado ganha os horários até 23:40 (perfil especial da V359); os outros continuam até 20:40.
+   Guardado no aparelho por data (aaaa-mm-dd). O domingo de balanço continua com os horários de feriado. */
+(function(){
+  'use strict';
+  const CH='setores.v382DomingosTarde';
+  const campo=id=>document.getElementById(id);
+  function lista(){ try{const a=JSON.parse(localStorage.getItem(CH)||'[]');return Array.isArray(a)?a.filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)):[];}catch(e){return [];} }
+  function salvar(a){ try{localStorage.setItem(CH,JSON.stringify([...new Set(a)].sort()));}catch(e){} }
+  const tem=k=>lista().includes(String(k));
+  const doMes=(ano,mes)=>{ const pre=`${ano}-${String(mes+1).padStart(2,'0')}-`; return lista().filter(k=>k.startsWith(pre)); };
+  let vista=null;   // {ano,mes} mostrado no calendário; segue o mês da escala
+  const mesEscala=()=>({ano:+campo('ano')?.value||new Date().getFullYear(),mes:+campo('mes')?.value||0});
+  function alternar(k){
+    const a=lista(), j=a.indexOf(k);
+    if(j>=0)a.splice(j,1); else a.push(k);
+    salvar(a); render();
+    try{ renderResumoPerfilDomingo(); }catch(e){}
+    try{ renderConfiguracaoHorarios(); }catch(e){}
+    try{ if(typeof renderSelecaoDomingosGeracao==='function') renderSelecaoDomingosGeracao(); }catch(e){}
+    const dm=k.slice(8,10)+'/'+k.slice(5,7);
+    window.showToast?.(j>=0?`Domingo ${dm} volta a fechar até 20:40. Gere a escala de novo.`:`Domingo ${dm} vai fechar mais tarde (até 23:40). Gere a escala de novo.`,'ok',true);
+  }
+  function render(){
+    const host=campo('v382DomTarde'); if(!host) return;
+    if(!vista) vista=mesEscala();
+    const {ano,mes}=vista, primeiro=new Date(ano,mes,1), dias=new Date(ano,mes+1,0).getDate();
+    const titulo=(t=>t.charAt(0).toUpperCase()+t.slice(1))(primeiro.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}));
+    const escala=mesEscala(), mesmo=escala.ano===ano&&escala.mes===mes;
+    let bal=0; try{ if(mesmo) bal=Number(balancoDoMes(ano,mes))||0; }catch(e){}
+    const todos=!!perfilHorarioDomingo?.especial;
+    const cel=[];
+    for(let k=0;k<primeiro.getDay();k++) cel.push('<span></span>');
+    for(let d=1;d<=dias;d++){
+      const dt=new Date(ano,mes,d);
+      if(dt.getDay()!==0){ cel.push(`<span class="v382-dia">${d}</span>`); continue; }
+      const k=chaveData(dt), dm=String(d).padStart(2,'0')+'/'+String(mes+1).padStart(2,'0');
+      if(d===bal){ cel.push(`<button type="button" class="v382-dom" disabled aria-label="Domingo ${dm} — balanço, usa os horários de feriado" title="Domingo de balanço: usa os horários de feriado">${d}<small>balanço</small></button>`); continue; }
+      const on=tem(k)||todos;
+      cel.push(`<button type="button" class="v382-dom${on?' on':''}" data-v382-dom="${k}" aria-pressed="${on}" aria-label="Domingo ${dm}"${todos?' disabled':''}>${d}<small>${on?'🌙 23:40':'20:40'}</small></button>`);
+    }
+    host.innerHTML=`<h4 style="margin:4px 0 2px">🌙 Domingos que fecham mais tarde</h4>
+      <p class="hint" style="margin:0 0 6px">${todos?'Com "Domingo especial" marcado acima, <b>todos</b> os domingos já fecham até 23:40.':'Toque no domingo em que a loja vai fechar mais tarde. Ele ganha os horários até <b>23:40</b>. Os outros domingos fecham até <b>20:40</b>. Toque de novo para desmarcar.'}</p>
+      <div class="v382-cal-topo"><button type="button" class="btn secondary sm" data-v382-nav="-1" aria-label="Mês anterior">‹</button><b>${titulo}</b><button type="button" class="btn secondary sm" data-v382-nav="1" aria-label="Próximo mês">›</button></div>
+      <div class="v382-cal">${['dom','seg','ter','qua','qui','sex','sáb'].map(x=>`<span class="v382-sem">${x}</span>`).join('')}${cel.join('')}</div>`;
+  }
+  function ligar(){
+    const host=campo('v382DomTarde'); if(!host||host.dataset.ligado) return;
+    host.dataset.ligado='1';
+    host.addEventListener('click',e=>{
+      const nav=e.target.closest('[data-v382-nav]');
+      if(nav){ if(!vista) vista=mesEscala(); const dt=new Date(vista.ano,vista.mes+Number(nav.dataset.v382Nav),1); vista={ano:dt.getFullYear(),mes:dt.getMonth()}; render(); return; }
+      const b=e.target.closest('[data-v382-dom]'); if(b&&!b.disabled) alternar(b.dataset.v382Dom);
+    });
+    ['ano','mes'].forEach(id=>campo(id)?.addEventListener('change',()=>{ vista=null; render(); try{ renderResumoPerfilDomingo(); }catch(e){} }));
+    ['flagDomingoRegular','flagDomingoEspecial'].forEach(id=>campo(id)?.addEventListener('change',()=>setTimeout(render,0)));
+    render();
+  }
+  window.v382DomTarde={tem,doMes,lista,render,CH};
+  const css=document.createElement('style');
+  css.textContent=`.v382-dom-tarde{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:0 0 10px;background:var(--surface)}
+.v382-cal-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px}
+.v382-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12px}
+.v382-sem{font-weight:800;color:var(--muted);font-size:11px}
+.v382-dia{padding:8px 0;color:var(--muted);opacity:.55}
+.v382-dom{display:grid;gap:1px;justify-items:center;padding:5px 0;min-height:44px;border:2px solid var(--border);border-radius:9px;background:var(--surface-2);font-weight:800;font-size:13px;cursor:pointer;color:inherit}
+.v382-dom small{font-size:9.5px;font-weight:700;color:var(--muted)}
+.v382-dom.on{border-color:var(--brand);background:#E8F0FF}
+.v382-dom.on small{color:var(--brand)}
+.v382-dom:disabled{cursor:default;opacity:.75}`;
+  document.head.appendChild(css);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ligar,{once:true}); else ligar();
+})();
 /* ═════ V373 [ChatGPT] — Folgas do encarregado calculadas com as da equipe ═════ */
 (function(){
   'use strict';
