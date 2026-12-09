@@ -19744,10 +19744,20 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     try{
       const c=await carregarSupa();
       const {data,error}=await c.rpc('gabriel_ensinar',{p_frase:String(d?.frase||''),p_queria:String(d?.queria||''),p_resposta:String(d?.resposta||''),p_versao:String(d?.versao||'')});
-      if(error) return /fetch|network|failed/i.test(String(error.message||''))?'offline':'erro';
+      if(error) return classificarErroEnsino(error);
       return ['ok','sem-codigo','limite','invalido'].includes(data)?data:'erro';
-    }catch(e){ return /offline|cdn|fetch|network/i.test(String(e?.message||''))?'offline':'erro'; }
+    }catch(e){ return classificarErroEnsino(e); }
   }
+  // Erro → resultado: sessão vencida/sem permissão = sem-codigo; função que não existe = indisponivel (não vai para a fila);
+  // rede = offline (fila); o resto = erro (fila, até 3 tentativas).
+  function classificarErroEnsino(e){
+    const c=String(e?.code||''), m=String(e?.message||e||''), st=Number(e?.status||0);
+    if(c==='42501'||st===401||st===403||/jwt|permission denied|not authorized/i.test(m)) return 'sem-codigo';
+    if(c==='PGRST202'||st===404||/could not find the function/i.test(m)) return 'indisponivel';
+    if(/offline|cdn|fetch|network|load failed/i.test(m)) return 'offline';
+    return 'erro';
+  }
+  window.escalaSync.classificarErroEnsino = classificarErroEnsino;   // V382 (para os testes)
   window.escalaSync.temCodigoGabriel = temCodigoGabriel;   // V382
   window.escalaSync.ensinarGabriel = ensinarGabriel;       // V382
 })();
@@ -20271,6 +20281,12 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
 (function(){
   'use strict';
   const LIGA=new Set(['de','da','do','das','dos','e','di','du','del','della','van','von']);
+  // Palavras da escala que também são sobrenome (ex.: Pedro Domingos): sozinhas não viram [pessoa]; o nome completo continua trocado.
+  const DOMINIO=new Set(['dia','dias','domingo','domingos','semana','semanas','folga','folgas','mes','meses','feriado','feriados','turno','turnos',
+    'abertura','fechamento','escala','escalas','hoje','amanha','ontem','segunda','terca','quarta','quinta','sexta','sabado','sabados',
+    'janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro','natal','pascoa',
+    'horario','horarios','cargo','setor','padaria','caixa','gerente','encarregado','ferias']);
+  const corta=(s,n)=>Array.from(String(s??'')).slice(0,n).join('');   // por letra, sem partir emoji ao meio
   const baseCh=ch=>{ const b=ch.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); return b.length===1?b:ch.toLowerCase().slice(0,1)||' '; };
   const semAcento=s=>Array.from(String(s)).map(baseCh).join('');
   const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -20283,7 +20299,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     const nomes=new Set(), mats=new Set();
     todas.forEach(f=>{
       const n=semAcento(String(f?.nome||'')).replace(/[^\p{L}\p{N}' -]/gu,' ').replace(/\s+/g,' ').trim();
-      if(n.length>=3){ nomes.add(n); n.split(' ').forEach(x=>{ if(x.length>=3&&!LIGA.has(x)) nomes.add(x); }); }
+      if(n.length>=3){ nomes.add(n); n.split(' ').forEach(x=>{ if(x.length>=3&&!LIGA.has(x)&&!DOMINIO.has(x)) nomes.add(x); }); }
       const m=String(f?.matricula??'').trim(); if(/^\d{3,}$/.test(m)) mats.add(m);
     });
     return {nomes:[...nomes].sort((a,b)=>b.length-a.length), mats:[...mats].sort((a,b)=>b.length-a.length)};
@@ -20319,19 +20335,29 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   function extra(m,i){
     if(m.ensinado||!pode()) return '';
     if(aberto!==m) return `<button type="button" class="v382-ensinar" data-v382-i="${i}">🙋 Não era isso? Me ensine</button>`;
-    return `<div class="v382-form" data-v382-i="${i}"><label class="v382-rot" for="v382Queria${i}">O que você queria saber? <small>(pode deixar em branco)</small></label><input id="v382Queria${i}" type="text" maxlength="200" class="v382-queria" aria-label="O que você queria saber? (pode deixar em branco)" placeholder="O que você queria saber? (pode deixar em branco)">`
-      +`<div class="v382-acoes"><button type="button" data-v382-enviar>Enviar</button><button type="button" data-v382-cancelar>Cancelar</button></div></div>`;
+    // Redesenhar o chat refaz o HTML: o rascunho volta no value e o foco volta para o campo, se estava nele.
+    if(document.activeElement?.classList?.contains('v382-queria')) setTimeout(()=>{ const c=document.querySelector('#v265Msgs .v382-queria'); if(c&&!m.enviando){ c.focus(); c.setSelectionRange(c.value.length,c.value.length); } },0);
+    return `<div class="v382-form" data-v382-i="${i}"><label class="v382-rot" for="v382Queria${i}">O que você queria saber? <small>(pode deixar em branco)</small></label><input id="v382Queria${i}" type="text" maxlength="200" class="v382-queria" aria-label="O que você queria saber? (pode deixar em branco)" placeholder="O que você queria saber? (pode deixar em branco)" value="${es(m.rascunho||'')}"${m.enviando?' disabled':''}>`
+      +`<div class="v382-acoes">${m.enviando?'<button type="button" data-v382-enviar disabled>Enviando…</button>':'<button type="button" data-v382-enviar>Enviar</button><button type="button" data-v382-cancelar>Cancelar</button>'}</div></div>`;
   }
   function dizer(t){ const c=I()?.conversa; if(!c) return; c.push({de:'bot',t:es(t)}); if(c.length>40) c.splice(0,c.length-40); }
+  // Chama o envio com tempo limite: rede ruim não pode deixar o botão preso em “Enviando…”.
+  const API={TEMPO_MS:10000};
+  async function chamar(d){
+    let relogio;
+    const limite=new Promise(ok=>{ relogio=setTimeout(()=>ok('offline'),API.TEMPO_MS); });
+    try{ return await Promise.race([Promise.resolve().then(()=>window.escalaSync?.ensinarGabriel?.(d)??'erro').catch(()=>'erro'),limite]); }
+    finally{ clearTimeout(relogio); }
+  }
   async function enviar(m,queria){
-    if(m.enviando||m.ensinado) return; m.enviando=true;
-    const d={frase:mascarar(m.p).slice(0,200),queria:mascarar(queria).slice(0,200),resposta:mascarar(m.t).slice(0,300),versao:'V382'};
-    let r='erro';
-    try{ r=await (window.escalaSync?.ensinarGabriel?.(d)??'erro'); }catch(e){ r='erro'; }
-    m.enviando=false; aberto=null;
-    if(r==='offline'||r==='erro'){ gravarFila(fila().concat([d])); r='ok'; }   // tenta de novo depois
-    m.ensinado=r!=='invalido';
-    dizer(r==='ok'?TXT.obrigado:r==='limite'?TXT.limite:r==='sem-codigo'?TXT.codigo:TXT.ops);
+    if(m.enviando||m.ensinado) return; m.enviando=true; m.rascunho=queria; I()?.desenhar?.();
+    const d={frase:corta(mascarar(m.p),200),queria:corta(mascarar(queria),200),resposta:corta(mascarar(m.t),300),versao:'V382'};
+    let r=await chamar(d);
+    m.enviando=false;
+    if(r==='offline'||r==='erro'){ gravarFila(fila().concat([d])); r='ok'; }   // tenta de novo depois (até 3 vezes se o servidor recusar)
+    if(r==='invalido'||r==='indisponivel'){ aberto=null; dizer(TXT.ops); I()?.desenhar?.(); return; }   // não fingir que guardou; o botão volta (com o rascunho guardado)
+    aberto=null; m.ensinado=true; m.rascunho='';
+    dizer(r==='ok'?TXT.obrigado:r==='limite'?TXT.limite:TXT.codigo);
     I()?.desenhar?.();
   }
   let esvaziando=null;
@@ -20340,17 +20366,20 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     esvaziando=(async()=>{
       let n=0;
       try{
-        for(let f=fila();f.length;f=fila()){
-          let r='erro'; try{ r=await (window.escalaSync?.ensinarGabriel?.(f[0])??'erro'); }catch(e){}
-          if(r==='offline'||r==='erro') break;
+        for(let k=0;k<FILA_MAX;k++){   // no máximo uma volta na fila por chamada: nunca fica em laço
+          const f=fila(); if(!f.length) break;
+          const r=await chamar(f[0]);
+          if(r==='offline') break;
+          if(r==='erro'){ f[0].tent=(Number(f[0].tent)||0)+1; gravarFila(f[0].tent>=3?f.slice(1):f); break; }
           if(r==='ok') n++;
-          gravarFila(fila().slice(1));   // ok, limite, sem-codigo, invalido: sai da fila
+          gravarFila(f.slice(1));   // ok, limite, sem-codigo, invalido, indisponivel: sai da fila
         }
       }finally{ esvaziando=null; }
       return n;
     })();
     return esvaziando;
   }
+  document.addEventListener('input',e=>{ if(!e.target.classList?.contains('v382-queria')) return; const fm=e.target.closest('.v382-form'), m=I()?.conversa?.[+fm?.dataset.v382I]; if(m) m.rascunho=e.target.value; });
   document.addEventListener('click',e=>{
     const box=e.target.closest?.('#v265Msgs'); if(!box) return;
     const c=I()?.conversa; if(!c) return;
@@ -20373,7 +20402,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   document.head.appendChild(css);
   window.addEventListener('online',()=>{ esvaziar(); });
   setTimeout(()=>{ if(fila().length&&navigator.onLine) esvaziar(); },3000);
-  window.v382Ensinar={mascarar,extra,pode,fila,esvaziar};
+  window.v382Ensinar=Object.defineProperty({mascarar,extra,pode,fila,esvaziar},'TEMPO_MS',{get:()=>API.TEMPO_MS,set:v=>{API.TEMPO_MS=Number(v)||10000;}});   // TEMPO_MS ajustável nos testes
 })();
 </script>
 </body>
