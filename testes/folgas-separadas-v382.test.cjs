@@ -43,36 +43,52 @@ test('V382: folga casada só em último caso e Conformidade sem alarme falso',as
       for(let d=1;d<=31;d++){const dt=new Date(2026,11,d);if(dt.getDay()===0||fer[d])continue;
         for(const t of ['ABERTURA','FECHAMENTO'])if(equipe.filter((f,i)=>String(f.turno).toUpperCase()===t&&statusDiaSet(i,dt,11,2026,bal)==='trab').length<=1)turnoFraco++;}
       const item=conformidadeMesSet(11,2026,bal).itens.find(x=>/Folga semanal/.test(x.t));
-      // Pedido do dono (09/12/2026): a folga semanal (DSR) pode cair no feriado; quem folga o Natal tem o dia 25 como uma das folgas da semana.
-      const plano=window.motor5x2.plano(),natalForaDaSemana=[];
+      // Folga de feriado não vira DSR automaticamente.
+      const plano=window.motor5x2.plano(),semanasCurtas=[];let natalSeparado=0;
       equipe.forEach((f,i)=>{ if(statusDiaSet(i,new Date(2026,11,25),11,2026,bal)!=='ffol')return;
         const w=(plano.pessoas[String(i)]?.semanas||[]).find(x=>x.inicio==='2026-12-21');
         // (uma folga além do alvo só entra se a pessoa passaria de 5 dias seguidos — regra V303)
-        if(!w||!w.folgas.includes('2026-12-25')||w.folgas.length>w.alvo+1)natalForaDaSemana.push(f.nome+' '+(w?w.folgas.join('+')+' (alvo '+w.alvo+')':'sem semana')); });
-      return {casadas,comDomingo,turnoFraco,natalForaDaSemana,auditoria:plano.auditoria.ok,conformidade:item.st+' — '+item.d};
+        if(w&&!w.folgas.includes('2026-12-25'))natalSeparado++;
+        if(!w||w.folgas.length<w.alvo||w.folgas.length>w.alvo+1)semanasCurtas.push(f.nome); });
+      return {casadas,comDomingo,turnoFraco,natalSeparado,semanasCurtas,auditoria:plano.auditoria.ok,conformidade:item.st+' — '+item.d};
     });
     assert.deepEqual(r.casadas,[],'duas folgas seguidas de segunda a sábado (longe de feriado): '+r.casadas.join(', '));
     assert.ok(r.comDomingo.length<=3,'folga colada no domingo de folga demais ('+r.comDomingo.length+'): '+r.comDomingo.join(', '));
-    assert.deepEqual(r.natalForaDaSemana,[],'o Natal de folga é a folga semanal (DSR) e não gera folga a mais');
+    assert.ok(r.natalSeparado>0,'folgar no Natal não transforma o feriado em DSR por padrão');
+    assert.deepEqual(r.semanasCurtas,[],'mantém a quantidade de folgas da semana');
     assert.equal(r.turnoFraco,0,'a operação vem primeiro: nenhum turno fica com 1 pessoa ou menos');
     assert.ok(r.auditoria,'a auditoria do motor 5×2 aprova o plano');
     assert.match(r.conformidade,/^ok — /,'Conformidade não acusa "Sem folga lançada" para quem tem folga do motor: '+r.conformidade);
 
-    // Tocar no feriado da prévia continua funcionando: a pessoa vai trabalhar o Natal e o motor acha outra folga na semana; tocar de novo devolve o Natal como DSR.
+    // Tocar no feriado da prévia continua funcionando: ao trabalhar no Natal, a pessoa não pode ter DSR nesse dia.
     const t=await p.evaluate(()=>{
       window.__v247PreviaSempre=true; try{renderPreviaFolgasFeriado(true);}catch(e){}
       const semana=i=>(window.motor5x2.plano()?.pessoas?.[String(i)]?.semanas||[]).find(x=>x.inicio==='2026-12-21');
-      const i=equipe.findIndex((f,k)=>semana(k)?.folgas.includes('2026-12-25'));
+      const i=equipe.findIndex((f,k)=>!(trabalhoFeriado[25]||[]).includes(k));
       const clicavel=!!document.querySelector(`#previaTabelaFolgas td[data-pv-fer="25"][data-pv-func="${i}"]`);
       window.v342FeriadoTabela.toggleFeriado(25,i);
       const w1=semana(i),trabalha=(trabalhoFeriado[25]||[]).includes(i),aud1=!!window.motor5x2.plano()?.auditoria?.ok;
       window.v342FeriadoTabela.toggleFeriado(25,i);
       const w2=semana(i),aud2=!!window.motor5x2.plano()?.auditoria?.ok;
-      return {i,clicavel,trabalha,folgas1:w1?.folgas||[],alvo1:w1?.alvo,aud1,folgas2:w2?.folgas||[],aud2,saiu:!(trabalhoFeriado[25]||[]).includes(i)};
+      return {i,clicavel,trabalha,folgas1:w1?.folgas||[],alvo1:w1?.alvo,aud1,folgas2:w2?.folgas||[],alvo2:w2?.alvo,aud2,saiu:!(trabalhoFeriado[25]||[]).includes(i)};
     });
-    assert.ok(t.i>=0&&t.clicavel,'o Natal (DSR no feriado) continua clicável na prévia');
+    assert.ok(t.i>=0&&t.clicavel,'o Natal de folga continua clicável na prévia');
     assert.ok(t.trabalha&&!t.folgas1.includes('2026-12-25')&&t.folgas1.length>=t.alvo1&&t.aud1,'ao trabalhar o Natal, a semana ganha outra folga: '+JSON.stringify(t));
-    assert.ok(t.saiu&&t.folgas2.includes('2026-12-25')&&t.aud2,'ao tirar do Natal, o feriado volta a ser a folga da semana: '+JSON.stringify(t));
+    assert.ok(t.saiu&&t.folgas2.length>=t.alvo2&&t.aud2,'ao tirar do Natal, o plano continua válido: '+JSON.stringify(t));
+    const fallback=await p.evaluate(()=>{
+      const i=0;
+      equipe.forEach((f,k)=>Object.assign(f,{turno:k===i?'ABERTURA':'FECHAMENTO',horario:k===i?'06:00-14:20':'14:00-22:20'}));
+      trabalhoDomingo[27]=[...new Set([...(trabalhoDomingo[27]||[]),i])];
+      trabalhoFeriado[25]=(trabalhoFeriado[25]||[]).filter(k=>k!==i);
+      const plano=window.motor5x2.construir(),w=plano.pessoas[String(i)]?.semanas.find(x=>x.inicio==='2026-12-21');
+      return {folgas:w?.folgas||[],alvo:w?.alvo,domingoFolga:w?.domingoFolga,feriado:plano.equilibrioTurnos['2026-12-25']?.folgas.ABERTURA,auditoria:plano.auditoria.erros};
+    });
+    assert.equal(fallback.domingoFolga,false,'a pessoa trabalhou no domingo');
+    assert.equal(fallback.alvo,2);
+    assert.equal(fallback.folgas.length,2);
+    assert.ok(fallback.folgas.includes('2026-12-25'),'a única pessoa da abertura usa o Natal como DSR para não deixar outro dia sem cobertura');
+    assert.equal(fallback.feriado,1,'a mesma ausência no feriado não é descontada duas vezes');
+    assert.deepEqual(fallback.auditoria,[]);
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
 });
@@ -123,4 +139,24 @@ test('V382: folga da liderança sem escolha fica com o Gabriel (motor 5×2); a e
     assert.ok(r.manual,'a folga escolhida à mão continua valendo');
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
+});
+
+test('V382: feriado como DSR desempata só quando evita desequilibrar abertura e fechamento',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const html=fs.readFileSync(path.join(__dirname,'../setores/index.html'),'utf8');
+  const trecho=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+  const dias=[1,2,3].map(d=>new Date(2027,0,d+3,12));
+  const chave=d=>String(d.getDate()),feriado=d=>d===dias[2];
+  const contexto={Date,window:{},dataKey:chave,dataGerenciada:()=>true,candidatoBase:(_i,d)=>!feriado(d),
+    feriadoDeFolga:(_i,d)=>feriado(d),ehCompensatoria:()=>false,sequencia:()=>({excesso:0,final:0}),
+    equipeAtual:()=>[{}],turnoDaFolga:()=>'ABERTURA',riscoLideranca:()=>0,riscoPostos:()=>({vazios:0,concentracao:0,pressao:0}),
+    dataDe:k=>dias.find(d=>chave(d)===k),descansoMemo:()=>false,vizinha:()=>false,pontuar:(_i,d)=>feriado(d)?9000:0};
+  vm.createContext(contexto);
+  vm.runInContext(trecho('  function impactoFolga(i,dt,carga){','  function pontuar(')+
+    trecho('  function custoCombinacao(i,base,datas,carga,pessoaDesignadas){','  // Segunda passada:')+';this.escolher=escolherFolgas;',contexto);
+  const carga=Object.fromEntries(dias.map(d=>[chave(d),{total:{ABERTURA:5,FECHAMENTO:5},folgas:{ABERTURA:0,FECHAMENTO:0,OUTROS:0}}]));
+  const escolher=()=>[...contexto.escolher(0,dias,new Set(),2,new Set(),carga).selecionadas];
+  assert.deepEqual(escolher(),['4','5'],'feriado fica de fora mesmo com pontuação bruta alta');
+  carga['5'].folgas.ABERTURA=1;
+  assert.deepEqual(escolher(),['4','6'],'DSR no feriado evita 2 folgas na abertura contra 0 no fechamento, sem zerar o turno');
 });

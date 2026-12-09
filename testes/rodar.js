@@ -2107,9 +2107,9 @@ async function testarFeriadoNaoEDsr(browser, app, nome, abrir, versaoMin, ensaio
       if(w.folgas.filter(d => d !== '2027-04-21').length < w.alvo) curtas++;
       if(w.folgas.length < w.alvo) curtasDsr++; });
     return { folgamFer, comFer, curtas, curtasDsr, aud: plano ? window.motor5x2.auditar(plano).erros.length : -1 }; });
-  // V382 (pedido do dono, 09/12/2026): no Setores a folga semanal (DSR) pode cair no feriado; se cair, vale como DSR.
+  // V382: no Setores o feriado é DSR apenas se necessário para a jornada ou cobertura.
   if(nome === 'Setores' && +path.basename(app).match(/V(\d+)\.html$/)[1] >= 382)
-    ok(o.folgamFer > 0 && o.comFer === o.folgamFer && o.curtasDsr === 0, nome + ': motor 5×2 oficial — quem folga o feriado tem o feriado como uma das folgas da semana (DSR) (' + o.folgamFer + ' pessoa(s); ' + o.comFer + ' com o feriado como DSR; ' + o.curtasDsr + ' com folga a menos)');
+    ok(o.folgamFer > 0 && o.comFer < o.folgamFer && o.curtasDsr === 0, nome + ': motor 5×2 oficial — o feriado não conta automaticamente como DSR (' + o.folgamFer + ' pessoa(s); ' + o.comFer + ' com o feriado como DSR; ' + o.curtasDsr + ' com folga a menos)');
   else ok(o.folgamFer > 0 && o.comFer === 0 && o.curtas === 0, nome + ': motor 5×2 oficial — quem folga o feriado tem as folgas da semana fora do feriado (' + o.folgamFer + ' pessoa(s); ' + o.comFer + ' com o feriado contado como folga da semana; ' + o.curtas + ' com folga a menos)');
   ok(o.aud === 0, nome + ': o plano 5×2 de abril/2027 passa na auditoria (' + o.aud + ' erro(s))');
   if(ensaio && !semEnsaio(app)){
