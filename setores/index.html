@@ -23,7 +23,10 @@ V382 [Claude] — FOLGA CASADA SÓ EM ÚLTIMO CASO (pedido do dono, 09/12/2026):
        mandando: se separar deixar a loja descoberta, junta como último recurso. Conformidade: a "Folga semanal de quem trabalha no domingo" passa a contar as
        folgas que o motor 5×2 distribuiu (antes acusava "Sem folga lançada" para quem não tem folga fixa). DSR NO FERIADO (pedido do dono): a folga semanal
        pode cair no feriado e, se cair, vale como DSR — o feriado de folga passa a ser 1 das folgas da semana (antes, V321/V201, era descanso a mais).
-       O domingo de folga já contava (V303). Teste: testes/folgas-separadas-v382.test.cjs; rodar.js (abril/2027) segue a regra nova no Setores.
+       O domingo de folga já contava (V303). Na prévia, o feriado que é DSR continua clicável: trabalhar o feriado refaz as folgas 5×2.
+       LIDERANÇA (pedido do dono): folga da liderança (encarregado e subencarregado) sem escolha à mão fica com o motor — "🤖 O Gabriel escolhe" —,
+       sem o aviso "escolha a folga (DSR)". A escolha à mão continua valendo; a opção V373 segue forçando o automático do encarregado.
+       Teste: testes/folgas-separadas-v382.test.cjs; rodar.js (abril/2027) e lider-folgas-5x2.cjs seguem as regras novas no Setores.
        Dezembro/2026 com 14 pessoas sem folga fixa: casadas seg–sáb 22→0 e coladas no domingo 11→0; cobertura igual. Assinado: Claude.
 V381 [Claude] — GABRIEL PEDE AJUDA À IA DO PC: quando o Gabriel não entende uma pergunta sobre folga ou falta de gente, e o aparelho já entrou com o código do setor,
        ele pede a uma inteligência artificial (Qwen, no PC do dono, pela função gabriel-interpretar do Supabase) só para entender a frase. O app confere o que veio,
@@ -6640,7 +6643,7 @@ function dsrLiderManual(d,i){
   // V373: preserve as escolhas manuais para quando a opção for desligada.
   if(!window.v373Lider5x2?.ativo())return r;
   const copia={...r};
-  for(const lado of ['ant','pos'])if(window.v373Lider5x2.ladoAutomatico(d,i,lado))delete copia[lado];
+  for(const lado of ['ant','pos'])if(window.v373Lider5x2.ladoForcado(d,i,lado))delete copia[lado];
   return copia;
 }
 function ehLiderDoDomingo(d,i){ return lideresSelecionadosDomingo(d).includes(i); }
@@ -7016,7 +7019,7 @@ function linhasFolgaHTML(i,d,ehFeriado){
   const partes=[];
   const dsr=dsrDoDomingo(i,d);
   if(dsr.length) partes.push(`<div class="folga-line dsr">🛌 <b>DSR:</b> ${dsr.map(x=>fmtDiaSemana(x.dt)).join(' e ')}</div>`);
-  if(window.v373Lider5x2?.ativo()&&ehLiderDoDomingo(d,i)){
+  if(window.v373Lider5x2&&ehLiderDoDomingo(d,i)){   // V382: também quando a folga da liderança ficou com o Gabriel
     const marcadas=new Set(window.motor5x2.folgas(i)), dsrDias=new Set(dsr.map(x=>chaveData(x.dt)));
     const auto=['ant','pos'].flatMap(lado=>window.v373Lider5x2.ladoAutomatico(d,i,lado)?opcoesDsrLider(d,lado):[])
       .filter(dt=>marcadas.has(chaveData(dt))&&!dsrDias.has(chaveData(dt)));
@@ -14649,9 +14652,10 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const ls=lideresSelecionadosDomingo(d); if(!ls.length) return '';
     const bal=balancoDoMes(+$('ano').value,+$('mes').value); if(d===bal) return '';
     return ls.map(i=>{ const x=dsrLiderManual(d,i), f=equipe[i], fixa=Number(f.folgaFixa);
-      const sel=lado=>{ const v=x[lado]||''; return `<select class="lider-dsr" data-lider-dia="${d}" data-lider-func="${i}" data-lado="${lado}" style="padding:7px 8px;font-size:12.5px"><option value="">${lado==='ant'?(fixa===6?'Antes: sábado fixo':'Folga antes — escolha'):'Folga depois — escolha'}</option>${opcoesDsrLider(d,lado).map(dt=>{ const k=chaveData(dt);
+      const sel=lado=>{ const v=x[lado]||''; const gabriel=window.v373Lider5x2?.ladoAutomatico(d,i,lado);   // V382: sem escolha, o Gabriel escolhe
+        return `<select class="lider-dsr" data-lider-dia="${d}" data-lider-func="${i}" data-lado="${lado}" style="padding:7px 8px;font-size:12.5px"><option value="">${lado==='ant'&&fixa===6?'Antes: sábado fixo':gabriel?'🤖 O Gabriel escolhe':lado==='ant'?'Folga antes — escolha':'Folga depois — escolha'}</option>${opcoesDsrLider(d,lado).map(dt=>{ const k=chaveData(dt);
         return `<option value="${k}" ${v===k?'selected':''}>${fmt(dt)}${dt.getDay()===fixa?' ★':''}${feriados(dt.getFullYear(),dt.getMonth())[dt.getDate()]?' · feriado':''}</option>`; }).join('')}</select>`; };
-      const autoAnt=window.v373Lider5x2?.ladoAutomatico(d,i,'ant'),autoPos=window.v373Lider5x2?.ladoAutomatico(d,i,'pos');
+      const autoAnt=window.v373Lider5x2?.ladoForcado(d,i,'ant'),autoPos=window.v373Lider5x2?.ladoForcado(d,i,'pos');   // V382: só a opção V373 tira a escolha à mão
       const auto='<span data-folga-lider-auto>O motor escolhe ao gerar</span>';
       const sa=autoAnt?auto:sel('ant'), sp=autoPos?auto:sel('pos');
       const agora={n:0};
@@ -19854,16 +19858,23 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(on)porEscopo[e]=true;else delete porEscopo[e];
     try{localStorage.setItem(chave,JSON.stringify(porEscopo));}catch{}
   }
-  function ladoAutomatico(d,i,lado){
+  const semana5x2=(d,lado)=>{const dias=opcoesDsrLider(d,lado);return dias.length>0&&dias.every(dt=>window.v322ModeloEscala?.eh5x2(chaveData(dt)));};
+  // V373: com a opção ligada, o motor escolhe as folgas do encarregado (mesmo se houver escolha à mão).
+  function ladoForcado(d,i,lado){
     if(!ativo()||tipoLiderancaDomingo(equipe[i])!=='enc')return false;
-    const dias=opcoesDsrLider(d,lado);
-    return dias.length>0&&dias.every(dt=>window.v322ModeloEscala?.eh5x2(chaveData(dt)));
+    return semana5x2(d,lado);
+  }
+  // V382 (pedido do dono, 09/12/2026): folga da liderança sem escolha à mão também fica com o motor (o Gabriel escolhe), como a da equipe.
+  function ladoAutomatico(d,i,lado){
+    if(ladoForcado(d,i,lado))return true;
+    const manual=((liderancaManualDomingo?.[String(d)]?.dsr||{})[String(i)]||{})[lado];
+    return !manual&&!!tipoLiderancaDomingo(equipe[i])&&semana5x2(d,lado);
   }
   function render(){
     const area=campo('v373FolgasLiderArea'), input=campo('v373FolgasLiderAuto');
     if(area&&input){area.hidden=!disponivel();input.checked=ativo()&&disponivel();}
   }
-  window.v373Lider5x2={ativo,ladoAutomatico,definir,render};
+  window.v373Lider5x2={ativo,ladoAutomatico,ladoForcado,definir,render};
   campo('v373FolgasLiderAuto')?.addEventListener('change',e=>{
     if(!disponivel()){render();return;}
     definir(e.target.checked);

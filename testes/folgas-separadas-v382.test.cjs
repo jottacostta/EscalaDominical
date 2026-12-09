@@ -76,3 +76,51 @@ test('V382: folga casada só em último caso e Conformidade sem alarme falso',as
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
 });
+
+test('V382: folga da liderança sem escolha fica com o Gabriel (motor 5×2); a escolha à mão continua valendo',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const p=await b.newPage({viewport:{width:430,height:860}});
+    const erros=[];
+    p.on('pageerror',e=>erros.push(e.message));
+    await p.route('https://**',r=>r.abort());
+    await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
+    await p.locator('[data-home-setor="Padaria"]').click();
+    await p.locator('.is-abrir:visible').first().click();
+    const linhas=[CAB,
+      '201;Encarregado Simulado;07:00-15:20;Encarregado de Padaria;Abertura;Padaria;;AUTO;A;;;;1;;',
+      '202;Sub Simulado;13:00-21:20;Subencarregado de Padaria;Fechamento;Padaria;;AUTO;A;;;;1;;'];
+    for(let k=0;k<10;k++)linhas.push(`${101+k};Pessoa ${String.fromCharCode(65+k)} Simulada;${k%2?'14:00-22:20':'06:00-14:20'};Padeiro;${k%2?'Fechamento':'Abertura'};Padaria;;AUTO;A;;;;1;;`);
+    await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Padaria.txt',mimeType:'text/plain',buffer:Buffer.from(linhas.join('\n'))});
+    await p.waitForFunction(()=>equipe.length===12);
+    await p.evaluate(()=>{document.getElementById('mes').value='11';document.getElementById('ano').value='2026';try{sugerirLiderancaDomingo();}catch(e){};gerarSetoresCore();});
+    await p.waitForFunction(()=>ultimaEscala?.mes===11&&window.motor5x2.plano()?.auditoria,null,{timeout:90000});
+    const r=await p.evaluate(()=>{
+      const bal=balancoDoMes(2026,11),doms=domingosDoMes(2026,11).filter(d=>d!==bal),plano=window.motor5x2.plano();
+      const lideres=doms.flatMap(d=>lideresSelecionadosDomingo(d).map(i=>({d,i})));
+      const pendentes=lideres.filter(({d,i})=>dsrLiderPendente(d,i)).map(({d,i})=>equipe[i].nome+' '+d);
+      const semFolga=lideres.filter(({d,i})=>{const fs=plano.pessoas[String(i)]?.folgas||[];
+        return ![1,2,3,4,5,6].some(k=>fs.includes(chaveData(new Date(2026,11,d-k))));}).map(({d,i})=>equipe[i].nome+' '+d);
+      const tipos=[...new Set(lideres.map(({i})=>tipoLiderancaDomingo(equipe[i])))].sort();
+      const item=conformidadeMesSet(11,2026,bal).itens.find(x=>/Folga semanal/.test(x.t));
+      v45GotoStep?.(3,false); renderLiderancaDomingo();
+      const caixa=[...document.querySelectorAll('.lider-dsr-box')].map(x=>x.textContent).join(' ');
+      // escolha à mão: vale e deixa de ser automática
+      const {d,i}=lideres[0], dia=chaveData(opcoesDsrLider(d,'pos')[2]);
+      liderancaManualDomingo[String(d)]=liderancaManualDomingo[String(d)]||{}; liderancaManualDomingo[String(d)].dsr={...(liderancaManualDomingo[String(d)].dsr||{}),[String(i)]:{pos:dia}};
+      const manual=dsrLiderManual(d,i).pos===dia&&!window.v373Lider5x2.ladoAutomatico(d,i,'pos')&&window.v373Lider5x2.ladoAutomatico(d,i,'ant');
+      return {lideres:lideres.length,tipos,pendentes,semFolga,aviso:/escolha a folga \(DSR\)/.test(document.getElementById('validacao')?.innerText||''),
+        auditoria:plano.auditoria.ok,conformidade:item.st+' — '+item.d,caixa:/Gabriel escolhe/.test(caixa),manual};
+    });
+    assert.ok(r.lideres>0&&r.tipos.includes('enc')&&r.tipos.includes('sub'),'cenário com encarregado e subencarregado: '+JSON.stringify(r.tipos));
+    assert.deepEqual(r.pendentes,[],'liderança sem escolha não fica pendente');
+    assert.equal(r.aviso,false,'sem o aviso "escolha a folga (DSR)"');
+    assert.deepEqual(r.semFolga,[],'o motor dá folga na semana de cada domingo da liderança');
+    assert.ok(r.auditoria,'auditoria do motor ok');
+    assert.match(r.conformidade,/^ok — /);
+    assert.ok(r.caixa,'o cartão da liderança mostra que o Gabriel escolhe');
+    assert.ok(r.manual,'a folga escolhida à mão continua valendo');
+    assert.deepEqual(erros,[]);
+  }finally{await b.close();}
+});
