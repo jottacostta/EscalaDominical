@@ -55,3 +55,99 @@ test('V382: a máscara tira nomes e matrículas da equipe antes de a frase sair 
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
 });
+
+test('V382: botão Me ensine — só com código, envia sem nomes, uma vez só, e guarda na fila sem internet',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const {p,erros}=await abrir(b);
+    const estado=()=>p.evaluate(()=>JSON.stringify({equipe,trabalhoDomingo,trabalhoFeriado,descansosDomingo,folgasCompensatorias,plano:window.motor5x2.plano()}));
+    const antes=await estado();
+    // Envio simulado: guarda o que chegaria ao Supabase e devolve window.__resp.
+    await p.evaluate(()=>{ window.__ped=[]; window.__resp='ok';
+      window.escalaSync.ensinarGabriel=async d=>{ window.__ped.push(d); return window.__resp; }; });
+    const pedidos=()=>p.evaluate(()=>window.__ped);
+    const botoes=p.locator('#v265Msgs .v382-ensinar');
+    const form=p.locator('#v265Msgs .v382-form');
+    const bots=()=>p.locator('#v265Msgs .v265-msg.bot').allInnerTexts();
+    await p.evaluate(()=>window.v265Chat.abrirChat());
+    const entrada=p.getByRole('textbox',{name:'Escreva sua dúvida'});
+    const perguntar=async q=>{ await entrada.fill(q); await entrada.press('Enter'); };
+
+    // 1. Sem o código do setor no aparelho: nenhum botão.
+    await perguntar('Por que o Carlos Simulado não pode?');
+    await p.waitForTimeout(200);
+    assert.equal(await botoes.count(),0,'sem código não há botão');
+
+    // 2. Com o código: um botão por resposta (nunca na saudação).
+    await p.evaluate(()=>localStorage.setItem('escala-setores-codigo-auth','{}'));
+    await perguntar('Por que o Carlos Simulado não pode?');
+    await botoes.first().waitFor({state:'visible'});
+    assert.equal(await botoes.count(),2,'as duas respostas do Gabriel ganham o botão');
+    assert.equal(await p.locator('#v265Msgs .v265-msg.bot').first().locator('.v382-ensinar').count(),0);
+    await botoes.last().click();
+    await form.waitFor({state:'visible'});
+    await form.getByRole('textbox',{name:'O que você queria saber? (pode deixar em branco)'}).fill('queria saber da folga do Carlos Simulado');
+    await p.evaluate(()=>{ const e=[...document.querySelectorAll('#v265Msgs .v382-form button')].find(x=>x.textContent==='Enviar'); e.click(); e.click(); });   // toque duplo
+    await p.locator('#v265Msgs .v265-msg.bot',{hasText:'Obrigado! Vou aprender essa. 💪'}).waitFor();
+    const [d]=await pedidos();
+    assert.equal((await pedidos()).length,1,'toque duplo envia uma vez só');
+    assert.equal(d.frase,'Por que o [pessoa] não pode?');
+    assert.equal(d.queria,'queria saber da folga do [pessoa]');
+    assert.equal(d.versao,'V382');
+    assert.ok(d.resposta.length>0&&d.resposta.length<=300&&!/Carlos|<|>/.test(d.resposta),'resposta sem nome e sem HTML: '+d.resposta);
+    assert.equal(await botoes.count(),1,'o botão daquela resposta some; o “Obrigado” não ganha botão');
+
+    // 3. Campo em branco e Cancelar.
+    await botoes.first().click();
+    await form.getByRole('button',{name:'Cancelar'}).click();
+    assert.equal(await form.count(),0);
+    await botoes.first().click();
+    await form.getByRole('button',{name:'Enviar'}).click();
+    await p.waitForFunction(()=>window.__ped.length===2);
+    assert.equal((await pedidos())[1].queria,'');
+    assert.equal(await botoes.count(),0);
+
+    // 4. Resposta que chega depois (IA do PC): sem botão no “Vou pensar melhor…”, com botão na resposta final.
+    await p.evaluate(()=>{ window.__orig=window.v265Chat.responder; window.v265Chat.responder=()=>new Promise(ok=>setTimeout(()=>ok('Resposta tardia.'),400)); });
+    await perguntar('Teve buraco de padeiro dia 22?');
+    await p.locator('#v265Msgs .v265-msg.bot',{hasText:'Vou pensar melhor'}).waitFor();
+    assert.equal(await botoes.count(),0,'sem botão enquanto pensa');
+    await p.locator('#v265Msgs .v265-msg.bot',{hasText:'Resposta tardia.'}).waitFor();
+    assert.equal(await botoes.count(),1,'botão na resposta final');
+    await p.evaluate(()=>{ window.v265Chat.responder=window.__orig; });
+
+    // 5. Limite e sem código no servidor: frase certa, sem novo botão.
+    await p.evaluate(()=>{ window.__resp='limite'; });
+    await botoes.first().click(); await form.getByRole('button',{name:'Enviar'}).click();
+    await p.locator('#v265Msgs .v265-msg.bot',{hasText:'Já recebi muitas hoje. Obrigado! Amanhã você pode me ensinar mais.'}).waitFor();
+    await p.evaluate(()=>{ window.__resp='sem-codigo'; });
+    await perguntar('Quem trabalha no domingo 20?');
+    await botoes.first().click(); await form.getByRole('button',{name:'Enviar'}).click();
+    await p.locator('#v265Msgs .v265-msg.bot',{hasText:'Para me ensinar, entre de novo com o código do setor.'}).waitFor();
+
+    // 6. Sem internet: guarda na fila, agradece e envia depois.
+    await p.evaluate(()=>{ window.__resp='offline'; });
+    await perguntar('Quem trabalha no domingo 27?');
+    await botoes.first().click(); await form.getByRole('button',{name:'Enviar'}).click();
+    await p.waitForFunction(()=>window.v382Ensinar.fila().length===1);
+    assert.match((await bots()).at(-1),/Obrigado! Vou aprender essa/);
+    const n=(await pedidos()).length;
+    await p.evaluate(()=>{ window.__resp='ok'; });
+    assert.equal(await p.evaluate(()=>window.v382Ensinar.esvaziar()),1);
+    assert.equal(await p.evaluate(()=>window.v382Ensinar.fila().length),0);
+    assert.equal((await pedidos()).length,n+1);
+    assert.equal((await pedidos()).at(-1).frase,'Quem trabalha no domingo 27?');
+
+    // 7. Fila cheia: no máximo 10, sai o mais antigo.
+    await p.evaluate(()=>{ localStorage.setItem('v382-gabriel-ensino-fila',JSON.stringify(Array.from({length:10},(_,i)=>({frase:'antiga '+i,queria:'',resposta:'',versao:'V382'})))); window.__resp='offline'; });
+    await perguntar('Quem trabalha no domingo 6?');
+    await botoes.first().click(); await form.getByRole('button',{name:'Enviar'}).click();
+    await p.waitForFunction(()=>window.v382Ensinar.fila().at(-1)?.frase==='Quem trabalha no domingo 6?');
+    const fila=await p.evaluate(()=>window.v382Ensinar.fila());
+    assert.equal(fila.length,10);
+    assert.equal(fila[0].frase,'antiga 1');
+
+    assert.equal(await estado(),antes,'nada muda na equipe, na escala nem no plano');
+    assert.deepEqual(erros,[]);
+  }finally{await b.close();}
+});

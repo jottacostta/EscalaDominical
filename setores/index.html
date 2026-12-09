@@ -15293,7 +15293,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function desenhar(){
     const box=$i('v265Msgs'); if(!box) return;
     box.innerHTML=(window.v270Gabriel?.saudacaoHtml?.()||'')+(conversa.length?'':`<div class="v265-msg bot">Escreva sua dúvida ou toque numa pergunta abaixo. Respondo sem internet, com os dados desta tela.</div>`)   // V270: saudação do Gabriel sempre no topo (não entra na conversa)
-      +conversa.map(m=>`<div class="v265-msg ${m.de}">${m.de==='eu'?es(m.t):m.t}</div>`).join('');
+      +conversa.map((m,i)=>`<div class="v265-msg ${m.de}">${m.de==='eu'?es(m.t):m.t}</div>`+(m.de==='bot'&&m.p&&window.v382Ensinar?.extra?.(m,i)||'')).join('');   // V382: botão/formulário “Me ensine”
     box.scrollTop=box.scrollHeight;
     const sug=$i('v265Sug'); if(sug) sug.innerHTML=exemplos().map(x=>`<button type="button">${es(x)}</button>`).join('');
     sug?.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>window.v265Chat.perguntar(b.textContent)));
@@ -15302,9 +15302,9 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(r&&typeof r.then==='function'){   // V381: resposta que chega depois (ajuda da IA do PC): mostra o aviso e troca quando chegar
       const msg={de:'bot',t:'🔎 Vou pensar melhor nessa pergunta. Pode levar até 40 segundos.'};
       conversa.push({de:'eu',t},msg); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar();
-      Promise.resolve(r).then(x=>{ msg.t=typeof x==='string'&&x?x:'Ops, não consegui responder essa agora. Tente de novo.'; },()=>{ msg.t='Ops, não consegui responder essa agora. Tente de novo.'; }).then(desenhar);
+      Promise.resolve(r).then(x=>{ msg.t=typeof x==='string'&&x?x:'Ops, não consegui responder essa agora. Tente de novo.'; msg.p=t; },()=>{ msg.t='Ops, não consegui responder essa agora. Tente de novo.'; msg.p=t; }).then(desenhar);   // V382: p = a pergunta, só depois da resposta final
       return r; }
-    conversa.push({de:'eu',t},{de:'bot',t:r}); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar(); }
+    conversa.push({de:'eu',t},{de:'bot',t:r,p:t}); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar(); }   // V382: p = a pergunta (para o “Me ensine”)
   function montar(){
     const p=$i('v262Painel'); if(!p||p.querySelector('.v265-abas')) return !!p;
     const top=p.querySelector('.top'), lista=p.querySelector('.lista');
@@ -15323,7 +15323,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     window.v265Chat.abrirChat=()=>{ window.v262Assistente?.abrir?.(); ir('chat'); };
     return true;
   }
-  window.v265Chat={responder,perguntar,abrirChat:()=>{},interno:{APP,AP,RESP,es,sem,limpa,tem,doms,dd,nome,curto,lista,ativos,bal,ano,mes,pessoas,domingos,DIA,MES}};   // V270: a camada Gabriel lê isto
+  window.v265Chat={responder,perguntar,abrirChat:()=>{},interno:{APP,AP,RESP,es,sem,limpa,tem,doms,dd,nome,curto,lista,ativos,bal,ano,mes,pessoas,domingos,DIA,MES,conversa,desenhar}};   // V270: a camada Gabriel lê isto   // V382: conversa/desenhar para o “Me ensine”
   let n=0; const t=setInterval(()=>{ if(montar()||++n>60) clearInterval(t); },500);
 })();
 </script>
@@ -20306,7 +20306,74 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     t=trocar(t,mats,'\u0001');
     return t.replace(/\u0000/g,'[pessoa]').replace(/\u0001/g,'[matrícula]').replace(/\s+/g,' ').trim();
   }
-  window.v382Ensinar={mascarar};
+  /* ── botão, formulário, envio e fila ── */
+  const FILA='v382-gabriel-ensino-fila', FILA_MAX=10;
+  const TXT={obrigado:'Obrigado! Vou aprender essa. 💪',limite:'Já recebi muitas hoje. Obrigado! Amanhã você pode me ensinar mais.',
+    codigo:'Para me ensinar, entre de novo com o código do setor.',ops:'Ops, não consegui guardar agora. Tente de novo mais tarde.'};
+  const I=()=>window.v265Chat?.interno;
+  const es=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let aberto=null;   // mensagem com o formulário aberto
+  function pode(){ try{ return !!window.escalaSync?.temCodigoGabriel?.(); }catch(e){ return false; } }
+  function fila(){ try{ const f=JSON.parse(localStorage.getItem(FILA)||'[]'); return Array.isArray(f)?f:[]; }catch(e){ return []; } }
+  function gravarFila(f){ try{ localStorage.setItem(FILA,JSON.stringify(f.slice(-FILA_MAX))); }catch(e){} }
+  function extra(m,i){
+    if(m.ensinado||!pode()) return '';
+    if(aberto!==m) return `<button type="button" class="v382-ensinar" data-v382-i="${i}">🙋 Não era isso? Me ensine</button>`;
+    return `<div class="v382-form" data-v382-i="${i}"><label class="v382-rot" for="v382Queria${i}">O que você queria saber? <small>(pode deixar em branco)</small></label><input id="v382Queria${i}" type="text" maxlength="200" class="v382-queria" aria-label="O que você queria saber? (pode deixar em branco)" placeholder="O que você queria saber? (pode deixar em branco)">`
+      +`<div class="v382-acoes"><button type="button" data-v382-enviar>Enviar</button><button type="button" data-v382-cancelar>Cancelar</button></div></div>`;
+  }
+  function dizer(t){ const c=I()?.conversa; if(!c) return; c.push({de:'bot',t:es(t)}); if(c.length>40) c.splice(0,c.length-40); }
+  async function enviar(m,queria){
+    if(m.enviando||m.ensinado) return; m.enviando=true;
+    const d={frase:mascarar(m.p).slice(0,200),queria:mascarar(queria).slice(0,200),resposta:mascarar(m.t).slice(0,300),versao:'V382'};
+    let r='erro';
+    try{ r=await (window.escalaSync?.ensinarGabriel?.(d)??'erro'); }catch(e){ r='erro'; }
+    m.enviando=false; aberto=null;
+    if(r==='offline'||r==='erro'){ gravarFila(fila().concat([d])); r='ok'; }   // tenta de novo depois
+    m.ensinado=r!=='invalido';
+    dizer(r==='ok'?TXT.obrigado:r==='limite'?TXT.limite:r==='sem-codigo'?TXT.codigo:TXT.ops);
+    I()?.desenhar?.();
+  }
+  let esvaziando=null;
+  function esvaziar(){
+    if(esvaziando) return esvaziando;
+    esvaziando=(async()=>{
+      let n=0;
+      try{
+        for(let f=fila();f.length;f=fila()){
+          let r='erro'; try{ r=await (window.escalaSync?.ensinarGabriel?.(f[0])??'erro'); }catch(e){}
+          if(r==='offline'||r==='erro') break;
+          if(r==='ok') n++;
+          gravarFila(fila().slice(1));   // ok, limite, sem-codigo, invalido: sai da fila
+        }
+      }finally{ esvaziando=null; }
+      return n;
+    })();
+    return esvaziando;
+  }
+  document.addEventListener('click',e=>{
+    const box=e.target.closest?.('#v265Msgs'); if(!box) return;
+    const c=I()?.conversa; if(!c) return;
+    const bt=e.target.closest('.v382-ensinar');
+    if(bt){ aberto=c[+bt.dataset.v382I]||null; I().desenhar(); box.querySelector('.v382-queria')?.focus(); return; }
+    const fm=e.target.closest('.v382-form'); if(!fm) return;
+    const m=c[+fm.dataset.v382I];
+    if(e.target.closest('[data-v382-cancelar]')){ aberto=null; I().desenhar(); return; }
+    if(e.target.closest('[data-v382-enviar]')&&m) enviar(m,fm.querySelector('.v382-queria')?.value||'');
+  });
+  document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.classList?.contains('v382-queria')){ e.preventDefault(); e.target.closest('.v382-form')?.querySelector('[data-v382-enviar]')?.click(); } });
+  const css=document.createElement('style');
+  css.textContent='.v382-rot{display:block;font-size:13px;font-weight:600;margin:0 0 6px}.v382-rot small{font-weight:400;color:var(--muted,#555)}'
+    +'.v382-acoes [data-v382-enviar]{background:#1d4ed8;color:#fff;border:0;font-weight:600}'
+    +'.v382-ensinar{display:block;width:auto;max-width:max-content;margin:-2px 0 8px 6px;padding:4px 10px;border:1px solid var(--line,#d0d7de);border-radius:999px;background:transparent;color:var(--muted,#555);font-size:12px;cursor:pointer}'
+    +'.v382-ensinar:hover{color:inherit;border-color:currentColor}'
+    +'.v382-form{margin:0 0 10px 6px;padding:8px;border:1px solid var(--line,#d0d7de);border-radius:10px}'
+    +'.v382-form input{width:100%;box-sizing:border-box;padding:8px;font-size:14px;border:1px solid var(--line,#d0d7de);border-radius:8px}'
+    +'.v382-acoes{display:flex;gap:8px;margin-top:6px}.v382-acoes button{padding:6px 14px;border-radius:8px;cursor:pointer}';
+  document.head.appendChild(css);
+  window.addEventListener('online',()=>{ esvaziar(); });
+  setTimeout(()=>{ if(fila().length&&navigator.onLine) esvaziar(); },3000);
+  window.v382Ensinar={mascarar,extra,pode,fila,esvaziar};
 })();
 </script>
 </body>
