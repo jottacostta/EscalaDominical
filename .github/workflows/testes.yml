@@ -39,7 +39,7 @@ jobs:
       - name: Suíte rápida (2 meses de cada app)
         working-directory: testes
         run: npm test
-      - name: Suíte completa (12 meses de cada app)
+      - name: Suíte completa (6 meses de cada app)
         if: steps.instalar-playwright.outcome == 'success' && !cancelled()
         working-directory: testes
         run: npm run test:completo
