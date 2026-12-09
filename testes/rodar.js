@@ -2,8 +2,8 @@
 /* Testes automáticos dos dois apps (Escala de Setores e Escala 2×1 de Encarregados).
    Abre a versão mais nova de cada app num navegador sem tela (Playwright + Chromium), gera vários meses seguidos com
    dados FICTÍCIOS (pasta testes/dados) e confere as regras com um verificador independente do app.
-   Uso:  node testes/rodar.js            (rápido: 3 meses de cada app + telas novas)
-         node testes/rodar.js --completo (12 meses de cada app)
+   Uso:  node testes/rodar.js            (rápido: 1 mês de cada app + telas novas)
+         node testes/rodar.js --completo (6 meses de cada app)
          node testes/rodar.js --enc-segunda-folga (teste focal dos Encarregados)
    Sai com código 1 se alguma regra for quebrada ou se aparecer erro de JavaScript. */
 'use strict';
@@ -22,7 +22,9 @@ const RAIZ = path.resolve(__dirname, '..');
 const DADOS = path.join(__dirname, 'dados');
 const so5x2 = app => /Escala_de_Setores_V(\d+)\.html$/.test(app) && Number(app.match(/V(\d+)\.html$/)[1])>=374;
 const COMPLETO = process.argv.includes('--completo');
-const MESES = COMPLETO ? [0, 11] : [9, 11];   // outubro–dezembro tem feriado no domingo, feriados seguidos e virada de ano
+// Pedido do dono (09/12/2026): app consolidado → menos meses no CI. Completa: julho–dezembro (6 meses); rápida: só dezembro.
+// Dezembro fica nas duas porque o resto da bateria (histórico 12/2027, lembretes) parte do último mês gerado.
+const MESES = COMPLETO ? [6, 11] : [11, 11];
 const ANO = 2027;
 
 /* versão mais nova de cada app (na raiz do repositório) */
