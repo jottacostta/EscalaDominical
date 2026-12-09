@@ -13,10 +13,14 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V380</title>
+<title>Escala de Setores — V381</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V381 [Claude] — GABRIEL PEDE AJUDA À IA DO PC: quando o Gabriel não entende uma pergunta sobre folga ou falta de gente, e o aparelho já entrou com o código do setor,
+       ele pede a uma inteligência artificial (Qwen, no PC do dono, pela função gabriel-interpretar do Supabase) só para entender a frase. O app confere o que veio,
+       reescreve a pergunta do jeito que o Gabriel já sabe responder e mostra “Entendi assim: …”. A resposta continua vindo da escala aberta.
+       Sem internet, sem código, com o PC desligado ou se a IA inventar algo, o Gabriel responde como antes.
 V380 [ChatGPT] — COBERTURA DE EQUIPES PEQUENAS: evita sobrepor folgas no mesmo turno e horário, mesmo entre cargos diferentes.
 V379 [ChatGPT] — GABRIEL CONFERE A ESCALA: mostra postos sem ninguém e explica folgas com base no que ficou registrado.
 V378 [ChatGPT] — FOLGAS AUTOMÁTICAS: Editar equipe pode limpar as duas folgas fixas da equipe do setor de uma vez.
@@ -3162,7 +3166,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V380 · Cobertura de equipes pequenas</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V381 · Gabriel pede ajuda à IA do PC</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -15292,6 +15296,11 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     sug?.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>window.v265Chat.perguntar(b.textContent)));
   }
   function perguntar(t){ t=String(t||'').trim(); if(!t) return; let r; try{ r=(window.v265Chat.responder||responder)(t); }catch(e){ console.warn('[V265]',e); r='Ops, não consegui responder essa agora. Tente de novo.'; }   // V270: passa pela camada Gabriel
+    if(r&&typeof r.then==='function'){   // V381: resposta que chega depois (ajuda da IA do PC): mostra o aviso e troca quando chegar
+      const msg={de:'bot',t:'🔎 Vou pensar melhor nessa pergunta. Pode levar até 40 segundos.'};
+      conversa.push({de:'eu',t},msg); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar();
+      Promise.resolve(r).then(x=>{ msg.t=typeof x==='string'&&x?x:'Ops, não consegui responder essa agora. Tente de novo.'; },()=>{ msg.t='Ops, não consegui responder essa agora. Tente de novo.'; }).then(desenhar);
+      return r; }
     conversa.push({de:'eu',t},{de:'bot',t:r}); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar(); }
   function montar(){
     const p=$i('v262Painel'); if(!p||p.querySelector('.v265-abas')) return !!p;
@@ -19716,8 +19725,14 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   window.addEventListener('online', function(){ flush({silencioso:true}); });
 
   // API pública (usada pelo app no "Guardar histórico" e pelos testes)
+  // V381: o Gabriel usa a sessão do código para pedir ajuda à IA do PC. Só carrega a biblioteca se já houver sessão guardada no aparelho.
+  async function tokenGabriel(){
+    if(!navigator.onLine||!lsGet('escala-setores-codigo-auth'))return null;
+    try{const c=await carregarSupa(),{data}=await c.auth.getSession();return data?.session?.access_token||null;}catch(e){return null;}
+  }
   window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
+  window.escalaSync.tokenGabriel = tokenGabriel;   // V381
 })();
 </script>
 <!-- ===== fim da camada de sincronização ===== -->
@@ -20114,7 +20129,120 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     catch(e){memoria=null;console.warn('[V379 Gabriel]',e);return 'Não consegui conferir a escala neste momento. Confira o setor e o mês e tente novamente.';}
     return anterior.call(this,texto);
   };
+  chat.v379={auditar,anterior,esquecer:()=>{memoria=null;}};   // V381: a camada da IA do PC reaproveita a consulta à escala
   if(window.v270Gabriel)window.v270Gabriel.responder=chat.responder;
+})();
+</script>
+<script>
+/* ═════ V381 [Claude] — 🔎 Gabriel pede ajuda à IA do PC quando não entende uma pergunta sobre a escala ═════
+   Quando entra: o V379 não reconheceu a frase, ela tem jeito de investigação (buraco, furo, faltou, “por que … folgou”), há internet
+   e o aparelho já entrou com o código do setor (sessão guardada). Fora disso, nada muda.
+   O que a IA faz: só diz o que entendeu (assunto, dia, cargo, turno, hora, pessoa), pela função gabriel-interpretar do Supabase,
+   que repassa ao Qwen no PC do dono. A IA recebe só a frase e a lista de cargos do setor — nunca a escala nem a equipe.
+   O que o app faz: confere tudo (cargo da equipe, dia/hora/pessoa escritos na frase, nada de pedido de mudança), reescreve a
+   pergunta do jeito que o V379 já sabe responder e responde com a escala aberta. Qualquer falha → a resposta local de sempre. */
+(function(){
+  'use strict';
+  const chat=window.v265Chat, v=chat?.v379, I=chat?.interno;
+  if(!chat||!v||typeof v.auditar!=='function'||typeof v.anterior!=='function'||!I)return;
+  const FUNCAO='https://hyptbwebjoqfcjzobuoy.supabase.co/functions/v1/gabriel-interpretar';
+  const CHAVE='sb_publishable_FCkgV3Axtnp6WMygwb9eeg_g7EoOLFO';
+  const ESPERA_MS=42000, PAUSA_MS=120000;   // o PC leva ~15–25 s por pergunta; a ponte desiste aos 35 s e a função aos 38 s
+  const norm=x=>String(x??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+  const CARGO=/^[\p{L}\p{N} .\-/()º°ª]{1,60}$/u;
+  // Só frases com jeito de investigação: para elas as camadas antigas respondem outra coisa (ex.: os domingos da pessoa).
+  const COBERTURA=/\b(?:buracos?|furos?|descobert\w*|desfalcad\w*|sozinh\w*|vazi[oa]s?|ninguem|faltou|faltaram|falta gente|faltam pessoas|sem gente|cobertura)\b/;
+  const POR_QUE=/\b(?:por que|porque|pq|por qual motivo|motivo|razao|explica\w*)\b/, FOLGA=/\b(?:folg\w*|nao (?:veio|vieram|ter vindo|foi|foram|trabalhou|trabalharam)|faltou|ausen\w*)\b/;
+  const MUDANCA=/\b(?:mud\w*|tro[cq]\w*|remanej\w*|redistribu\w*|alter\w*|salv\w*|apag\w*|ger[ae]\w*|exclu\w*|refa\w*|coloqu\w*|tir[ae]\w*)\b/;
+  const SINAL_TURNO={abertura:/\b(?:abertura|abre|abrem|abrir|manha|cedo)\b/,fechamento:/\b(?:fechamento|fecha|fecham|fechar|tarde|noite)\b/,noturno:/\b(?:noturno|madrugada|noite)\b/};
+  let pausaAte=0;
+
+  function cargosDaEquipe(){
+    const eq=Array.isArray(equipe)?equipe:[];
+    return [...new Set(eq.map(f=>String(f?.cargo??'').trim()).filter(c=>CARGO.test(c)))].slice(0,40);
+  }
+  function escopo(){
+    return {setor:document.getElementById('setorSelecionado')?.value||'',ano:document.getElementById('ano')?.value,mes:document.getElementById('mes')?.value,eq:equipe,gerada:ultimaEscala};
+  }
+  function mesmo(a,b){return a.setor===b.setor&&a.ano===b.ano&&a.mes===b.mes&&a.eq===b.eq&&a.gerada===b.gerada;}
+
+  function podeTentar(texto,resposta){
+    const q=norm(texto);
+    return typeof resposta==='string'&&q.length>=8&&q.length<=300&&(COBERTURA.test(q)||(POR_QUE.test(q)&&FOLGA.test(q)))&&!MUDANCA.test(q)
+      &&!chat.ocultarCredencial?.(texto)&&!/\b(?:pin|senha|codigo)\b/.test(q)
+      &&navigator.onLine&&Date.now()>=pausaAte&&typeof window.escalaSync?.tokenGabriel==='function'
+      &&(()=>{try{return !!localStorage.getItem('escala-setores-codigo-auth');}catch(e){return false;}})()
+      &&!!ultimaEscala&&cargosDaEquipe().length>0;
+  }
+
+  // Confere o que a IA devolveu.
+  // - Formato errado, assunto fora da lista ou pedido de mudança: descarta tudo (resposta local).
+  // - Filtro inventado (cargo fora da equipe ou não escrito, dia/hora/pessoa que não estão na frase, turno sem palavra que o indique):
+  //   apaga só esse filtro. Tirar um filtro deixa a resposta mais ampla, nunca mostra dado falso.
+  // - Se não sobrar nenhum filtro, descarta (a pergunta ficaria vaga demais).
+  function validar(s,cargos,texto){
+    const chaves=['assunto','pessoa','dia','cargo','turno','hora','mudar'];
+    if(!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).length!==chaves.length||!chaves.every(k=>k in s))return null;
+    if(!['cobertura','motivo_folga'].includes(s.assunto)||s.mudar!==false)return null;
+    if(!Number.isInteger(s.dia)||typeof s.hora!=='string'||typeof s.cargo!=='string'||typeof s.turno!=='string'||typeof s.pessoa!=='string')return null;
+    const q=norm(texto), nums=(q.match(/\d+/g)||[]).map(Number);
+    const dia=s.dia>=1&&s.dia<=31&&nums.includes(s.dia)?s.dia:0;
+    const m=s.hora.match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+    const hora=m&&new RegExp('\\b0?'+Number(m[1])+'\\s*(?:h|:|horas?\\b)').test(q)?m[1]+':'+m[2]:'';
+    let cargo=cargos.find(c=>norm(c)===norm(s.cargo))||'';
+    const raiz=norm(cargo).replace(/[^a-z ]/g,' ').split(' ').sort((a,b)=>b.length-a.length)[0]?.slice(0,5)||'';
+    if(!cargo||raiz.length<3||!q.includes(raiz))cargo='';
+    const turno=SINAL_TURNO[s.turno]?.test(q)?s.turno:'';
+    let pessoa=s.pessoa.trim();
+    if(pessoa.length<2||pessoa.length>60||!q.includes(norm(pessoa)))pessoa='';
+    if(!dia&&!hora&&!cargo&&!turno&&!pessoa)return null;
+    return {assunto:s.assunto,dia,cargo,turno,hora,pessoa};
+  }
+  // Reescreve no formato que o V379 entende.
+  function reescrever(f){
+    f={...f,cargo:String(f.cargo||'').toLocaleLowerCase('pt-BR')};
+    const turno=f.turno?(f.turno==='abertura'?' na ':' no ')+f.turno:'', hora=f.hora?' às '+f.hora:'', dia=f.dia?' no dia '+f.dia:'';
+    if(f.assunto==='cobertura')return 'Faltou '+(f.cargo||'gente')+turno+hora+dia+'?';
+    if(f.pessoa)return 'Por que '+f.pessoa+' folgou'+dia+'?';
+    if(f.cargo)return 'Por que os '+f.cargo+' folgaram'+turno+hora+dia+'?';
+    return 'Por que folgou'+dia+'?';
+  }
+
+  async function pedirIA(texto){
+    const antes=escopo(), cargos=cargosDaEquipe();
+    const token=await window.escalaSync.tokenGabriel().catch(()=>null);
+    if(!token)return null;
+    const ctl=new AbortController(), relogio=setTimeout(()=>ctl.abort(),ESPERA_MS);
+    let d=null;
+    try{
+      const r=await fetch(FUNCAO,{method:'POST',signal:ctl.signal,
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+token,apikey:CHAVE},body:JSON.stringify({texto,cargos})});
+      d=await r.json().catch(()=>null);
+      if(!r.ok||!d?.ok){if(r.status>=500||r.status===429)pausaAte=Date.now()+PAUSA_MS;return null;}
+    }catch(e){pausaAte=Date.now()+PAUSA_MS;return null;}
+    finally{clearTimeout(relogio);}
+    const f=validar(d.saida,cargos,texto);
+    if(!f||!mesmo(antes,escopo()))return null;
+    const nova=reescrever(f);
+    let r=null;
+    try{r=v.auditar(nova);}catch(e){v.esquecer();return null;}
+    if(typeof r!=='string')return null;
+    return r+'<br><small>🔎 Entendi assim: “'+I.es(nova)+'”. Uma inteligência artificial me ajudou a entender a frase; a resposta vem da escala aberta.</small>';
+  }
+
+  chat.responder=function(texto){
+    let a;
+    try{a=v.auditar(texto);}
+    catch(e){v.esquecer();console.warn('[V381 Gabriel]',e);return 'Não consegui conferir a escala neste momento. Confira o setor e o mês e tente novamente.';}
+    if(a!==null)return a;
+    const local=v.anterior.call(this,texto);
+    let tentar=false;
+    try{tentar=podeTentar(texto,local);}catch(e){tentar=false;}
+    if(!tentar)return local;
+    return pedirIA(String(texto)).then(r=>r||local,()=>local);
+  };
+  if(window.v270Gabriel)window.v270Gabriel.responder=chat.responder;
+  window.v381GabrielIA={validar,reescrever,podeTentar};   // para os testes
 })();
 </script>
 </body>
