@@ -57,6 +57,22 @@ test('V382: folga casada só em último caso e Conformidade sem alarme falso',as
     assert.equal(r.turnoFraco,0,'a operação vem primeiro: nenhum turno fica com 1 pessoa ou menos');
     assert.ok(r.auditoria,'a auditoria do motor 5×2 aprova o plano');
     assert.match(r.conformidade,/^ok — /,'Conformidade não acusa "Sem folga lançada" para quem tem folga do motor: '+r.conformidade);
+
+    // Tocar no feriado da prévia continua funcionando: a pessoa vai trabalhar o Natal e o motor acha outra folga na semana; tocar de novo devolve o Natal como DSR.
+    const t=await p.evaluate(()=>{
+      window.__v247PreviaSempre=true; try{renderPreviaFolgasFeriado(true);}catch(e){}
+      const semana=i=>(window.motor5x2.plano()?.pessoas?.[String(i)]?.semanas||[]).find(x=>x.inicio==='2026-12-21');
+      const i=equipe.findIndex((f,k)=>semana(k)?.folgas.includes('2026-12-25'));
+      const clicavel=!!document.querySelector(`#previaTabelaFolgas td[data-pv-fer="25"][data-pv-func="${i}"]`);
+      window.v342FeriadoTabela.toggleFeriado(25,i);
+      const w1=semana(i),trabalha=(trabalhoFeriado[25]||[]).includes(i),aud1=!!window.motor5x2.plano()?.auditoria?.ok;
+      window.v342FeriadoTabela.toggleFeriado(25,i);
+      const w2=semana(i),aud2=!!window.motor5x2.plano()?.auditoria?.ok;
+      return {i,clicavel,trabalha,folgas1:w1?.folgas||[],alvo1:w1?.alvo,aud1,folgas2:w2?.folgas||[],aud2,saiu:!(trabalhoFeriado[25]||[]).includes(i)};
+    });
+    assert.ok(t.i>=0&&t.clicavel,'o Natal (DSR no feriado) continua clicável na prévia');
+    assert.ok(t.trabalha&&!t.folgas1.includes('2026-12-25')&&t.folgas1.length>=t.alvo1&&t.aud1,'ao trabalhar o Natal, a semana ganha outra folga: '+JSON.stringify(t));
+    assert.ok(t.saiu&&t.folgas2.includes('2026-12-25')&&t.aud2,'ao tirar do Natal, o feriado volta a ser a folga da semana: '+JSON.stringify(t));
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
 });

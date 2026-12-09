@@ -5728,7 +5728,7 @@ function renderPreviaFolgasFeriado(force){
         else if(fer[d]){ const w=(trabalhoFeriado[d]||[]).includes(i); status=w?'TRAB. FER.':'FOLGA FER.'; cl=w?'fertrab':'folgafer';
           // V342: feriado clicável (tira/coloca). Só mostra o ✎ onde o toque faz algo: quem já trabalha (pode tirar) ou quem pode entrar
           // (não AF/EP, sem folga fixa obrigatória e sem DSR naquele dia — quem descansa o dia pela folga da semana não entra no feriado).
-          if(w || (!naoAptoDomingoFeriado(equipe[i]) && !feriadoFixaBloqueiaOFeriado(i,dt) && !ehDescansoAssociado(i,dt))){ dataAttr=` data-pv-fer="${d}" data-pv-func="${i}"`; cl+=' pv-click'; } }
+          if(w || (!naoAptoDomingoFeriado(equipe[i]) && !feriadoFixaBloqueiaOFeriado(i,dt) && (!ehDescansoAssociado(i,dt) || dsrDoMotorNoFeriado(i,dt)))){ dataAttr=` data-pv-fer="${d}" data-pv-func="${i}"`; cl+=' pv-click'; } }
       }
       if(!status){
         const ace=(acePorData[ck]||[]).find(o=>o.i===i);
@@ -6060,6 +6060,9 @@ function diasDescansoProibidos(f,dt){
   return false;
 }
 function ehDescansoAssociado(i,dt){ const arr=descansosDomingo[chaveData(dt)]||[]; return arr.some(x=>x.i===i); }
+// V382: a folga da semana que o motor 5×2 pôs NO feriado (DSR no feriado). Não impede trabalhar o feriado: o motor acha outro dia.
+function dsrDoMotorNoFeriado(i,dt){ const k=chaveData(dt); if(!feriados(dt.getFullYear(),dt.getMonth())?.[dt.getDate()]) return false;
+  if((descansosDomingo[k]||[]).some(x=>x.i===i)) return false; return !!window.motor5x2?.folgas?.(i)?.includes(k); }
 function chaveAntecipacaoManual(d,i){ return `${d}_${i}`; }
 function dataPosteriorManual(i,d){
   const f=equipe[i]; if(!f)return dataDescansoPosterior(d,0);
@@ -17821,6 +17824,11 @@ function domingosQuantidadeForaDoSugerido(){
   const alvoSemana=(i,sem,cct)=>cct?1:Math.max(0,parametros('5x2').descansos-(domingoDeFolga(i,sem)?1:0));
   // V303: a folga compensatória do feriado é folga a mais; não conta como descanso da semana.
   // V321/V201: feriado (seg–sáb) em que a pessoa não trabalha. V382 (pedido do dono): se a folga semanal cair nele, vale como DSR (é 1 das folgas da semana).
+  // V382: feriado que a pessoa trabalha não pode continuar guardado como folga da semana.
+  function feriadoTrabalhado(i,dt){
+    const m=dataHojeMes(),fer=feriadosAtuais(),tf=trabalhoFeriadoAtual();
+    return !!(dt&&m&&dt.getMonth()===m.mes&&dt.getFullYear()===m.ano&&fer[dt.getDate()]&&(tf[dt.getDate()]||[]).map(Number).includes(Number(i)));
+  }
   function feriadoDeFolga(i,dt){
     const m=dataHojeMes(),fer=feriadosAtuais(),tf=trabalhoFeriadoAtual();
     return !!(m&&dt.getMonth()===m.mes&&dt.getFullYear()===m.ano&&fer[dt.getDate()]&&!(tf[dt.getDate()]||[]).map(Number).includes(Number(i)));
@@ -18215,13 +18223,15 @@ function domingosQuantidadeForaDoSugerido(){
       semanas.forEach(sem=>{
         if(!semanaTem5x2(sem))return;
         const inicio=dataKey(sem[0]),salvas=semanaSalva(chave,inicio);
-        let selecionadas=new Set(salvas.filter(s=>dataDe(s)&&dataGerenciada(dataDe(s))&&dataDe(s).getDay()!==0&&sem.some(d=>dataKey(d)===s)));
+        let selecionadas=new Set(salvas.filter(s=>dataDe(s)&&dataGerenciada(dataDe(s))&&dataDe(s).getDay()!==0&&!feriadoTrabalhado(i,dataDe(s))&&sem.some(d=>dataKey(d)===s)));
         const alvo=cctMensal?(selecionadas.size?selecionadas.size:1):alvoSemana(i,sem,false); // V303: domingo de folga já é 1 dos 2 descansos
         const faltouFixa=sem.some(dt=>dt.getDay()!==0&&folgaDuplaNaData(f,dt)&&!feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!selecionadas.has(dataKey(dt)));
         const herdada=!faltouFixa&&salvas.length>0&&selecionadas.size>alvo&&selecionadas.size<=3; // V303: semana já guardada no mês anterior não perde folga
         let modoFolga='separada';
+        // V382: feriado de folga fora das folgas guardadas (ex.: a pessoa saiu do feriado depois) → refaz a semana para o feriado ser o DSR.
+        const feriadoFora=salvas.length>0&&sem.some(dt=>dt.getDay()>=1&&dt.getDay()<=6&&dataGerenciada(dt)&&feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!selecionadas.has(dataKey(dt)));
         // Preferimos duas folgas em dias diferentes; só juntamos quando não há outra combinação válida.
-        if(faltouFixa||(selecionadas.size!==alvo&&!herdada)){
+        if(faltouFixa||(selecionadas.size!==alvo&&!herdada)||(feriadoFora&&!herdada)){
           selecionadas=new Set();
           const existentes=sem.filter(dt=>dt.getDay()>=1&&dt.getDay()<=6&&dataGerenciada(dt)&&descansoExistente(i,dt)&&!ehCompensatoria(i,dt)).sort((a,b)=>pontuar(i,b,carga,pessoaDesignadas)-pontuar(i,a,carga,pessoaDesignadas));   // V382 (pedido do dono, 09/12/2026): a folga semanal (DSR) pode cair no feriado; se cair, vale como DSR (antes, V321/V201: feriado era descanso a mais)
           existentes.filter(dt=>folgaDuplaNaData(f,dt)).forEach(dt=>selecionadas.add(dataKey(dt)));
@@ -18858,12 +18868,22 @@ window.v341Regime=(function(){
     if(!trabalhava){
       if(naoAptoDomingoFeriado(equipe[i])){ window.showToast?.(`${equipe[i].nome}: está em situação AF/EP e não pode trabalhar em feriado.`,'warn',true); return; }
       if(feriadoFixaBloqueiaOFeriado(i,dt)){ window.showToast?.(`${equipe[i].nome}: ${dt.toLocaleDateString('pt-BR',{weekday:'long'})} é folga fixa obrigatória nesta situação.`,'warn',true); return; }
-      if(typeof ehDescansoAssociado==='function' && ehDescansoAssociado(i,dt)){ window.showToast?.(`${equipe[i].nome}: neste dia é a folga da semana (DSR); não dá para trabalhar o feriado.`,'warn',true); return; }
+      if(typeof ehDescansoAssociado==='function' && ehDescansoAssociado(i,dt) && !dsrDoMotorNoFeriado(i,dt)){ window.showToast?.(`${equipe[i].nome}: neste dia é a folga da semana (DSR); não dá para trabalhar o feriado.`,'warn',true); return; }
       if(typeof estaDeFeriasNaData==='function' && estaDeFeriasNaData(i,dt)){ window.showToast?.(`${equipe[i].nome}: está de férias neste dia — não pode ser escalado.`,'warn',true); return; }   // V350: trava de férias no clique manual
       trabalhoFeriado[d]=[...new Set([...(trabalhoFeriado[d]||[]),i])];
     } else {
       trabalhoFeriado[d]=(trabalhoFeriado[d]||[]).filter(x=>x!==i);
       folgasCompensatorias=folgasCompensatorias||{}; delete folgasCompensatorias[`${d}_${i}`];
+    }
+    // V382: o feriado pode ser a folga da semana (DSR). Trabalhar ou deixar de trabalhar o feriado refaz as folgas 5×2; se o plano não fechar, desfaz o toque.
+    if(window.motor5x2?.mesTem5x2?.() && window.motor5x2.plano?.()){
+      const refazer=()=>{ try{ return window.motor5x2.aplicar(window.motor5x2.construir()); }catch(e){ console.warn('[V382]',e); return false; } };
+      if(!refazer()){
+        trabalhoFeriado[d]=trabalhava?[...new Set([...(trabalhoFeriado[d]||[]),i])]:(trabalhoFeriado[d]||[]).filter(x=>x!==i);
+        refazer();
+        window.showToast?.(`${equipe[i]?.nome||''}: não deu para mudar o feriado sem deixar a semana sem folga.`,'warn',true);
+      }
+      try{ renderTabela(+$i('mes').value,+$i('ano').value,balancoDoMes(+$i('ano').value,+$i('mes').value)); }catch(e){}
     }
     if(estadoFinalMes){ try{ estadoFinalMes.trabalhoFeriado=JSON.parse(JSON.stringify(trabalhoFeriado||{})); estadoFinalMes.folgasCompensatorias=JSON.parse(JSON.stringify(folgasCompensatorias||{})); }catch(e){} }
     try{ montarEscalaFeriados(); }catch(e){}
