@@ -161,5 +161,6 @@ test('V382: feriado como DSR desempata só quando evita desequilibrar abertura e
   assert.deepEqual(escolher(),['4','6'],'DSR no feriado evita 2 folgas na abertura contra 0 no fechamento, sem zerar o turno');
 });
 
-// O workflow do GitHub só lista este arquivo; o teste do calendário de domingos (V382) roda junto daqui.
+// O workflow do GitHub só lista este arquivo; os testes do calendário de domingos e do gráfico de folgas (V382) rodam junto daqui.
 require('./domingos-mais-tarde-v382.test.cjs');
+require('./folgas-gabriel-grafico-v382.test.cjs');

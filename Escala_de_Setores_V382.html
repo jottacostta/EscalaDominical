@@ -28,7 +28,10 @@ V382 [Claude] — FOLGA CASADA SÓ EM ÚLTIMO CASO (pedido do dono, 09/12/2026):
        sem o aviso "escolha a folga (DSR)". A escolha à mão continua valendo; a opção V373 segue forçando o automático do encarregado.
        DOMINGOS QUE FECHAM MAIS TARDE (pedido do dono): em Configurações → Horários, um calendário 🌙 para tocar no domingo em que a
        loja fecha mais tarde — só ele ganha os horários até 23:40; os outros seguem até 20:40. Guardado no aparelho, por data.
-       Teste: testes/folgas-separadas-v382.test.cjs e domingos-mais-tarde-v382.test.cjs; rodar.js (abril/2027) e lider-folgas-5x2.cjs seguem as regras novas no Setores.
+       FOLGAS DA SEMANA (pedido do dono): o gráfico (passo 1, início do setor e loja toda) mostra as folgas que o Gabriel distribuiu na
+       escala gerada — média por semana em cada dia; a folga fixa entra junto. Do FPRE815 todos chegam "a definir", por isso o gráfico
+       antigo (só folga fixa) deixava quase todos de fora. A loja toda soma os setores já gerados no mês e avisa quais faltam.
+       Teste: testes/folgas-separadas-v382.test.cjs, domingos-mais-tarde-v382.test.cjs e folgas-gabriel-grafico-v382.test.cjs; rodar.js (abril/2027) e lider-folgas-5x2.cjs seguem as regras novas no Setores.
        Dezembro/2026 com 14 pessoas sem folga fixa: casadas seg–sáb 22→0 e coladas no domingo 11→0; cobertura igual. Assinado: Claude.
 V381 [Claude] — GABRIEL PEDE AJUDA À IA DO PC: quando o Gabriel não entende uma pergunta sobre folga ou falta de gente, e o aparelho já entrou com o código do setor,
        ele pede a uma inteligência artificial (Qwen, no PC do dono, pela função gabriel-interpretar do Supabase) só para entender a frase. O app confere o que veio,
@@ -11295,6 +11298,8 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function registrar(l){ const k='r'+(++regSeq); REG.set(k,l); while(REG.size>40) REG.delete(REG.keys().next().value); return k; }
   function abrirDoGrafico(c){
     const l=REG.get(c.dataset.ftok||c.dataset.mtok)||[];
+    if(c.dataset.gdia!==undefined){ const d=Number(c.dataset.gdia);   // V382: folgas do Gabriel — a lista já vem só com quem folga naquele dia
+      return abrirListaPessoas(`Folga na ${LONGOS[d]}`,`${l.length} ${plural(l.length,'pessoa folga','pessoas folgam')} em ${d===0||d===6?'algum':'alguma'} ${LONGOS[d]} do mês, na escala do Gabriel, por função.`,l,{grupo:f=>funcaoDoCargo(f.cargo),ic:'📅'}); }
     if(c.dataset.ftok){ const d=Number(c.dataset.fdia); const lista=l.filter(f=>Number(f.folgaFixa)===d);
       return abrirListaPessoas(`Folga fixa: ${LONGOS[d]}`,`${lista.length} ${plural(lista.length,'pessoa folga','pessoas folgam')} ${d===0||d===6?'todo':'toda'} ${LONGOS[d]}${d===0||d===6?'':'-feira'}, por função.`,lista,{grupo:f=>funcaoDoCargo(f.cargo),ic:'📅'}); }
     const fn=c.dataset.mfn||'', hr=c.dataset.mh||''; const lista=l.filter(f=>chaveHorario(f.horario).k===hr&&(!fn||funcaoDoCargo(f.cargo)===fn));
@@ -11338,23 +11343,31 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       +grupos.map(g=>`<tr><td data-fn="${esc(g.k)}" title="Filtrar por ${esc(g.k)}">${esc(g.k)}</td>${horarios.map(h=>`<td class="v" style="${cor(g.cel[h]||0)}"${g.cel[h]?` data-mfn="${esc(g.k)}" data-mh="${esc(h)}" data-mtok="${tokM}" role="button" tabindex="0" title="Ver os nomes"`:''}>${g.cel[h]||''}</td>`).join('')}<td class="tot">${g.tot}</td></tr>`).join('')
       +`<tr><td>Total</td>${horarios.map(h=>`<td class="tot">${totH[h]}</td>`).join('')}<td class="tot">${total}</td></tr></tbody></table></div>`
       +`<ul class="dist-ins">${celulas.slice(0,3).map(c=>`<li>🔸 <b>${esc(c.f)}</b> às <b>${esc(c.h)}</b>: ${c.n} ${plural(c.n,'pessoa','pessoas')} (${c.p}% dessa função).</li>`).join('')}${conc.length?`<li>📌 Função mais concentrada em um único horário: ${conc.slice(0,1).map(c=>`<b>${esc(c.f)}</b> — ${c.p}% no horário ${esc(c.h)}`).join('')}.</li>`:''}</ul>`;
-    /* folgas da semana (respeita o filtro de função) */
-    const semPend=ativos.filter(f=>!f.folgaPendente), pend=ativos.length-semPend.length;
-    if(!semPend.length){ out.f=`<h4>📅 Folgas da semana</h4><p class="sub">Em ${esc(nomeEscopo)}${funcFiltro?' — '+esc(funcFiltro):''}.</p><div class="alert info" style="margin:6px 0">Ainda não há folga fixa definida para ninguém${pend?` (${pend} pessoa(s) “a definir”)`:''}. Defina a folga de cada pessoa em <b>Definir agora</b> (aviso amarelo no passo 1) ou em <b>Editar equipe</b> para ver este gráfico.</div>`; return out; }
-    const tokF=registrar(semPend);   // V218
-    const dias=[0,1,2,3,4,5,6].map(d=>({d,ab:0,fe:0,sm:0}));
-    semPend.forEach(f=>{ const d=Number(f.folgaFixa); if(!(d>=0&&d<=6)) return; const t=String(f.turno||'').toUpperCase(); if(t.startsWith('ABERT')) dias[d].ab++; else if(t.startsWith('FECH')) dias[d].fe++; else dias[d].sm++; });
-    dias.forEach(x=>x.t=x.ab+x.fe+x.sm);
-    const mt=Math.max(1,...dias.map(x=>x.t)), dMax=Math.max(...dias.map(x=>x.t));
+    /* folgas da semana (respeita o filtro de função)
+       V382 (pedido do dono, 09/12/2026): mostra as folgas que o Gabriel distribuiu na escala gerada do mês — a folga fixa entra
+       junto, como folga de equilíbrio. Do FPRE815 todos chegam "a definir"; antes o gráfico só contava a folga fixa do cadastro. */
+    const FG=window.v382FolgasGabriel, anoG=+($$('ano')?.value||new Date().getFullYear()), mesG=+($$('mes')?.value||0);
+    try{ FG?.registrar(); }catch(e){}
+    const cont=FG?FG.contar(ativos,anoG,mesG):{com:[],sem:ativos,vezes:[]};
+    const nomeMesG=new Date(anoG,mesG,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+    const faltam=[...new Set(cont.sem.map(f=>String(f.setor||'').trim()||'sem setor'))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    if(!cont.com.length){ out.f=`<h4>📅 Folgas da semana</h4><p class="sub">${esc(nomeEscopo)}${funcFiltro?' — '+esc(funcFiltro):''}, ${esc(nomeMesG)}.</p><div class="alert info" style="margin:6px 0">🤖 Quem distribui as folgas é o <b>Gabriel</b>, quando a escala do mês é gerada (a folga fixa entra junto). Gere a escala de ${esc(nomeMesG)} para ver aqui quantas pessoas folgam em cada dia.</div>`; return out; }
+    const dias=[0,1,2,3,4,5,6].map(d=>({d,ab:0,fe:0,sm:0,pessoas:[]}));
+    cont.com.forEach(({f,c})=>{ const t=String(f.turno||'').toUpperCase(); dias.forEach(x=>{ const n=Number(c[x.d])||0; if(!n) return; x.pessoas.push(f);
+      if(t.startsWith('ABERT')) x.ab+=n; else if(t.startsWith('FECH')) x.fe+=n; else x.sm+=n; }); });
+    dias.forEach(x=>{ const v=Math.max(1,Number(cont.vezes[x.d])||1); x.ab/=v; x.fe/=v; x.sm/=v; x.v=x.ab+x.fe+x.sm; x.t=Math.round(x.v); });
+    const mt=Math.max(1,...dias.map(x=>x.v)), dMax=Math.max(...dias.map(x=>x.t));
     const cand=dias.filter(x=>x.d>=1&&x.d<=5&&permitidos.includes(x.d)), dMin=cand.length?Math.min(...cand.map(x=>x.t)):null;
     const topoD=dias.filter(x=>x.t===dMax&&dMax>0), baixoD=dMin===null?[]:cand.filter(x=>x.t===dMin), dom=dias[0].t;
-    out.f=`<h4>📅 Folgas da semana</h4><p class="sub">Quantas pessoas folgam em cada dia (folga fixa), em ${esc(nomeEscopo)}${funcFiltro?' — função '+esc(funcFiltro):''}.${pend?` ⚠️ ${pend} pessoa(s) com folga “a definir” não entram.`:''}</p>`
+    out.f=`<h4>📅 Folgas da semana</h4><p class="sub">🤖 Folgas que o <b>Gabriel</b> distribuiu na escala de ${esc(nomeMesG)} (a folga fixa entra junto): quantas pessoas folgam, em média, em cada dia da semana, em ${esc(nomeEscopo)}${funcFiltro?' — função '+esc(funcFiltro):''}. Toque num dia para ver quem folga.</p>`
+      +(faltam.length?`<div class="alert warn" style="margin:6px 0">⏳ Falta gerar a escala de ${esc(nomeMesG)} de: <b>${faltam.slice(0,8).map(esc).join(', ')}${faltam.length>8?' …':''}</b> (${cont.sem.length} ${plural(cont.sem.length,'pessoa','pessoas')} ainda fora do gráfico).</div>`:'')
       +`<div class="dist-cols" role="img" aria-label="Folgas da semana">`+dias.map(x=>{
-        const bloq=x.d>=1&&x.d<=5&&!permitidos.includes(x.d), hh=x.t?Math.max(4,Math.round(x.t/mt*100)):0;
+        const bloq=x.d>=1&&x.d<=5&&!permitidos.includes(x.d), hh=x.v?Math.max(4,Math.round(x.v/mt*100)):0;
         const cls=(dMax>0&&x.t===dMax&&dias.filter(y=>y.t===dMax).length<7?'max':(dMin!==null&&x.d>=1&&x.d<=5&&x.t===dMin&&dMin!==dMax&&permitidos.includes(x.d)?'min':''))+(bloq?' bloq':'');
-        return `<div class="dist-col ${cls}"${x.t?` data-fdia="${x.d}" data-ftok="${tokF}" role="button" tabindex="0" title="Ver quem folga ${LONGOS[x.d]}"`:""}><span class="tot">${x.t}</span><div style="height:112px;display:flex;align-items:flex-end;width:100%;justify-content:center"><div class="dist-pilha" style="height:${hh}%">${x.sm?`<i class="sm" style="height:${x.sm/x.t*100}%"></i>`:''}${x.fe?`<i class="fe" style="height:${x.fe/x.t*100}%"></i>`:''}${x.ab?`<i class="ab" style="height:${x.ab/x.t*100}%"></i>`:''}</div></div><b>${NOMES[x.d]}</b></div>`; }).join('')+`</div>`
+        const tok=x.pessoas.length?registrar(x.pessoas):'';
+        return `<div class="dist-col ${cls}"${tok?` data-gdia="${x.d}" data-ftok="${tok}" role="button" tabindex="0" title="Ver quem folga ${LONGOS[x.d]}"`:""}><span class="tot">${x.t}</span><div style="height:112px;display:flex;align-items:flex-end;width:100%;justify-content:center"><div class="dist-pilha" style="height:${hh}%">${x.sm?`<i class="sm" style="height:${x.sm/x.v*100}%"></i>`:''}${x.fe?`<i class="fe" style="height:${x.fe/x.v*100}%"></i>`:''}${x.ab?`<i class="ab" style="height:${x.ab/x.v*100}%"></i>`:''}</div></div><b>${NOMES[x.d]}</b></div>`; }).join('')+`</div>`
       +`<div class="dist-leg"><span><i style="background:var(--blue-500)"></i>Abertura</span><span><i style="background:var(--blue-300)"></i>Fechamento</span><span><i style="background:#CBD5E1"></i>Sem turno</span><span><i style="background:#E0620A"></i>mais folgas</span><span><i style="background:#16A34A"></i>menos folgas (seg a sex)</span></div>`
-      +`<p class="dist-resumo">${topoD.length?`<span class="alto">Mais folgas:</span> ${topoD.slice(0,3).map(x=>LONGOS[x.d]+' ('+x.t+')').join(', ')}.`:''}${baixoD.length?`<br><span class="baixo">Menos folgas:</span> ${baixoD.slice(0,3).map(x=>LONGOS[x.d]+' ('+x.t+')').join(', ')}.`:''}${dom?`<br>Folga no domingo: ${dom} ${plural(dom,'pessoa','pessoas')} (fora do revezamento de domingo).`:''}</p>`;
+      +`<p class="dist-resumo">${topoD.length?`<span class="alto">Mais folgas:</span> ${topoD.slice(0,3).map(x=>LONGOS[x.d]+' ('+x.t+')').join(', ')}.`:''}${baixoD.length?`<br><span class="baixo">Menos folgas:</span> ${baixoD.slice(0,3).map(x=>LONGOS[x.d]+' ('+x.t+')').join(', ')}.`:''}${dom?`<br>Folga no domingo: ${dom} ${plural(dom,'pessoa','pessoas')} por domingo, em média (revezamento).`:''}</p>`;
     return out;
   }
   /* interação: legenda/filtro, detalhe da linha, mapa */
@@ -11381,7 +11394,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(!todas.length){ card.style.display='none'; if(tempoSetor) tempoSetor.style.display='none'; return; }
     card.style.display='';
     const base=escopo==='todos'?todas:(Array.isArray(equipe)?equipe:[]);
-    const sig=JSON.stringify([escopo,ordem,comAprendiz,filtroP1,diasDsrPermitidos,base.map(f=>[f.horario,f.turno,f.folgaFixa,f.situacao,f.cargo,f.admissao,f.folgaPendente?1:0])]);
+    const sig=JSON.stringify([window.v382FolgasGabriel?.versao(),$$('mes')?.value,$$('ano')?.value,escopo,ordem,comAprendiz,filtroP1,diasDsrPermitidos,base.map(f=>[f.horario,f.turno,f.folgaFixa,f.situacao,f.cargo,f.admissao,f.folgaPendente?1:0])]);
     if(!force&&sig===assin) return; assin=sig;
     const nome=escopo==='todos'?'todos os setores':(($$('setorSelecionado')?.value)||'este setor');
     const aberto=[...document.querySelectorAll('#distHorarios .dist-det:not([hidden])')].map(d=>d.parentElement.dataset.lin);
@@ -11627,7 +11640,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const box=$$('homeVisao'); if(!box) return;
     const home=$$('homeSetores'); if(!force&&(!home||!home.classList.contains('on'))) return;
     const todas=Array.isArray(todasEquipes)?todasEquipes:[];
-    const sig=JSON.stringify([ordem,comAprendiz,filtroHome,filtroSit,diasDsrPermitidos,todas.map(f=>[f.setor,f.cargo,f.horario,f.turno,f.folgaFixa,f.situacao,f.situacaoDetalhe,f.admissao,f.aptoDomingo,f.folgaPendente?1:0]),tempoAgrup,tempoOrdem]);
+    const sig=JSON.stringify([window.v382FolgasGabriel?.versao(),$$('mes')?.value,$$('ano')?.value,ordem,comAprendiz,filtroHome,filtroSit,diasDsrPermitidos,todas.map(f=>[f.setor,f.cargo,f.horario,f.turno,f.folgaFixa,f.situacao,f.situacaoDetalhe,f.admissao,f.aptoDomingo,f.folgaPendente?1:0]),tempoAgrup,tempoOrdem]);
     if(!force&&sig===assinHome) return; assinHome=sig;
     $$('homeDistOrdem').value=ordem; $$('homeDistAprendiz').checked=comAprendiz;
     const vazio=!todas.length;
@@ -11666,7 +11679,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   $$('homeDistAprendiz')?.addEventListener('change',e=>{ comAprendiz=e.target.checked; if($$('distAprendiz')) $$('distAprendiz').checked=comAprendiz; refazer(); });
   $$('homeDistFuncao')?.addEventListener('change',e=>{ filtroHome=e.target.value; refazer(); });
   $$('btnVerVisaoLoja')?.addEventListener('click',()=>{ const h=$$('homeSetores'), v=$$('homeVisao'); if(h&&v) h.scrollTo({top:Math.max(0,v.offsetTop-12),behavior:'smooth'}); });
-  window.v199Graf={construir,graficoTempo,abrirListaFuncao,abrirListaTempo,ativa,ehAprend,abrirListaPessoas,funcaoDoCargo,rotuloSit};   // V218: + listas   // V199: gráficos no início do setor
+  window.v199Graf={construir,refazer,graficoTempo,abrirListaFuncao,abrirListaTempo,ativa,ehAprend,abrirListaPessoas,funcaoDoCargo,rotuloSit};   // V218: + listas   // V199: gráficos no início do setor
   window.renderDistribuicaoEquipe=render; window.renderVisaoLoja=renderHome; window.v159FuncaoDoCargo=funcaoDoCargo;
   setInterval(()=>{ try{ render(); renderHome(); }catch(e){ console.warn(e); } },1000);
   setTimeout(()=>{ try{ render(true); renderHome(true); }catch(e){} },300);
@@ -12532,7 +12545,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const setor=setorAberto; const g=grupoDoSetor(setor)||{nome:setor,ic:'🏬'};
     const eq=equipeDe(setor);
     const G=window.v199Graf;
-    const sig=JSON.stringify([setor,filtroFn,$i('mes').value,$i('ano').value,hoje().getTime(),eq.length,(()=>{ try{ return localStorage.getItem('escalaSetores.v183.setores')?.length||0; }catch(e){ return 0; } })(),eq.map(f=>[f.folgaFixa,f.situacao,f.horario])]);
+    const sig=JSON.stringify([window.v382FolgasGabriel?.versao(),setor,filtroFn,$i('mes').value,$i('ano').value,hoje().getTime(),eq.length,(()=>{ try{ return localStorage.getItem('escalaSetores.v183.setores')?.length||0; }catch(e){ return 0; } })(),eq.map(f=>[f.folgaFixa,f.situacao,f.horario])]);
     if(!force&&sig===assin) return; assin=sig;
     const nomeMes=new Date(+$i('ano').value,+$i('mes').value,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
     let graf={h:'',f:'',m:'',t:''};
@@ -19933,6 +19946,58 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
 .v382-dom:disabled{cursor:default;opacity:.75}`;
   document.head.appendChild(css);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ligar,{once:true}); else ligar();
+})();
+/* ═════ V382 [Claude] — 🤖 Folgas do Gabriel para o gráfico "Folgas da semana" ═════
+   Pedido do dono (09/12/2026): o gráfico mostra as folgas que o Gabriel distribuiu (a folga fixa entra junto, como folga de equilíbrio).
+   Ao gerar a escala de um setor, o app guarda no aparelho, por mês, quantas folgas cada pessoa teve em cada dia da semana
+   (segunda a sábado: folga 5×2/DSR e folga fixa; domingo: folga do revezamento). Feriado e domingo de balanço ficam fora da média.
+   A loja toda soma os setores já gerados no mês e avisa quais faltam. */
+(function(){
+  'use strict';
+  const CH='setores.v382FolgasGabriel', ESTADOS=['dsr','ffix','fdom'];
+  const campo=id=>document.getElementById(id);
+  let versao=0, ultimoTexto=null;
+  const chaveP=f=>{ const m=String(f?.matricula||'').trim(); return m?'m:'+m:'n:'+String(f?.nome||'').trim().toUpperCase(); };
+  const per=(ano,mes)=>`${ano}-${String(mes+1).padStart(2,'0')}`;
+  function ler(){ try{ const o=JSON.parse(localStorage.getItem(CH)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
+  function registrar(){
+    if(typeof ultimaEscala==='undefined'||!ultimaEscala||!Array.isArray(equipe)||!equipe.length) return false;
+    const ano=+campo('ano')?.value, mes=+campo('mes')?.value, setor=String(campo('setorSelecionado')?.value||ultimaEscala.setor||'').trim();
+    if(!setor||ultimaEscala.mes!==mes||(ultimaEscala.ano!=null&&+ultimaEscala.ano!==ano)) return false;
+    if(ultimaEscala.setor&&ultimaEscala.setor!==setor) return false;
+    const bal=Number(balancoDoMes(ano,mes))||0, fer=feriados(ano,mes)||{}, fim=new Date(ano,mes+1,0).getDate();
+    const vezes=[0,0,0,0,0,0,0], datas=[];
+    for(let d=1;d<=fim;d++){ if(fer[d]||d===bal) continue; const dt=new Date(ano,mes,d); vezes[dt.getDay()]++; datas.push(dt); }
+    const pessoas={};
+    equipe.forEach((f,i)=>{ const c=[0,0,0,0,0,0,0];
+      datas.forEach(dt=>{ let st=''; try{ st=statusDiaSet(i,dt,mes,ano,bal); }catch(e){} if(ESTADOS.includes(st)) c[dt.getDay()]++; });
+      pessoas[chaveP(f)]={c,setor}; });
+    const todos=ler(), p=per(ano,mes), m=todos[p]||{setores:{},pessoas:{}};
+    Object.keys(m.pessoas||{}).forEach(k=>{ if(m.pessoas[k]?.setor===setor) delete m.pessoas[k]; });
+    m.pessoas={...(m.pessoas||{}),...pessoas}; m.vezes=vezes; m.setores={...(m.setores||{}),[setor]:new Date().toISOString().slice(0,10)};
+    todos[p]=m;
+    const ks=Object.keys(todos).sort(); while(ks.length>6) delete todos[ks.shift()];
+    const texto=JSON.stringify(todos);
+    if(texto===ultimoTexto) return false;
+    const antes=localStorage.getItem(CH);
+    ultimoTexto=texto;
+    if(antes===texto) return false;
+    try{ localStorage.setItem(CH,texto); }catch(e){ return false; }
+    versao++;
+    setTimeout(()=>{ try{ window.v199Graf?.refazer?.(); }catch(e){} },0);
+    return true;
+  }
+  function contar(lista,ano,mes){
+    const m=ler()[per(ano,mes)], com=[], sem=[];
+    (lista||[]).forEach(f=>{ const x=m?.pessoas?.[chaveP(f)]; if(x&&Array.isArray(x.c)) com.push({f,c:x.c}); else sem.push(f); });
+    return {com,sem,vezes:Array.isArray(m?.vezes)?m.vezes:[1,1,1,1,1,1,1]};
+  }
+  window.v382FolgasGabriel={registrar,contar,versao:()=>versao,CH};
+  // Toda vez que a tabela da escala é desenhada (gerar, trocar folga, tocar no feriado), as folgas do gráfico são atualizadas.
+  if(typeof renderTabela==='function'){
+    const original=renderTabela;
+    renderTabela=function(){ const r=original.apply(this,arguments); setTimeout(()=>{ try{ registrar(); }catch(e){} },0); return r; };
+  }
 })();
 /* ═════ V373 [ChatGPT] — Folgas do encarregado calculadas com as da equipe ═════ */
 (function(){
