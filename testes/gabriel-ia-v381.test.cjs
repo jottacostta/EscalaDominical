@@ -16,6 +16,7 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     const p=await b.newPage({viewport:{width:430,height:860}});
     const erros=[];
     p.on('pageerror',e=>erros.push(e.message));
+    const avisos=[]; p.on('console',m=>{ if(['warning','error'].includes(m.type()))avisos.push(m.text().slice(0,200)); });
     let proxima=null, status=200, demora=0; const pedidos=[];
     await p.route('https://**',r=>r.abort());
     await p.route(FUNCAO,async r=>{
@@ -138,6 +139,9 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     await p.evaluate(()=>{ /* tira a pausa do passo 7 */ const d=Date.now; Date.now=()=>d()+200000; });
     const entrada=p.getByRole('textbox',{name:'Escreva sua dúvida'});
     await entrada.fill(buraco);
+    // anota o que mudar na tela enquanto espera a IA (a resposta é descartada se a equipe, a escala, o setor ou o mês mudarem)
+    await p.evaluate(()=>{ const ver=()=>[equipe,ultimaEscala,document.getElementById('setorSelecionado')?.value,document.getElementById('ano').value,document.getElementById('mes').value];
+      let a=ver(); window.__mudou=[]; window.__vigia=setInterval(()=>{ const b=ver(); ['equipe','escala','setor','ano','mes'].forEach((n,k)=>{ if(a[k]!==b[k])window.__mudou.push(n); }); a=b; },5); });
     await entrada.press('Enter');
     await p.locator('#v265Msgs .bot').filter({hasText:'Vou pensar melhor nessa pergunta'}).waitFor({state:'visible'});
     // V382 [Claude]: no GitHub (Linux) os 5 s não bastaram uma vez; espera até 15 s e, se falhar, mostra o que havia na tela.
@@ -145,7 +149,10 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     catch(e){
       const tela=await p.evaluate(()=>({chatAberto:!document.querySelector('.v265-chat')?.hidden,
         msgs:[...document.querySelectorAll('#v265Msgs .bot')].slice(-3).map(x=>x.textContent.replace(/\s+/g,' ').slice(0,160))}));
-      throw new Error('a resposta da IA não apareceu na tela: '+JSON.stringify({...tela,pedidos:pedidos.length,ultimo:pedidos.at(-1)?.corpo}));
+      const mudou=await p.evaluate(()=>window.__mudou);
+      const deNovo=await responder(buraco).catch(x=>({erro:String(x)}));   // a mesma pergunta, sem a tela: a IA ajuda agora?
+      throw new Error('a resposta da IA não apareceu na tela: '+JSON.stringify({...tela,pedidos:pedidos.length,ultimo:pedidos.at(-1)?.corpo,
+        mudou,avisos:avisos.slice(-5),deNovo:{depois:deNovo.depois,ia:/Entendi assim/.test(deNovo.t||''),erro:deNovo.erro}}));
     }
     assert.equal(await p.locator('#v265Msgs .bot').filter({hasText:'Vou pensar melhor nessa pergunta'}).count(),0);
 
