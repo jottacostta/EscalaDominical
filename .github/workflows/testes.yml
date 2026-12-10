@@ -35,7 +35,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Testar janela de código do Setores no navegador
         working-directory: testes
-        run: node --test codigo-janela.test.cjs gabriel-investigacao.test.cjs gabriel-ia-v381.test.cjs folgas-separadas-v382.test.cjs
+        run: node --test codigo-janela.test.cjs gabriel-investigacao.test.cjs gabriel-ia-v381.test.cjs folgas-separadas-v382.test.cjs gabriel-ensinar-v383.test.cjs
       - name: Suíte rápida (2 meses de cada app)
         working-directory: testes
         run: npm test

@@ -13,13 +13,17 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V388</title>
+<title>Escala de Setores — V390</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V390 [Claude / ChatGPT] — GABRIEL APRENDE COM VOCÊ: reúne “Não era isso? Me ensine” com os ajustes da V388.
 V388 [ChatGPT] — AJUSTES DO SETORES: PDF ocupa a largura do A4, DSR fica explícito no feriado e Manual/Misto geram com avisos sem teto de quantidade. No Misto, escolha os domingos sem complemento. Horário ausente usa a opção mais próxima permitida para o domingo.
 V387 [ChatGPT] — MISTO SEM COMPLEMENTO POR DOMINGO: a opção “Não completar este domingo” mantém só as pessoas escolhidas nesse dia e vai para o histórico. No Manual e no Misto, a quantidade é meta, não teto para a seleção. O balanço não muda.
 V385 [ChatGPT] — MANUAL E MISTA SEM TRAVA: a escala abre para revisão com os avisos. Sem horário escolhido, o app usa o mais próximo do turno, entre as opções configuradas para aquele domingo. O Automático continua com as validações de geração.
+V383 [Claude] (rascunho original) — GABRIEL APRENDE COM VOCÊ: embaixo de cada resposta do Gabriel aparece “🙋 Não era isso? Me ensine” (só em aparelho que entrou com o código do setor).
+       A pessoa pode escrever o que queria saber (opcional). Antes de sair do aparelho, nomes da equipe viram [pessoa] e matrículas viram [matrícula].
+       Vai para private.gabriel_ensino pela função gabriel_ensinar (20 por dia, guarda 180 dias). Sem internet, fica na fila e vai depois. — Claude
 V382 [Claude] — FOLGA CASADA SÓ EM ÚLTIMO CASO (pedido do dono, 09/12/2026): o motor 5×2 tinha uma regra para não pôr as duas folgas da semana em dias seguidos,
        mas ela não funcionava (custoCombinacao recebia as datas novas como Date e dataDe() as descartava, então 16+17 passava por "separada"). Agora conta certo
        e também evita colar a folga nova no domingo de folga ou no feriado de folga (inclusive na segunda passada, redistribuirTurnos). A operação continua
@@ -3219,7 +3223,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V388 · Domingo, DSR e impressão</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V390 · Gabriel: Me ensine</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -15449,7 +15453,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function desenhar(){
     const box=$i('v265Msgs'); if(!box) return;
     box.innerHTML=(window.v270Gabriel?.saudacaoHtml?.()||'')+(conversa.length?'':`<div class="v265-msg bot">Escreva sua dúvida ou toque numa pergunta abaixo. Respondo sem internet, com os dados desta tela.</div>`)   // V270: saudação do Gabriel sempre no topo (não entra na conversa)
-      +conversa.map(m=>`<div class="v265-msg ${m.de}">${m.de==='eu'?es(m.t):m.t}</div>`).join('');
+      +conversa.map((m,i)=>`<div class="v265-msg ${m.de}">${m.de==='eu'?es(m.t):m.t}</div>`+(m.de==='bot'&&m.p&&window.v383Ensinar?.extra?.(m,i)||'')).join('');   // V383: botão/formulário “Me ensine”
     box.scrollTop=box.scrollHeight;
     const sug=$i('v265Sug'); if(sug) sug.innerHTML=exemplos().map(x=>`<button type="button">${es(x)}</button>`).join('');
     sug?.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>window.v265Chat.perguntar(b.textContent)));
@@ -15458,9 +15462,9 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(r&&typeof r.then==='function'){   // V381: resposta que chega depois (ajuda da IA do PC): mostra o aviso e troca quando chegar
       const msg={de:'bot',t:'🔎 Vou pensar melhor nessa pergunta. Pode levar até 40 segundos.'};
       conversa.push({de:'eu',t},msg); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar();
-      Promise.resolve(r).then(x=>{ msg.t=typeof x==='string'&&x?x:'Ops, não consegui responder essa agora. Tente de novo.'; },()=>{ msg.t='Ops, não consegui responder essa agora. Tente de novo.'; }).then(desenhar);
+      Promise.resolve(r).then(x=>{ msg.t=typeof x==='string'&&x?x:'Ops, não consegui responder essa agora. Tente de novo.'; msg.p=t; },()=>{ msg.t='Ops, não consegui responder essa agora. Tente de novo.'; msg.p=t; }).then(desenhar);   // V383: p = a pergunta, só depois da resposta final
       return r; }
-    conversa.push({de:'eu',t},{de:'bot',t:r}); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar(); }
+    conversa.push({de:'eu',t},{de:'bot',t:r,p:t}); if(conversa.length>40) conversa.splice(0,conversa.length-40); desenhar(); }   // V383: p = a pergunta (para o “Me ensine”)
   function montar(){
     const p=$i('v262Painel'); if(!p||p.querySelector('.v265-abas')) return !!p;
     const top=p.querySelector('.top'), lista=p.querySelector('.lista');
@@ -15479,7 +15483,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     window.v265Chat.abrirChat=()=>{ window.v262Assistente?.abrir?.(); ir('chat'); };
     return true;
   }
-  window.v265Chat={responder,perguntar,abrirChat:()=>{},interno:{APP,AP,RESP,es,sem,limpa,tem,doms,dd,nome,curto,lista,ativos,bal,ano,mes,pessoas,domingos,DIA,MES}};   // V270: a camada Gabriel lê isto
+  window.v265Chat={responder,perguntar,abrirChat:()=>{},interno:{APP,AP,RESP,es,sem,limpa,tem,doms,dd,nome,curto,lista,ativos,bal,ano,mes,pessoas,domingos,DIA,MES,conversa,desenhar}};   // V270: a camada Gabriel lê isto   // V383: conversa/desenhar para o “Me ensine”
   let n=0; const t=setInterval(()=>{ if(montar()||++n>60) clearInterval(t); },500);
 })();
 </script>
@@ -19929,6 +19933,30 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
   window.escalaSync.tokenGabriel = tokenGabriel;   // V381
+  // V383: "Me ensine" — envia a frase (já sem nomes) para gabriel_ensinar. Nunca lança: devolve um texto curto.
+  function temCodigoGabriel(){ return !!lsGet('escala-setores-codigo-auth'); }
+  async function ensinarGabriel(d){
+    if(!navigator.onLine) return 'offline';
+    if(!temCodigoGabriel()) return 'sem-codigo';
+    try{
+      const c=await carregarSupa();
+      const {data,error}=await c.rpc('gabriel_ensinar',{p_frase:String(d?.frase||''),p_queria:String(d?.queria||''),p_resposta:String(d?.resposta||''),p_versao:String(d?.versao||'')});
+      if(error) return classificarErroEnsino(error);
+      return ['ok','sem-codigo','limite','invalido'].includes(data)?data:'erro';
+    }catch(e){ return classificarErroEnsino(e); }
+  }
+  // Erro → resultado: sessão vencida/sem permissão = sem-codigo; função que não existe = indisponivel (não vai para a fila);
+  // rede = offline (fila); o resto = erro (fila, até 3 tentativas).
+  function classificarErroEnsino(e){
+    const c=String(e?.code||''), m=String(e?.message||e||''), st=Number(e?.status||0);
+    if(c==='42501'||st===401||st===403||/jwt|permission denied|not authorized/i.test(m)) return 'sem-codigo';
+    if(c==='PGRST202'||st===404||/could not find the function/i.test(m)) return 'indisponivel';
+    if(/offline|cdn|fetch|network|load failed/i.test(m)) return 'offline';
+    return 'erro';
+  }
+  window.escalaSync.classificarErroEnsino = classificarErroEnsino;   // V383 (para os testes)
+  window.escalaSync.temCodigoGabriel = temCodigoGabriel;   // V383
+  window.escalaSync.ensinarGabriel = ensinarGabriel;       // V383
 })();
 </script>
 <!-- ===== fim da camada de sincronização ===== -->
@@ -20572,6 +20600,139 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   };
   if(window.v270Gabriel)window.v270Gabriel.responder=chat.responder;
   window.v381GabrielIA={validar,reescrever,podeTentar};   // para os testes
+})();
+</script>
+<script>
+/* ═════ V383 [Claude] — 🙋 “NÃO ERA ISSO? ME ENSINE” ═════
+   Pedido do dono (09/12/2026): treinar o Gabriel com frases reais. Embaixo de cada resposta do Gabriel, quem entrou com o
+   código do setor pode mandar a frase e, se quiser, o que queria saber. ANTES de sair do aparelho, nomes da equipe viram
+   [pessoa] e matrículas viram [matrícula]. Vai para gabriel_ensinar (Supabase). Sem internet, fica numa fila e vai depois.
+   O dono lê a lista com o Claude, que ensina frases novas às regras e exemplos ao Qwen. Nada muda na escala. */
+(function(){
+  'use strict';
+  const LIGA=new Set(['de','da','do','das','dos','e','di','du','del','della','van','von']);
+  // Palavras da escala que também são sobrenome (ex.: Pedro Domingos): sozinhas não viram [pessoa]; o nome completo continua trocado.
+  const DOMINIO=new Set(['dia','dias','domingo','domingos','semana','semanas','folga','folgas','mes','meses','feriado','feriados','turno','turnos',
+    'abertura','fechamento','escala','escalas','hoje','amanha','ontem','segunda','terca','quarta','quinta','sexta','sabado','sabados',
+    'janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro','natal','pascoa',
+    'horario','horarios','cargo','setor','padaria','caixa','gerente','encarregado','ferias']);
+  const corta=(s,n)=>Array.from(String(s??'')).slice(0,n).join('');   // por letra, sem partir emoji ao meio
+  const baseCh=ch=>{ const b=ch.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); return b.length===1?b:ch.toLowerCase().slice(0,1)||' '; };
+  const semAcento=s=>Array.from(String(s)).map(baseCh).join('');
+  const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  function tirarHtml(t){
+    return String(t??'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+      .replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
+  }
+  function pessoas(){
+    const todas=[].concat(typeof todasEquipes!=='undefined'&&Array.isArray(todasEquipes)?todasEquipes:[],typeof equipe!=='undefined'&&Array.isArray(equipe)?equipe:[]);
+    const nomes=new Set(), mats=new Set();
+    todas.forEach(f=>{
+      const n=semAcento(String(f?.nome||'')).replace(/[^\p{L}\p{N}' -]/gu,' ').replace(/\s+/g,' ').trim();
+      if(n.length>=3){ nomes.add(n); n.split(' ').forEach(x=>{ if(x.length>=3&&!LIGA.has(x)&&!DOMINIO.has(x)) nomes.add(x); }); }
+      const m=String(f?.matricula??'').trim(); if(/^\d{3,}$/.test(m)) mats.add(m);
+    });
+    return {nomes:[...nomes].sort((a,b)=>b.length-a.length), mats:[...mats].sort((a,b)=>b.length-a.length)};
+  }
+  // Troca cada ocorrência (palavra inteira, sem olhar acento nem maiúscula) mantendo o resto do texto como foi escrito.
+  function trocar(texto,alvos,por){
+    let t=Array.from(texto);
+    for(const a of alvos){
+      const re=new RegExp('(?<![\\p{L}\\p{N}])'+escRe(a).replace(/ /g,'\\s+')+'(?![\\p{L}\\p{N}])','gu');
+      const base=t.map(baseCh).join(''), achados=[];
+      let x; while((x=re.exec(base))) achados.push([x.index,x[0].length]);
+      for(let k=achados.length-1;k>=0;k--){ const [i,n]=achados[k]; t.splice(i,n,...Array.from(por)); }
+    }
+    return t.join('');
+  }
+  function mascarar(texto){
+    const {nomes,mats}=pessoas();
+    let t=tirarHtml(texto);
+    t=trocar(t,nomes,'\u0000');   // marca primeiro: “[pessoa]” não pode ser confundido com um nome depois
+    t=trocar(t,mats,'\u0001');
+    return t.replace(/\u0000/g,'[pessoa]').replace(/\u0001/g,'[matrícula]').replace(/\s+/g,' ').trim();
+  }
+  /* ── botão, formulário, envio e fila ── */
+  const FILA='v383-gabriel-ensino-fila', FILA_MAX=10;
+  const TXT={obrigado:'Obrigado! Vou aprender essa. 💪',limite:'Já recebi muitas hoje. Obrigado! Amanhã você pode me ensinar mais.',
+    codigo:'Para me ensinar, entre de novo com o código do setor.',ops:'Ops, não consegui guardar agora. Tente de novo mais tarde.'};
+  const I=()=>window.v265Chat?.interno;
+  const es=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let aberto=null;   // mensagem com o formulário aberto
+  function pode(){ try{ return !!window.escalaSync?.temCodigoGabriel?.(); }catch(e){ return false; } }
+  function fila(){ try{ const f=JSON.parse(localStorage.getItem(FILA)||'[]'); return Array.isArray(f)?f:[]; }catch(e){ return []; } }
+  function gravarFila(f){ try{ localStorage.setItem(FILA,JSON.stringify(f.slice(-FILA_MAX))); }catch(e){} }
+  function extra(m,i){
+    if(m.ensinado||!pode()) return '';
+    if(aberto!==m) return `<button type="button" class="v383-ensinar" data-v383-i="${i}">🙋 Não era isso? Me ensine</button>`;
+    // Redesenhar o chat refaz o HTML: o rascunho volta no value e o foco volta para o campo, se estava nele.
+    if(document.activeElement?.classList?.contains('v383-queria')) setTimeout(()=>{ const c=document.querySelector('#v265Msgs .v383-queria'); if(c&&!m.enviando){ c.focus(); c.setSelectionRange(c.value.length,c.value.length); } },0);
+    return `<div class="v383-form" data-v383-i="${i}"><label class="v383-rot" for="v383Queria${i}">O que você queria saber? <small>(pode deixar em branco)</small></label><input id="v383Queria${i}" type="text" maxlength="200" class="v383-queria" aria-label="O que você queria saber? (pode deixar em branco)" placeholder="O que você queria saber? (pode deixar em branco)" value="${es(m.rascunho||'')}"${m.enviando?' disabled':''}>`
+      +`<div class="v383-acoes">${m.enviando?'<button type="button" data-v383-enviar disabled>Enviando…</button>':'<button type="button" data-v383-enviar>Enviar</button><button type="button" data-v383-cancelar>Cancelar</button>'}</div></div>`;
+  }
+  function dizer(t){ const c=I()?.conversa; if(!c) return; c.push({de:'bot',t:es(t)}); if(c.length>40) c.splice(0,c.length-40); }
+  // Chama o envio com tempo limite: rede ruim não pode deixar o botão preso em “Enviando…”.
+  const API={TEMPO_MS:10000};
+  async function chamar(d){
+    let relogio;
+    const limite=new Promise(ok=>{ relogio=setTimeout(()=>ok('offline'),API.TEMPO_MS); });
+    try{ return await Promise.race([Promise.resolve().then(()=>window.escalaSync?.ensinarGabriel?.(d)??'erro').catch(()=>'erro'),limite]); }
+    finally{ clearTimeout(relogio); }
+  }
+  async function enviar(m,queria){
+    if(m.enviando||m.ensinado) return; m.enviando=true; m.rascunho=queria; I()?.desenhar?.();
+    const d={frase:corta(mascarar(m.p),200),queria:corta(mascarar(queria),200),resposta:corta(mascarar(m.t),300),versao:'V383'};
+    let r=await chamar(d);
+    m.enviando=false;
+    if(r==='offline'||r==='erro'){ gravarFila(fila().concat([d])); r='ok'; }   // tenta de novo depois (até 3 vezes se o servidor recusar)
+    if(r==='invalido'||r==='indisponivel'){ aberto=null; dizer(TXT.ops); I()?.desenhar?.(); return; }   // não fingir que guardou; o botão volta (com o rascunho guardado)
+    aberto=null; m.ensinado=true; m.rascunho='';
+    dizer(r==='ok'?TXT.obrigado:r==='limite'?TXT.limite:TXT.codigo);
+    I()?.desenhar?.();
+  }
+  let esvaziando=null;
+  function esvaziar(){
+    if(esvaziando) return esvaziando;
+    esvaziando=(async()=>{
+      let n=0;
+      try{
+        for(let k=0;k<FILA_MAX;k++){   // no máximo uma volta na fila por chamada: nunca fica em laço
+          const f=fila(); if(!f.length) break;
+          const r=await chamar(f[0]);
+          if(r==='offline') break;
+          if(r==='erro'){ f[0].tent=(Number(f[0].tent)||0)+1; gravarFila(f[0].tent>=3?f.slice(1):f); break; }
+          if(r==='ok') n++;
+          gravarFila(f.slice(1));   // ok, limite, sem-codigo, invalido, indisponivel: sai da fila
+        }
+      }finally{ esvaziando=null; }
+      return n;
+    })();
+    return esvaziando;
+  }
+  document.addEventListener('input',e=>{ if(!e.target.classList?.contains('v383-queria')) return; const fm=e.target.closest('.v383-form'), m=I()?.conversa?.[+fm?.dataset.v383I]; if(m) m.rascunho=e.target.value; });
+  document.addEventListener('click',e=>{
+    const box=e.target.closest?.('#v265Msgs'); if(!box) return;
+    const c=I()?.conversa; if(!c) return;
+    const bt=e.target.closest('.v383-ensinar');
+    if(bt){ aberto=c[+bt.dataset.v383I]||null; I().desenhar(); box.querySelector('.v383-queria')?.focus(); return; }
+    const fm=e.target.closest('.v383-form'); if(!fm) return;
+    const m=c[+fm.dataset.v383I];
+    if(e.target.closest('[data-v383-cancelar]')){ aberto=null; I().desenhar(); return; }
+    if(e.target.closest('[data-v383-enviar]')&&m) enviar(m,fm.querySelector('.v383-queria')?.value||'');
+  });
+  document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.classList?.contains('v383-queria')){ e.preventDefault(); e.target.closest('.v383-form')?.querySelector('[data-v383-enviar]')?.click(); } });
+  const css=document.createElement('style');
+  css.textContent='.v383-rot{display:block;font-size:13px;font-weight:600;margin:0 0 6px}.v383-rot small{font-weight:400;color:var(--muted,#555)}'
+    +'.v383-acoes [data-v383-enviar]{background:#1d4ed8;color:#fff;border:0;font-weight:600}'
+    +'.v383-ensinar{display:block;width:auto;max-width:max-content;margin:-2px 0 8px 6px;padding:4px 10px;border:1px solid var(--line,#d0d7de);border-radius:999px;background:transparent;color:var(--muted,#555);font-size:12px;cursor:pointer}'
+    +'.v383-ensinar:hover{color:inherit;border-color:currentColor}'
+    +'.v383-form{margin:0 0 10px 6px;padding:8px;border:1px solid var(--line,#d0d7de);border-radius:10px}'
+    +'.v383-form input{width:100%;box-sizing:border-box;padding:8px;font-size:14px;border:1px solid var(--line,#d0d7de);border-radius:8px}'
+    +'.v383-acoes{display:flex;gap:8px;margin-top:6px}.v383-acoes button{padding:6px 14px;border-radius:8px;cursor:pointer}';
+  document.head.appendChild(css);
+  window.addEventListener('online',()=>{ esvaziar(); });
+  setTimeout(()=>{ if(fila().length&&navigator.onLine) esvaziar(); },3000);
+  window.v383Ensinar=Object.defineProperty({mascarar,extra,pode,fila,esvaziar},'TEMPO_MS',{get:()=>API.TEMPO_MS,set:v=>{API.TEMPO_MS=Number(v)||10000;}});   // TEMPO_MS ajustável nos testes
 })();
 </script>
 </body>
