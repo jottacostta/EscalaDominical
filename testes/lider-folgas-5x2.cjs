@@ -47,7 +47,8 @@ async function testarFolgasLider5x2(browser, app){
       return {autoAntes,sub,manualPermaneceu,status:$('validacao').innerText,escalado:trabalhoDomingo[d]?.includes(i),auditoria:plano?.auditoria,sem,cobre,config:cfg.config.folgasLider5x2Automaticas};
     });
     assert.equal(r.autoAntes,true);
-    assert.equal(r.sub,false);
+    // V382: sem escolha à mão, a folga do subencarregado também fica com o motor (antes só o encarregado, com a opção ligada).
+    assert.equal(r.sub,+app.match(/V(\d+)\.html$/)[1]>=382);
     assert.equal(r.manualPermaneceu,true);
     assert.equal(r.escalado,true,r.status);
     assert.equal(r.auditoria?.ok,true,r.status);

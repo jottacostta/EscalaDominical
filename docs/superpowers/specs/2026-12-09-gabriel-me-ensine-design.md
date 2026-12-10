@@ -1,5 +1,8 @@
 # V382 — "Não era isso? Me ensine" no Gabriel (Setores)
 
+> **Renumerado para V383 em 10/12/2026:** a V382 virou a das folgas (PR #207). Este desenho continua valendo; onde diz V382, leia V383, em cima da V382 das folgas.
+
+
 Desenho curto. Assinado: Claude. Data: 09/12/2026.
 
 ## Para que serve

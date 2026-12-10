@@ -1,5 +1,5 @@
 'use strict';
-// V382 [Claude] — "Não era isso? Me ensine": o Gabriel guarda a frase que não entendeu, sem nomes nem matrículas.
+// V383 [Claude] — "Não era isso? Me ensine": o Gabriel guarda a frase que não entendeu, sem nomes nem matrículas.
 // O envio ao Supabase é simulado (nenhum pedido sai para a internet). Dados fictícios.
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -41,11 +41,11 @@ async function abrir(b){
   return {p,erros};
 }
 
-test('V382: a máscara tira nomes e matrículas da equipe antes de a frase sair do aparelho',async()=>{
+test('V383: a máscara tira nomes e matrículas da equipe antes de a frase sair do aparelho',async()=>{
   const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
   try{
     const {p,erros}=await abrir(b);
-    const m=t=>p.evaluate(t=>window.v382Ensinar.mascarar(t),t);
+    const m=t=>p.evaluate(t=>window.v383Ensinar.mascarar(t),t);
     assert.equal(await m('Por que o Carlos Simulado folgou?'),'Por que o [pessoa] folgou?');
     assert.equal(await m('a ana folga na semana'),'a [pessoa] folga na semana','nome curto só como palavra inteira');
     assert.equal(await m('joao nao veio'),'[pessoa] nao veio','sem acento e em minúsculas');
@@ -67,7 +67,7 @@ test('V382: a máscara tira nomes e matrículas da equipe antes de a frase sair 
   }finally{await b.close();}
 });
 
-test('V382: botão Me ensine — só com código, envia sem nomes, uma vez só, e guarda na fila sem internet',async()=>{
+test('V383: botão Me ensine — só com código, envia sem nomes, uma vez só, e guarda na fila sem internet',async()=>{
   const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
   try{
     const {p,erros}=await abrir(b);
@@ -77,8 +77,8 @@ test('V382: botão Me ensine — só com código, envia sem nomes, uma vez só, 
     await p.evaluate(()=>{ window.__ped=[]; window.__resp='ok';
       window.escalaSync.ensinarGabriel=async d=>{ window.__ped.push(d); return window.__resp; }; });
     const pedidos=()=>p.evaluate(()=>window.__ped);
-    const botoes=p.locator('#v265Msgs .v382-ensinar');
-    const form=p.locator('#v265Msgs .v382-form');
+    const botoes=p.locator('#v265Msgs .v383-ensinar');
+    const form=p.locator('#v265Msgs .v383-form');
     const bots=()=>p.locator('#v265Msgs .v265-msg.bot').allInnerTexts();
     await p.evaluate(()=>window.v265Chat.abrirChat());
     const entrada=p.getByRole('textbox',{name:'Escreva sua dúvida'});
@@ -94,17 +94,17 @@ test('V382: botão Me ensine — só com código, envia sem nomes, uma vez só, 
     await perguntar('Por que o Carlos Simulado não pode?');
     await botoes.first().waitFor({state:'visible'});
     assert.equal(await botoes.count(),2,'as duas respostas do Gabriel ganham o botão');
-    assert.equal(await p.locator('#v265Msgs .v265-msg.bot').first().locator('.v382-ensinar').count(),0);
+    assert.equal(await p.locator('#v265Msgs .v265-msg.bot').first().locator('.v383-ensinar').count(),0);
     await botoes.last().click();
     await form.waitFor({state:'visible'});
     await form.getByRole('textbox',{name:'O que você queria saber? (pode deixar em branco)'}).fill('queria saber da folga do Carlos Simulado');
-    await p.evaluate(()=>{ const e=[...document.querySelectorAll('#v265Msgs .v382-form button')].find(x=>x.textContent==='Enviar'); e.click(); e.click(); });   // toque duplo
+    await p.evaluate(()=>{ const e=[...document.querySelectorAll('#v265Msgs .v383-form button')].find(x=>x.textContent==='Enviar'); e.click(); e.click(); });   // toque duplo
     await p.locator('#v265Msgs .v265-msg.bot',{hasText:'Obrigado! Vou aprender essa. 💪'}).waitFor();
     const [d]=await pedidos();
     assert.equal((await pedidos()).length,1,'toque duplo envia uma vez só');
     assert.equal(d.frase,'Por que o [pessoa] não pode?');
     assert.equal(d.queria,'queria saber da folga do [pessoa]');
-    assert.equal(d.versao,'V382');
+    assert.equal(d.versao,'V383');
     assert.ok(d.resposta.length>0&&d.resposta.length<=300&&!/Carlos|<|>/.test(d.resposta),'resposta sem nome e sem HTML: '+d.resposta);
     assert.equal(await botoes.count(),1,'o botão daquela resposta some; o “Obrigado” não ganha botão');
 
@@ -140,21 +140,21 @@ test('V382: botão Me ensine — só com código, envia sem nomes, uma vez só, 
     await p.evaluate(()=>{ window.__resp='offline'; });
     await perguntar('Quem trabalha no domingo 27?');
     await botoes.first().click(); await form.getByRole('button',{name:'Enviar'}).click();
-    await p.waitForFunction(()=>window.v382Ensinar.fila().length===1);
+    await p.waitForFunction(()=>window.v383Ensinar.fila().length===1);
     assert.match((await bots()).at(-1),/Obrigado! Vou aprender essa/);
     const n=(await pedidos()).length;
     await p.evaluate(()=>{ window.__resp='ok'; });
-    assert.equal(await p.evaluate(()=>window.v382Ensinar.esvaziar()),1);
-    assert.equal(await p.evaluate(()=>window.v382Ensinar.fila().length),0);
+    assert.equal(await p.evaluate(()=>window.v383Ensinar.esvaziar()),1);
+    assert.equal(await p.evaluate(()=>window.v383Ensinar.fila().length),0);
     assert.equal((await pedidos()).length,n+1);
     assert.equal((await pedidos()).at(-1).frase,'Quem trabalha no domingo 27?');
 
     // 7. Fila cheia: no máximo 10, sai o mais antigo.
-    await p.evaluate(()=>{ localStorage.setItem('v382-gabriel-ensino-fila',JSON.stringify(Array.from({length:10},(_,i)=>({frase:'antiga '+i,queria:'',resposta:'',versao:'V382'})))); window.__resp='offline'; });
+    await p.evaluate(()=>{ localStorage.setItem('v383-gabriel-ensino-fila',JSON.stringify(Array.from({length:10},(_,i)=>({frase:'antiga '+i,queria:'',resposta:'',versao:'V383'})))); window.__resp='offline'; });
     await perguntar('Quem trabalha no domingo 6?');
     await botoes.first().click(); await form.getByRole('button',{name:'Enviar'}).click();
-    await p.waitForFunction(()=>window.v382Ensinar.fila().at(-1)?.frase==='Quem trabalha no domingo 6?');
-    const fila=await p.evaluate(()=>window.v382Ensinar.fila());
+    await p.waitForFunction(()=>window.v383Ensinar.fila().at(-1)?.frase==='Quem trabalha no domingo 6?');
+    const fila=await p.evaluate(()=>window.v383Ensinar.fila());
     assert.equal(fila.length,10);
     assert.equal(fila[0].frase,'antiga 1');
 
@@ -163,14 +163,14 @@ test('V382: botão Me ensine — só com código, envia sem nomes, uma vez só, 
   }finally{await b.close();}
 });
 
-test('V382 (revisão): emoji cortado, função indisponível, envio travado e rascunho perdido',async()=>{
+test('V383 (revisão): emoji cortado, função indisponível, envio travado e rascunho perdido',async()=>{
   const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
   try{
     const {p,erros}=await abrir(b);
-    await p.evaluate(()=>{ window.__ped=[]; window.__resp='ok'; localStorage.setItem('escala-setores-codigo-auth','{}'); localStorage.removeItem('v382-gabriel-ensino-fila');
+    await p.evaluate(()=>{ window.__ped=[]; window.__resp='ok'; localStorage.setItem('escala-setores-codigo-auth','{}'); localStorage.removeItem('v383-gabriel-ensino-fila');
       window.escalaSync.ensinarGabriel=async d=>{ window.__ped.push(d); return typeof window.__resp==='function'?window.__resp():window.__resp; };
       window.v265Chat.abrirChat(); });
-    const botoes=p.locator('#v265Msgs .v382-ensinar'), form=p.locator('#v265Msgs .v382-form');
+    const botoes=p.locator('#v265Msgs .v383-ensinar'), form=p.locator('#v265Msgs .v383-form');
     const entrada=p.getByRole('textbox',{name:'Escreva sua dúvida'});
     const perguntar=async q=>{ await entrada.fill(q); await entrada.press('Enter'); };
     const solto=/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
@@ -185,10 +185,10 @@ test('V382 (revisão): emoji cortado, função indisponível, envio travado e ra
     assert.ok(Array.from(d.resposta).length<=300&&Array.from(d.frase).length<=200);
     await p.evaluate(()=>{ window.v265Chat.responder=window.__orig; });
     // I1: item que o servidor sempre recusa sai da fila depois de 3 tentativas e não trava os outros.
-    await p.evaluate(()=>{ localStorage.setItem('v382-gabriel-ensino-fila',JSON.stringify([{frase:'A',queria:'',resposta:'',versao:'V382'},{frase:'B',queria:'',resposta:'',versao:'V382'}])); window.__resp='erro'; });
-    for(let k=0;k<3;k++) await p.evaluate(()=>window.v382Ensinar.esvaziar());
-    assert.deepEqual(await p.evaluate(()=>window.v382Ensinar.fila().map(x=>x.frase)),['B']);
-    await p.evaluate(()=>localStorage.removeItem('v382-gabriel-ensino-fila'));
+    await p.evaluate(()=>{ localStorage.setItem('v383-gabriel-ensino-fila',JSON.stringify([{frase:'A',queria:'',resposta:'',versao:'V383'},{frase:'B',queria:'',resposta:'',versao:'V383'}])); window.__resp='erro'; });
+    for(let k=0;k<3;k++) await p.evaluate(()=>window.v383Ensinar.esvaziar());
+    assert.deepEqual(await p.evaluate(()=>window.v383Ensinar.fila().map(x=>x.frase)),['B']);
+    await p.evaluate(()=>localStorage.removeItem('v383-gabriel-ensino-fila'));
 
     // I2: função indisponível → avisa “Ops”, não guarda na fila e o botão continua.
     await p.evaluate(()=>{ window.__resp='indisponivel'; });
@@ -196,20 +196,20 @@ test('V382 (revisão): emoji cortado, função indisponível, envio travado e ra
     const antesBotoes=await botoes.count();
     await botoes.last().click(); await form.getByRole('button',{name:'Enviar'}).click();
     await p.locator('#v265Msgs .v265-msg.bot',{hasText:'Ops, não consegui guardar agora. Tente de novo mais tarde.'}).waitFor();
-    assert.equal(await p.evaluate(()=>window.v382Ensinar.fila().length),0);
+    assert.equal(await p.evaluate(()=>window.v383Ensinar.fila().length),0);
     assert.equal(await botoes.count(),antesBotoes,'o botão continua para tentar de novo');
 
     // I3: envio que nunca responde → “Enviando…” e, no tempo limite, guarda na fila e agradece.
-    await p.evaluate(()=>{ window.v382Ensinar.TEMPO_MS=400; window.__resp=()=>new Promise(()=>{}); });
+    await p.evaluate(()=>{ window.v383Ensinar.TEMPO_MS=400; window.__resp=()=>new Promise(()=>{}); });
     await perguntar('Quem trabalha no domingo 27?');
     await botoes.last().click(); await form.getByRole('button',{name:'Enviar'}).click();
     const enviando=form.getByRole('button',{name:'Enviando…'});
     await enviando.waitFor();
     assert.equal(await enviando.isDisabled(),true);
     await p.locator('#v265Msgs .v265-msg.bot',{hasText:'Obrigado! Vou aprender essa.'}).last().waitFor();
-    await p.waitForFunction(()=>window.v382Ensinar.fila().length===1);
+    await p.waitForFunction(()=>window.v383Ensinar.fila().length===1);
     await p.evaluate(()=>{ window.__resp='ok'; });
-    assert.equal(await p.evaluate(()=>window.v382Ensinar.esvaziar()),1,'a fila não fica presa');
+    assert.equal(await p.evaluate(()=>window.v383Ensinar.esvaziar()),1,'a fila não fica presa');
 
     // I4: redesenhar o chat (ex.: chegou outra resposta) não apaga o que a pessoa digitou.
     await perguntar('Quem trabalha no domingo 6?');
@@ -219,7 +219,7 @@ test('V382 (revisão): emoji cortado, função indisponível, envio travado e ra
     await p.evaluate(()=>window.v265Chat.interno.desenhar());
     await p.waitForTimeout(50);
     assert.equal(await campo.inputValue(),'meu rascunho');
-    assert.equal(await p.evaluate(()=>document.activeElement?.classList.contains('v382-queria')),true,'continua com o foco');
+    assert.equal(await p.evaluate(()=>document.activeElement?.classList.contains('v383-queria')),true,'continua com o foco');
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
 });

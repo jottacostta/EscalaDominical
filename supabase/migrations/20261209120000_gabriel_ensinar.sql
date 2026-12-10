@@ -1,4 +1,4 @@
--- V382 [Claude] — "Não era isso? Me ensine": o Gabriel guarda frases que não entendeu, para o dono ensiná-lo depois.
+-- V383 [Claude] — "Não era isso? Me ensine": o Gabriel guarda frases que não entendeu, para o dono ensiná-lo depois.
 -- Quem envia: só o aparelho que entrou com o código do setor nos últimos 30 dias (mesma regra de gabriel_qwen_liberar).
 -- O app troca nomes e matrículas da equipe por [pessoa] e [matrícula] ANTES de enviar. Nada de PIN, código ou escala.
 -- Limite: 20 envios em 24 h por aparelho. Guarda por 180 dias (a própria função apaga o que passou disso).

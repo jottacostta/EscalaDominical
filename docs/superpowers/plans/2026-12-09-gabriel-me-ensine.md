@@ -1,5 +1,8 @@
 # V382 "Não era isso? Me ensine" — plano de implementação
 
+> **Renumerado para V383 em 10/12/2026:** a V382 virou a das folgas (PR #207). Este desenho continua valendo; onde diz V382, leia V383, em cima da V382 das folgas.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Objetivo:** embaixo de cada resposta do Gabriel (Setores), um botão deixa a pessoa enviar, se quiser, a frase e "o que queria saber". Antes de sair do aparelho, os nomes e as matrículas são trocados. O envio vai para uma tabela trancada no Supabase.
