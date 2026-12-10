@@ -5726,13 +5726,13 @@ function adicionarBloqueioFolga(){
 $('btnAddBloqueio')?.addEventListener('click',adicionarBloqueioFolga);
 
 /* ----- prévia das folgas no modelo da tabela mensal ----- */
-let previaAssinatura='',previaPlanoFolgasVersao=0;
+let previaAssinatura='';
 function renderPreviaFolgasFeriado(force){
   const box=$('previaFolgasConteudo'), card=$('feriadosCard');
   if(!box||!card||card.style.display==='none'||!equipe.length) return;
   const mes=+$('mes').value, ano=+$('ano').value;
   const modoPv=$('modoGeracao')?.value||'motor';   // V263
-  const assin=JSON.stringify([sugestoesFolgasFeriado,folgasCompensatorias,trabalhoFeriado,trabalhoDomingo,descansosDomingo,mes,ano,equipe.length,sugestoesPausadasFeriado,feriadosPausadosSugestao,selecaoManualDomingo,liderancaManualDomingo,horariosManuaisDomingo,modoPv,v387LerDomingos(),previaPlanoFolgasVersao]);   // V388: redesenha com a seleção e com o plano de folgas
+  const assin=JSON.stringify([sugestoesFolgasFeriado,folgasCompensatorias,trabalhoFeriado,trabalhoDomingo,descansosDomingo,mes,ano,equipe.length,sugestoesPausadasFeriado,feriadosPausadosSugestao,selecaoManualDomingo,liderancaManualDomingo,horariosManuaisDomingo,modoPv,v387LerDomingos(),window.v388PreviaPlanoVersao||0]);   // V388: redesenha com a seleção e com o plano de folgas
   if(!force && assin===previaAssinatura) return; previaAssinatura=assin;
 
   const pend=new Set(sugestoesPendentesFeriado());
@@ -18493,7 +18493,7 @@ function domingosQuantidadeForaDoSugerido(){
     return{ok:erros.length===0,erros:[...new Set(erros)],avisos:[...new Set(avisos)]};
   }
   function aplicar(plano){
-    previaPlanoFolgasVersao++; // V386: invalida a apresentação, não o cálculo
+    window.v388PreviaPlanoVersao=(window.v388PreviaPlanoVersao||0)+1; // V386: invalida a apresentação, não o cálculo
     const a=auditar(plano);
     if(a.erros.length){planoAtual=null;ultimaAuditoria=a;geracaoPendente=false;renderStatus(a);return false;}
     planoAtual=copia(plano);planoAtual.auditoria=a;ultimaAuditoria=null;geracaoPendente=false;salvarPlano(planoAtual);
@@ -18504,8 +18504,8 @@ function domingosQuantidadeForaDoSugerido(){
     }catch(e){console.warn('[5×2] histórico',e);}
     renderStatus();return true;
   }
-  function limpar(){if(planoAtual)previaPlanoFolgasVersao++;planoAtual=null;ultimaAuditoria=null;geracaoPendente=false;renderStatus();}
-  function invalidar(){if(planoAtual)previaPlanoFolgasVersao++;planoAtual=null;ultimaAuditoria=null;geracaoPendente=true;try{if(typeof estadoFinalMes!=='undefined'&&estadoFinalMes){delete estadoFinalMes.motor5x2;delete estadoFinalMes.motorPolicy;delete estadoFinalMes.engineSegments;}}catch(e){}renderStatus();}
+  function limpar(){if(planoAtual)window.v388PreviaPlanoVersao=(window.v388PreviaPlanoVersao||0)+1;planoAtual=null;ultimaAuditoria=null;geracaoPendente=false;renderStatus();}
+  function invalidar(){if(planoAtual)window.v388PreviaPlanoVersao=(window.v388PreviaPlanoVersao||0)+1;planoAtual=null;ultimaAuditoria=null;geracaoPendente=true;try{if(typeof estadoFinalMes!=='undefined'&&estadoFinalMes){delete estadoFinalMes.motor5x2;delete estadoFinalMes.motorPolicy;delete estadoFinalMes.engineSegments;}}catch(e){}renderStatus();}
   function renderStatus(extra){
     const card=document.getElementById('motorEscalaCard');if(!card)return;
     let box=document.getElementById(PREFIX+'Motor5x2Config');
@@ -18569,7 +18569,7 @@ function domingosQuantidadeForaDoSugerido(){
       else if(c.v>=2&&c.cctMensal===false)delete cfg.confirmacoes6x3[chave6x3(e)];
     }salvarCfg();}const saved=p?.resultado?.motor5x2||p?.resultado?.estadoFinalMes?.motor5x2||p?.config?.motor5x2?.plano;if(saved&&auditar(saved).erros.length===0)aplicar(saved);else if(saved){ultimaAuditoria=auditar(saved);limpar();renderStatus(ultimaAuditoria);}else limpar();renderStatus();
     // A primeira renderização do histórico acontece antes de restaurar o plano.
-    if(ultimaEscala?.mes===+$('mes').value&&ultimaEscala?.ano===+$('ano').value&&$('tabelaCard')?.style.display!=='none'){
+    if(typeof renderTabela==='function'&&typeof ultimaEscala!=='undefined'&&ultimaEscala?.mes===+$('mes').value&&ultimaEscala?.ano===+$('ano').value&&$('tabelaCard')?.style.display!=='none'){
       renderTabela(ultimaEscala.mes,ultimaEscala.ano,ultimaEscala.bal);
       renderPreviaFolgasFeriado();
     }
