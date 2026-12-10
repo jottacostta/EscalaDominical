@@ -146,14 +146,14 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     await p.evaluate(()=>{ const ver=()=>[equipe,ultimaEscala,document.getElementById('setorSelecionado')?.value,document.getElementById('ano').value,document.getElementById('mes').value];
       let a=ver(); window.__mudou=[]; window.__vigia=setInterval(()=>{ const b=ver(); ['equipe','escala','setor','ano','mes'].forEach((n,k)=>{ if(a[k]!==b[k])window.__mudou.push(n); }); a=b; },5);
       // quem recarregou? guarda de onde veio a chamada (só aparece se o teste falhar)
-      const pilha=()=>String(new Error().stack||'').split('\n').slice(2,9).map(l=>l.trim().replace(/\(?file:\/\/\S*index\.html:/,'@').replace(/\)$/,'')).join(' < ');
+      const pilha=()=>String(new Error().stack||'').split('\n').slice(2).map(l=>l.trim().replace(/\(?file:\/\/\S*index\.html:/,'@').replace(/\)$/,'')).join(' < ');
       ['v147RestaurarProjeto','gerarSetoresCore','equipeDoSetor','aplicarFiltroSetor'].forEach(n=>{ const f=window[n]; if(typeof f!=='function')return;
         window[n]=function(){ window.__mudou.push(n+': '+pilha()); return f.apply(this,arguments); }; });
       document.addEventListener('change',e=>{ if(['mes','ano','setorSelecionado'].includes(e.target?.id))window.__mudou.push('change '+e.target.id+': '+pilha()); },true); });
     await entrada.press('Enter');
     await p.locator('#v265Msgs .bot').filter({hasText:'Vou pensar melhor nessa pergunta'}).waitFor({state:'visible'});
-    // V382 [Claude]: no GitHub (Linux) os 5 s não bastaram uma vez; espera até 15 s e, se falhar, mostra o que havia na tela.
-    try{ await p.locator('#v265Msgs .bot').filter({hasText:'Entendi assim'}).waitFor({state:'visible',timeout:15000}); }
+    // A IA simulada responde em 0,8 s; 5 s bastam. Se falhar, mostra o que havia na tela e o que mudou durante a espera.
+    try{ await p.locator('#v265Msgs .bot').filter({hasText:'Entendi assim'}).waitFor({state:'visible',timeout:5000}); }
     catch(e){
       const tela=await p.evaluate(()=>({chatAberto:!document.querySelector('.v265-chat')?.hidden,
         msgs:[...document.querySelectorAll('#v265Msgs .bot')].slice(-3).map(x=>x.textContent.replace(/\s+/g,' ').slice(0,160))}));
@@ -163,6 +163,7 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
         mudou,avisos:avisos.slice(-5),deNovo:{depois:deNovo.depois,ia:/Entendi assim/.test(deNovo.t||''),erro:deNovo.erro}}));
     }
     assert.equal(await p.locator('#v265Msgs .bot').filter({hasText:'Vou pensar melhor nessa pergunta'}).count(),0);
+    assert.deepEqual(await p.evaluate(()=>{ clearInterval(window.__vigia); return window.__mudou; }),[],'nada recarregou a equipe nem a escala durante a espera da IA');
 
     assert.equal(await estado(),antes,'nada muda na equipe, na escala nem no plano');
     assert.deepEqual(erros,[]);
