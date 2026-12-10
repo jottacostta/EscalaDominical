@@ -141,7 +141,12 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     await entrada.fill(buraco);
     // anota o que mudar na tela enquanto espera a IA (a resposta é descartada se a equipe, a escala, o setor ou o mês mudarem)
     await p.evaluate(()=>{ const ver=()=>[equipe,ultimaEscala,document.getElementById('setorSelecionado')?.value,document.getElementById('ano').value,document.getElementById('mes').value];
-      let a=ver(); window.__mudou=[]; window.__vigia=setInterval(()=>{ const b=ver(); ['equipe','escala','setor','ano','mes'].forEach((n,k)=>{ if(a[k]!==b[k])window.__mudou.push(n); }); a=b; },5); });
+      let a=ver(); window.__mudou=[]; window.__vigia=setInterval(()=>{ const b=ver(); ['equipe','escala','setor','ano','mes'].forEach((n,k)=>{ if(a[k]!==b[k])window.__mudou.push(n); }); a=b; },5);
+      // quem recarregou? guarda de onde veio a chamada (só aparece se o teste falhar)
+      const pilha=()=>String(new Error().stack||'').split('\n').slice(2,9).map(l=>l.trim().replace(/\(?file:\/\/\S*index\.html:/,'@').replace(/\)$/,'')).join(' < ');
+      ['v147RestaurarProjeto','gerarSetoresCore','equipeDoSetor','aplicarFiltroSetor'].forEach(n=>{ const f=window[n]; if(typeof f!=='function')return;
+        window[n]=function(){ window.__mudou.push(n+': '+pilha()); return f.apply(this,arguments); }; });
+      document.addEventListener('change',e=>{ if(['mes','ano','setorSelecionado'].includes(e.target?.id))window.__mudou.push('change '+e.target.id+': '+pilha()); },true); });
     await entrada.press('Enter');
     await p.locator('#v265Msgs .bot').filter({hasText:'Vou pensar melhor nessa pergunta'}).waitFor({state:'visible'});
     // V382 [Claude]: no GitHub (Linux) os 5 s não bastaram uma vez; espera até 15 s e, se falhar, mostra o que havia na tela.
