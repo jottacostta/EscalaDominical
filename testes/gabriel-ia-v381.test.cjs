@@ -27,6 +27,9 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
       return r.fulfill({status,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(corpo)});
     });
     await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    // V382 [Claude]: espera o arranque do app (1,7 s depois de abrir ele restaura a última escala guardada do setor; o quadro do ERP vem aos ~3 s).
+    // No GitHub o teste é rápido e chegava ao passo 8 antes disso: a restauração trocava a equipe e a escala no meio da espera e a resposta da IA era descartada.
+    await p.waitForFunction(()=>{ const n=performance.getEntriesByType('navigation')[0]; return n&&n.loadEventEnd>0&&performance.now()-n.loadEventEnd>3500; },null,{timeout:20000});
     await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
     await p.locator('[data-home-setor="Padaria"]').click();
     await p.locator('.is-abrir:visible').first().click();
