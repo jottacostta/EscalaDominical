@@ -3920,9 +3920,9 @@ async function testarAvisoReimportarTst(browser, app, nome){   // V336: quadro d
   await p.close();
 }
 
-async function testarAMaoNaoBloqueia(browser, app, nome){   // V331: no À mão, quebra de estrutura não bloqueia (concordância); "Como dividir" some; só horário segura
+async function testarAMaoNaoBloqueia(browser, app, nome){   // V331: no À mão, quebra de estrutura não bloqueia (concordância); "Como dividir" some
   if(nome !== 'Setores' || +path.basename(app).match(/V(\d+)\.html$/)[1] < 331) return;
-  console.log('\n▶ ' + nome + ' — ✍️ À mão: auditor avisa e pede concordância, não bloqueia (só horário segura)');
+  console.log('\n▶ ' + nome + ' — ✍️ À mão: auditor avisa e pede concordância, não bloqueia (horário pendente vira aviso)');
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="CPD"]').catch(() => {}); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
@@ -3950,17 +3950,18 @@ async function testarAMaoNaoBloqueia(browser, app, nome){   // V331: no À mão,
     selecaoManualDomingo = { '8': [2, 3] }; liderancaManualDomingo = { '8': { enc: 0, sub: 1, dsr: { '0': dsr(8), '1': dsr(8) } } };
     horarios(); gerarSetoresCore();
     const duasLidOk = /gerada/.test($('validacao')?.textContent || '') && !/bloquead/i.test($('validacao')?.textContent || '');
-    // SEM horário no domingo: ainda bloqueia
+    // SEM horário no domingo: a tabela abre com um aviso
     selecaoManualDomingo = { '8': [2] }; liderancaManualDomingo = {}; horarios(); delete horariosManuaisDomingo['8'];
-    gerarSetoresCore();
-    const bloqSemHorario = /bloquead/i.test($('validacao')?.textContent || '') && /horário/i.test($('validacao')?.textContent || '');
-    return { divOculto, cobForcada, gerou, temJanela, temConcordo, virouNota, duasLidOk, bloqSemHorario };
+    const listaAnterior=HORARIOS_OFICIAIS_DOMINGO; HORARIOS_OFICIAIS_DOMINGO=[];
+    try{ gerarSetoresCore(); } finally{ HORARIOS_OFICIAIS_DOMINGO=listaAnterior; }
+    const avisoSemHorario = !!ultimaEscala && $('tabelaCard').style.display !== 'none' && /sem horário/i.test($('validacao')?.textContent || '');
+    return { divOculto, cobForcada, gerou, temJanela, temConcordo, virouNota, duasLidOk, avisoSemHorario };
   });
   ok(r.divOculto && r.cobForcada, nome + ': no À mão, "Como dividir o setor nos domingos" some e a cobertura fica no modo simples');
   ok(r.gerou && r.temJanela && r.temConcordo, nome + ': 3 domingos seguidos não bloqueia — gera e abre a janela de concordância (✅ Concordo / ↩️ Voltar)');
   ok(r.virouNota, nome + ': ao concordar, a janela fecha e vira uma nota de "gerada com sua concordância"');
   ok(r.duasLidOk, nome + ': duas lideranças no mesmo dia só avisam, não bloqueiam');
-  ok(r.bloqSemHorario, nome + ': sem horário no domingo ainda segura (pede para completar)');
+  ok(r.avisoSemHorario, nome + ': sem horário no domingo, gera e pede revisão');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
   await p.close();
 }
@@ -4623,15 +4624,15 @@ async function testarSetoresAlternada(browser){   // V269: escala Manual FORA do
   await p.click('#v269Sim'); await p.waitForTimeout(800);
   const sim = await p.evaluate(d => ({ marcado: selecaoManualDomingo[d].length, pend: window.v269Alt.pendentes().length, caixa: document.getElementById('v269Alt')?.innerText || '' }), d1);
   ok(sim.marcado === B.length && sim.pend === 0 && /fora do 2×1, com a sua responsabilidade/.test(sim.caixa), `“Sim”: a marcação fica e o quadro 🟠 mostra a responsabilidade (“${sim.caixa.slice(0, 70).replace(/\n/g, ' ')}…”)`);
-  // 4) Gerar: barrado sem resposta; liberado (não barrado por ESTA regra) com resposta
+  // 4) Gerar mostra a escala e o aviso sem exigir resposta ao 2×1
   await p.evaluate(() => document.querySelector('#v269Alt [data-v269="desfazer"]').click()); await p.waitForTimeout(800);
   ok(await p.evaluate(() => window.v269Alt.pendentes().length > 0), 'sem resposta, a pergunta volta a ficar pendente');
   await p.evaluate(() => document.getElementById('btnGerar').click()); await p.waitForTimeout(1200);
-  const gate = await p.evaluate(() => ({ v: document.getElementById('validacao').innerText, dlg: !!document.getElementById('v269Dlg'), gerou: Object.values(trabalhoDomingo || {}).some(a => a && a.length) }));
-  ok(/Ainda não dá para gerar/.test(gate.v) && /diferente da regra 2×1/.test(gate.v) && gate.dlg && !gate.gerou, 'sem a resposta, o 🚀 Gerar não gera e abre a pergunta');
-  await p.click('#v269Sim'); await p.waitForTimeout(600);
+  const gate = await p.evaluate(() => ({ aviso: document.getElementById('v269Resultado')?.innerText||'', dlg: !!document.getElementById('v269Dlg'), gerou: !!ultimaEscala && $('tabelaCard').style.display!=='none' }));
+  ok(gate.gerou && /par 2×1 ficou diferente/.test(gate.aviso) && !gate.dlg, 'sem resposta, o 🚀 Gerar mostra a escala e mantém o aviso de 2×1');
+  await p.evaluate(d=>window.v269Alt.responder(d,true,[]),d1); await p.waitForTimeout(600);
   await p.evaluate(() => document.getElementById('btnGerar').click()); await p.waitForTimeout(1800);
-  ok(await p.evaluate(() => !/diferente da regra 2×1/.test(document.getElementById('validacao').innerText) && !document.getElementById('v269Dlg')), 'com a resposta “sim”, o Gerar não é mais barrado por esta regra (as outras regras continuam valendo)');
+  ok(await p.evaluate(() => !!ultimaEscala && /responsabilidade/.test(document.getElementById('v269Resultado')?.innerText||'') && !document.getElementById('v269Dlg')), 'com a resposta “sim”, a escala gera e mostra que o aviso foi reconhecido');
   // 5) 3 domingos seguidos continua proibido (auditoria ao vivo desfaz a marcação)
   const tres = await p.evaluate(([d0, d1, d2, i]) => { selecaoManualDomingo[d0] = [...new Set([...(selecaoManualDomingo[d0] || []), i])]; selecaoManualDomingo[d1] = [...new Set([...(selecaoManualDomingo[d1] || []), i])]; selecaoManualDomingo[d2] = (selecaoManualDomingo[d2] || []).filter(x => x !== i); renderSelecaoDomingosGeracao(); return true; }, [d0, d1, d2, A[0]]);
   await p.waitForTimeout(700);
