@@ -81,7 +81,23 @@ test('V382: folga casada só em último caso e Conformidade sem alarme falso',as
       trabalhoDomingo[27]=[...new Set([...(trabalhoDomingo[27]||[]),i])];
       trabalhoFeriado[25]=(trabalhoFeriado[25]||[]).filter(k=>k!==i);
       const plano=window.motor5x2.construir(),w=plano.pessoas[String(i)]?.semanas.find(x=>x.inicio==='2026-12-21');
-      return {folgas:w?.folgas||[],alvo:w?.alvo,domingoFolga:w?.domingoFolga,feriado:plano.equilibrioTurnos['2026-12-25']?.folgas.ABERTURA,auditoria:plano.auditoria.erros};
+      const aplicado=window.motor5x2.aplicar(plano);
+      renderTabela(11,2026,ultimaEscala.bal);
+      renderPreviaFolgasFeriado(true);
+      const natal=new Date(2026,11,25);
+      const congelar=(k)=>({mensal:$('tabelaEscala').tBodies[0].rows[k].cells[27].textContent,
+        previa:$('previaTabelaFolgas').tBodies[0].rows[k].cells[27].textContent, excel:_excelStatus(k,natal,11,2026)});
+      const outro=equipe.findIndex((f,k)=>k!==i&&statusDiaSet(k,natal,11,2026,ultimaEscala.bal)==='ffol'&&!ehDescansoAssociado(k,natal));
+      const rotulos={dsr:congelar(i),feriado:outro<0?null:congelar(outro)};
+      const historico=window.v147MontarProjeto();
+      // Simula outro computador: não há plano na memória antes de abrir o histórico.
+      window.motor5x2.aplicar(null);
+      window.v290RestaurarProjeto(historico);
+      rotulos.reaberto=$('tabelaEscala').tBodies[0].rows[i].cells[27].textContent;
+      trabalhoFeriado[25]=[...(trabalhoFeriado[25]||[]),i];
+      renderTabela(11,2026,ultimaEscala.bal);renderPreviaFolgasFeriado(true);
+      rotulos.trabalho=congelar(i);
+      return {aplicado,rotulos,folgas:w?.folgas||[],alvo:w?.alvo,domingoFolga:w?.domingoFolga,feriado:plano.equilibrioTurnos['2026-12-25']?.folgas.ABERTURA,auditoria:plano.auditoria.erros};
     });
     assert.equal(fallback.domingoFolga,false,'a pessoa trabalhou no domingo');
     assert.equal(fallback.alvo,2);
@@ -89,6 +105,11 @@ test('V382: folga casada só em último caso e Conformidade sem alarme falso',as
     assert.ok(fallback.folgas.includes('2026-12-25'),'a única pessoa da abertura usa o Natal como DSR para não deixar outro dia sem cobertura');
     assert.equal(fallback.feriado,1,'a mesma ausência no feriado não é descontada duas vezes');
     assert.deepEqual(fallback.auditoria,[]);
+    assert.ok(fallback.aplicado);
+    assert.deepEqual(fallback.rotulos.dsr,{mensal:'DSR',previa:'DSR',excel:'DSR'});
+    assert.deepEqual(fallback.rotulos.feriado,{mensal:'FOLGA FER.',previa:'FOLGA FER.',excel:'F'});
+    assert.equal(fallback.rotulos.reaberto,'DSR');
+    assert.deepEqual(fallback.rotulos.trabalho,{mensal:'TRAB. FER.',previa:'TRAB. FER.',excel:'T'});
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
 });
