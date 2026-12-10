@@ -2100,13 +2100,17 @@ async function testarFeriadoNaoEDsr(browser, app, nome, abrir, versaoMin, ensaio
   for(let w = 0; w < 160; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => !!window.motor5x2?.plano?.())) break; }
   await p.waitForTimeout(400);
   const o = await p.evaluate(() => { const plano = window.motor5x2.plano(), tf = (trabalhoFeriado || {})[21] || [];
-    let folgamFer = 0, comFer = 0, curtas = 0;
+    let folgamFer = 0, comFer = 0, curtas = 0, curtasDsr = 0;
     equipe.forEach((f, i) => { const w = (plano?.pessoas?.[String(i)]?.semanas || []).find(x => x.inicio === '2027-04-19'); if(!w) return;
       if(tf.map(Number).includes(i)) return; folgamFer++;
       if(w.folgas.includes('2027-04-21')) comFer++;
-      if(w.folgas.filter(d => d !== '2027-04-21').length < w.alvo) curtas++; });
-    return { folgamFer, comFer, curtas, aud: plano ? window.motor5x2.auditar(plano).erros.length : -1 }; });
-  ok(o.folgamFer > 0 && o.comFer === 0 && o.curtas === 0, nome + ': motor 5×2 oficial — quem folga o feriado tem as folgas da semana fora do feriado (' + o.folgamFer + ' pessoa(s); ' + o.comFer + ' com o feriado contado como folga da semana; ' + o.curtas + ' com folga a menos)');
+      if(w.folgas.filter(d => d !== '2027-04-21').length < w.alvo) curtas++;
+      if(w.folgas.length < w.alvo) curtasDsr++; });
+    return { folgamFer, comFer, curtas, curtasDsr, aud: plano ? window.motor5x2.auditar(plano).erros.length : -1 }; });
+  // V382: no Setores o feriado é DSR apenas se necessário para a jornada ou cobertura.
+  if(nome === 'Setores' && +path.basename(app).match(/V(\d+)\.html$/)[1] >= 382)
+    ok(o.folgamFer > 0 && o.comFer < o.folgamFer && o.curtasDsr === 0, nome + ': motor 5×2 oficial — o feriado não conta automaticamente como DSR (' + o.folgamFer + ' pessoa(s); ' + o.comFer + ' com o feriado como DSR; ' + o.curtasDsr + ' com folga a menos)');
+  else ok(o.folgamFer > 0 && o.comFer === 0 && o.curtas === 0, nome + ': motor 5×2 oficial — quem folga o feriado tem as folgas da semana fora do feriado (' + o.folgamFer + ' pessoa(s); ' + o.comFer + ' com o feriado contado como folga da semana; ' + o.curtas + ' com folga a menos)');
   ok(o.aud === 0, nome + ': o plano 5×2 de abril/2027 passa na auditoria (' + o.aud + ' erro(s))');
   if(ensaio && !semEnsaio(app)){
     const r = await p.evaluate(() => { const m = window.v292Manual5x2; m.habilitar(true); m.montar(); m.sugerir(); m.conferir();

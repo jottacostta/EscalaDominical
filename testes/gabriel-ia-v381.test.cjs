@@ -16,6 +16,7 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     const p=await b.newPage({viewport:{width:430,height:860}});
     const erros=[];
     p.on('pageerror',e=>erros.push(e.message));
+    const avisos=[]; p.on('console',m=>{ if(['warning','error'].includes(m.type()))avisos.push(m.text().slice(0,200)); });
     let proxima=null, status=200, demora=0; const pedidos=[];
     await p.route('https://**',r=>r.abort());
     await p.route(FUNCAO,async r=>{
@@ -26,6 +27,9 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
       return r.fulfill({status,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify(corpo)});
     });
     await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    // V382 [Claude]: espera o arranque do app (1,7 s depois de abrir ele restaura a última escala guardada do setor; o quadro do ERP vem aos ~3 s).
+    // No GitHub o teste é rápido e chegava ao passo 8 antes disso: a restauração trocava a equipe e a escala no meio da espera e a resposta da IA era descartada.
+    await p.waitForFunction(()=>{ const n=performance.getEntriesByType('navigation')[0]; return n&&n.loadEventEnd>0&&performance.now()-n.loadEventEnd>3500; },null,{timeout:20000});
     await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
     await p.locator('[data-home-setor="Padaria"]').click();
     await p.locator('.is-abrir:visible').first().click();
@@ -138,10 +142,28 @@ test('V381: Gabriel usa a IA do PC só para entender a frase e cai no modo local
     await p.evaluate(()=>{ /* tira a pausa do passo 7 */ const d=Date.now; Date.now=()=>d()+200000; });
     const entrada=p.getByRole('textbox',{name:'Escreva sua dúvida'});
     await entrada.fill(buraco);
+    // anota o que mudar na tela enquanto espera a IA (a resposta é descartada se a equipe, a escala, o setor ou o mês mudarem)
+    await p.evaluate(()=>{ const ver=()=>[equipe,ultimaEscala,document.getElementById('setorSelecionado')?.value,document.getElementById('ano').value,document.getElementById('mes').value];
+      let a=ver(); window.__mudou=[]; window.__vigia=setInterval(()=>{ const b=ver(); ['equipe','escala','setor','ano','mes'].forEach((n,k)=>{ if(a[k]!==b[k])window.__mudou.push(n); }); a=b; },5);
+      // quem recarregou? guarda de onde veio a chamada (só aparece se o teste falhar)
+      const pilha=()=>String(new Error().stack||'').split('\n').slice(2).map(l=>l.trim().replace(/\(?file:\/\/\S*index\.html:/,'@').replace(/\)$/,'')).join(' < ');
+      ['v147RestaurarProjeto','gerarSetoresCore','equipeDoSetor','aplicarFiltroSetor'].forEach(n=>{ const f=window[n]; if(typeof f!=='function')return;
+        window[n]=function(){ window.__mudou.push(n+': '+pilha()); return f.apply(this,arguments); }; });
+      document.addEventListener('change',e=>{ if(['mes','ano','setorSelecionado'].includes(e.target?.id))window.__mudou.push('change '+e.target.id+': '+pilha()); },true); });
     await entrada.press('Enter');
     await p.locator('#v265Msgs .bot').filter({hasText:'Vou pensar melhor nessa pergunta'}).waitFor({state:'visible'});
-    await p.locator('#v265Msgs .bot').filter({hasText:'Entendi assim'}).waitFor({state:'visible',timeout:5000});
+    // A IA simulada responde em 0,8 s; 5 s bastam. Se falhar, mostra o que havia na tela e o que mudou durante a espera.
+    try{ await p.locator('#v265Msgs .bot').filter({hasText:'Entendi assim'}).waitFor({state:'visible',timeout:5000}); }
+    catch(e){
+      const tela=await p.evaluate(()=>({chatAberto:!document.querySelector('.v265-chat')?.hidden,
+        msgs:[...document.querySelectorAll('#v265Msgs .bot')].slice(-3).map(x=>x.textContent.replace(/\s+/g,' ').slice(0,160))}));
+      const mudou=await p.evaluate(()=>window.__mudou);
+      const deNovo=await responder(buraco).catch(x=>({erro:String(x)}));   // a mesma pergunta, sem a tela: a IA ajuda agora?
+      throw new Error('a resposta da IA não apareceu na tela: '+JSON.stringify({...tela,pedidos:pedidos.length,ultimo:pedidos.at(-1)?.corpo,
+        mudou,avisos:avisos.slice(-5),deNovo:{depois:deNovo.depois,ia:/Entendi assim/.test(deNovo.t||''),erro:deNovo.erro}}));
+    }
     assert.equal(await p.locator('#v265Msgs .bot').filter({hasText:'Vou pensar melhor nessa pergunta'}).count(),0);
+    assert.deepEqual(await p.evaluate(()=>{ clearInterval(window.__vigia); return window.__mudou; }),[],'nada recarregou a equipe nem a escala durante a espera da IA');
 
     assert.equal(await estado(),antes,'nada muda na equipe, na escala nem no plano');
     assert.deepEqual(erros,[]);
