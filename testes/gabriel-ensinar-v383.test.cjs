@@ -13,6 +13,10 @@ async function abrir(b){
   p.on('pageerror',e=>erros.push(e.message));
   await p.route('https://**',r=>r.abort());
   await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+  // V383 [Claude]: espera o arranque do app, como no teste V381. O chat do Gabriel só é montado ~1,3 s depois de abrir
+  // (antes disso abrirChat() não faz nada) e aos 1,7 s o app restaura a última escala do setor. No GitHub o abrir() leva
+  // menos de 1 s: sem esta espera, o campo "Escreva sua dúvida" nunca aparecia.
+  await p.waitForFunction(()=>{ const n=performance.getEntriesByType('navigation')[0]; return n&&n.loadEventEnd>0&&performance.now()-n.loadEventEnd>3500&&!!document.querySelector('#v262Painel .v265-abas'); },null,{timeout:20000});
   await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
   await p.locator('[data-home-setor="Padaria"]').click();
   await p.locator('.is-abrir:visible').first().click();
