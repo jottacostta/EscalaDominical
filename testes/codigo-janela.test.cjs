@@ -156,3 +156,39 @@ test('gerar Setores só envia automaticamente após autorização da filial',asy
     assert.deepEqual(dados.capturas,[[2026,10,'Frente de Loja','05']]);
   }finally{await b.close();}
 });
+
+test('aviso verde não confirma mudanças de horário sem novo recibo da nuvem',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const p=await b.newPage();
+    await p.route('https://**',route=>route.abort());
+    await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    const estados=await p.evaluate(()=>{
+      const op=id=>document.getElementById(id);
+      op('mes').value='9';op('ano').value='2026';op('setorSelecionado').value='Padaria';
+      equipe=[{matricula:'101',nome:'Pessoa fictícia',folgaPendente:true}];
+      trabalhoDomingo={4:[0]};trabalhoFeriado={};folgasCompensatorias={};estadoFinalMes={};
+      horariosManuaisDomingo={4:{0:'06:00-14:20'}};horariosManuaisFeriado={};
+      window.escalaSync.usarFilialFPRE({status:'valido',filial:'05',loja:'fake',usuario:'fake',matriculas:['101']});
+      const estado=()=>{window.v217LembreteRender();return op('v217Lembrete').className;};
+      const a=window.v147MontarProjeto();
+      window.v217MarcarGuardado(a);
+      const salvoA=estado();
+      horariosManuaisDomingo[4][0]='12:20-20:40';
+      const editado=estado();
+      const b=window.v147MontarProjeto();
+      window.v217MarcarGuardado(a);
+      const respostaAntiga=estado();
+      window.v217MarcarGuardado(b);
+      const salvoB=estado();
+      horariosManuaisFeriado[12]={0:'09:00-17:20'};
+      const feriadoEditado=estado();
+      return {salvoA,editado,respostaAntiga,salvoB,feriadoEditado};
+    });
+    assert.match(estados.salvoA,/\bok\b/);
+    assert.match(estados.editado,/\bfalta\b/);
+    assert.match(estados.respostaAntiga,/\bfalta\b/);
+    assert.match(estados.salvoB,/\bok\b/);
+    assert.match(estados.feriadoEditado,/\bfalta\b/);
+  }finally{await b.close();}
+});

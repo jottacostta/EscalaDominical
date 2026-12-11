@@ -13337,13 +13337,31 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function hash(s){ let h=5381; for(let k=0;k<s.length;k++) h=((h<<5)+h+s.charCodeAt(k))|0; return String(h>>>0); }
   /* forma canônica: chaves em ordem, listas ordenadas, vazios fora (abrir/recarregar não conta como mudança) */
   function canon(o){ const r={}; Object.keys(o||{}).sort().forEach(k=>{ let v=o[k]; if(Array.isArray(v)){ v=[...new Set(v.map(Number))].sort((a,b)=>a-b); if(!v.length) return; } else if(v===''||v==null) return; r[k]=v; }); return r; }
-  function assinatura(r,pessoas){ try{ return hash(JSON.stringify([canon(r.trabalhoDomingo),canon(r.trabalhoFeriado),canon(r.folgasCompensatorias),r.motor5x2?.designadas||null,(pessoas||[]).map(f=>[f.matricula,f.folgaPendente?null:f.folgaFixa??null])])); }catch(e){ return ''; } }
+  function canonHorarios(o){
+    return Object.keys(o||{}).sort().flatMap(d=>Object.keys(o[d]||{}).sort()
+      .filter(i=>typeof o[d][i]==='string'&&o[d][i].trim())
+      .map(i=>[d,i,o[d][i].trim()]));
+  }
+  function assinatura(r,pessoas,pl){
+    try{ return 'r2:'+hash(JSON.stringify([canon(r.trabalhoDomingo),canon(r.trabalhoFeriado),
+      canon(r.folgasCompensatorias),r.motor5x2?.designadas||null,(pessoas||[]).map(f=>[f.matricula,f.folgaPendente?null:f.folgaFixa??null,f.folgaFixaExtra??null]),
+      canonHorarios(pl?.horariosManuaisDomingo),canonHorarios(pl?.horariosManuaisFeriado),canonHorarios(r.estadoFinalMes?.horariosGeradosDomingo)])); }catch(e){ return ''; }
+  }
+  const assinaturaTela=()=>assinatura({trabalhoDomingo,trabalhoFeriado,folgasCompensatorias,
+    estadoFinalMes,motor5x2:window.motor5x2?.plano?.()},equipe,{horariosManuaisDomingo,horariosManuaisFeriado});
+  const chaveProjeto=c=>(c.setor||'')+'|'+c.ano+'-'+c.mes;
+  window.v392ReciboCorresponde=function(p){
+    if(!p?.config?.filialFPRE||!p.resultado||chaveProjeto(p.config)!==chave()||
+       window.escalaSync?.filialFPRE?.()!==p.config.filialFPRE)return false;
+    const h=assinaturaTela();
+    return !!h&&h===assinatura(p.resultado,p.equipe?.atual,p.planejamento);
+  };
   function temEscala(){ try{ return Object.values(trabalhoDomingo||{}).some(a=>Array.isArray(a)&&a.length); }catch(e){ return false; } }
   let recibosNestaAba={};
   function ler(){ try{ return {...(JSON.parse(localStorage.getItem(CH)||'{}')||{}),...recibosNestaAba}; }catch(e){ return {...recibosNestaAba}; } }
   window.v217MarcarGuardado=function(p){
     if(!p?.config?.filialFPRE||!p.resultado)return;
-    try{ const m=ler(),c=p.config; m[(c.setor||'')+'|'+c.ano+'-'+c.mes]={em:new Date().toISOString(),h:assinatura(p.resultado,p.equipe?.atual),filial:c.filialFPRE};
+    try{ const m=ler(),c=p.config; m[chaveProjeto(c)]={em:new Date().toISOString(),h:assinatura(p.resultado,p.equipe?.atual,p.planejamento),filial:c.filialFPRE};
       const ks=Object.keys(m).sort((a,b)=>String(m[b].em).localeCompare(String(m[a].em))); ks.slice(60).forEach(k=>delete m[k]);
       recibosNestaAba=m; localStorage.setItem(CH,JSON.stringify(m)); }catch(e){}
     setTimeout(render,50);
@@ -13358,10 +13376,10 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(!box){ box=document.createElement('div'); box.id='v217Lembrete'; box.className='v217-lembra'; box.setAttribute('role','status'); box.hidden=true; acoes.insertAdjacentElement('afterend',box); }
     if(!temEscala()){ if(!box.hidden){ box.hidden=true; ultimo=''; } return; }
     const local=window.escalaSync?.filialLocalFPRE?.();
-    const f=window.escalaSync?.filialFPRE?.(), salvo=ler()[chave()], reg=f&&salvo?.filial===f?salvo:null, h=assinatura({trabalhoDomingo,trabalhoFeriado,folgasCompensatorias,motor5x2:window.motor5x2?.plano?.()},equipe);
+    const f=window.escalaSync?.filialFPRE?.(), salvo=ler()[chave()], reg=f&&salvo?.filial===f?salvo:null, h=assinaturaTela();
     let cls,txt,bt='';
     if(local&&!f){ cls='falta'; txt='Esta escala não está confirmada na nuvem. Salve com o código da filial ou baixe uma cópia.'; bt='📦 Baixar uma cópia'; }
-    else if(reg && reg.h===h){ cls='ok'; txt=`✅ Histórico de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) guardado na nuvem ${quando(reg.em)}. Para abrir, use ⋮ → Conta e sincronização.`; }
+    else if(reg && h && reg.h===h){ cls='ok'; txt=`✅ Histórico de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) guardado na nuvem ${quando(reg.em)}. Para abrir, use ⋮ → Conta e sincronização.`; }
     else if(reg){ cls='falta'; txt=`📦 A escala de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) mudou depois do último histórico guardado (${quando(reg.em)}). Guarde de novo para atualizar a nuvem.`; bt='Guardar de novo'; }
     else { cls='falta'; txt=`📦 <b>Falta guardar o histórico de ${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}). Sem ele, no mês que vem o app não sabe quem trabalhou nos últimos domingos (a cópia deste aparelho dura no máximo 2 meses e não vai para outro aparelho).`; bt='📦 Guardar agora'; }
     const sig=cls+'|'+txt; if(sig===ultimo && !box.hidden) return; ultimo=sig;
@@ -19872,7 +19890,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
             .then(function(r){
               if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
               filaDel(k,it.at);
-              if(ST.fpre===fpre&&it.payload?.system==='SETORES'){window.v217MarcarGuardado?.(it.payload); if(opts.silencioso)toast('Histórico confirmado na nuvem.');}
+              if(ST.fpre===fpre&&it.payload?.system==='SETORES'){window.v217MarcarGuardado?.(it.payload); if(opts.silencioso&&window.v392ReciboCorresponde?.(it.payload)!==false)toast('Histórico confirmado na nuvem.');}
               enviados++; return passo();
             });
         }
