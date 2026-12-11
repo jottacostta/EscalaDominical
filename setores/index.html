@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V392 [ChatGPT] — SALVAR NA NUVEM SEM ESPAÇO LOCAL: orienta a usar a nuvem, mantém o envio desta aba quando a fila não cabe no navegador e oferece cópia de segurança offline.
+V392 [ChatGPT] — SALVAR NA NUVEM AUTOMATICAMENTE: após o primeiro salvamento autorizado, novas gerações e folgas otimizadas são enviadas sem outro clique. SEM ESPAÇO LOCAL: orienta a usar a nuvem, mantém o envio desta aba quando a fila não cabe no navegador e oferece cópia de segurança offline.
 V391 [ChatGPT] — OTIMIZAR FOLGAS: refaz apenas as folgas automáticas quando melhora a cobertura, mantém domingos e feriados e retira a tabela desatualizada ao salvar mudanças nas folgas fixas.
 V388 [ChatGPT] — AJUSTES DO SETORES: PDF ocupa a largura do A4, DSR fica explícito no feriado e Manual/Misto geram com avisos sem teto de quantidade. No Misto, escolha os domingos sem complemento. Horário ausente usa a opção mais próxima permitida para o domingo.
 V387 [ChatGPT] — MISTO SEM COMPLEMENTO POR DOMINGO: a opção “Não completar este domingo” mantém só as pessoas escolhidas nesse dia e vai para o histórico. No Manual e no Misto, a quantidade é meta, não teto para a seleção. O balanço não muda.
@@ -9333,6 +9333,7 @@ function gerarSetoresCore(){
     $('validacao').textContent+='\n\n'+(excecoes?'✅ O motor aplicou o 6+3 a '+excecoes+' pessoa(s) para cobrir o turno.':'✅ Folgas do 5×2 conferidas.');
     if(plano5x2.auditoria?.avisos?.length)$('validacao').textContent+='\n⚠️ '+plano5x2.auditoria.avisos.slice(0,2).join(' · ');
   }
+  if(!window.__simulandoProximoMes) window.v392SalvarAutomatico?.();
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -10541,25 +10542,50 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     try{ const a=window.v262Assistente?.exportar?.(); if(a) p.assistente=a; }catch(e){}   // V262: o que o Assistente RH aprendeu vai no histórico
     return p;
   }
+  function planoValidoParaNuvem(){
+    const m=window.motor5x2;
+    if(!m?.mesTem5x2?.())return true;
+    const st=m.estado?.();
+    return !!st?.plano && !!st.auditoria?.ok && !st.geracaoPendente;
+  }
+  const contextoGerado=gerada=>!!gerada&&String(gerada.mes)===String($('mes')?.value)&&
+    String(gerada.ano)===String($('ano')?.value)&&gerada.setor===($('setorSelecionado')?.value||'');
+  function enviarProjeto(sync,p,automatico=false){
+    completarProjetoParaHistorico(p);
+    return sync.capturar({setor:p.config.setor||null,ano:Number(p.config.ano),mes:Number(p.config.mes)+1,payload:p,versao:p.appVersion,automatico});
+  }
+  let ultimoPedidoAuto=0;
+  async function salvarAutomatico(){
+    const sync=window.escalaSync,gerada=ultimaEscala,origem=sync?.importacaoFPRE?.();
+    const pedido=++ultimoPedidoAuto;
+    if(!origem||!contextoGerado(gerada)||!planoValidoParaNuvem()||window.__simulandoProximoMes)return;
+    if(!await sync.liberarAutomaticoFPRE(origem)||pedido!==ultimoPedidoAuto||sync.importacaoFPRE()!==origem||
+       ultimaEscala!==gerada||!contextoGerado(gerada)||!planoValidoParaNuvem())return;
+    if(enviarProjeto(sync,montarProjeto(),true))window.showToast?.(navigator.onLine
+      ?'Salvamento automático em andamento. Aguarde a confirmação da nuvem.'
+      :'Sem internet. A escala está na fila. Mantenha a aba aberta até a confirmação.', 'info',true);
+    else window.showToast?.('Não enviado. Confira se a equipe é da filial importada.','warn',true);
+  }
+  window.v392SalvarAutomatico=()=>{void salvarAutomatico().catch(()=>window.showToast?.('A nuvem não confirmou. Tente “Salvar na nuvem” ou baixe uma cópia.','warn',true));};
   async function exportarProjeto(){
     const sync=window.escalaSync;
     const antes=montarProjeto(), origem=sync?.importacaoFPRE?.(), gerada=ultimaEscala;
     // V371: só vale a geração atual, não um plano antigo que ainda esteja no histórico.
-    const planoValido=()=>!window.motor5x2?.mesTem5x2?.()||!!window.motor5x2.estado()?.auditoria?.ok;
-    if(!planoValido()){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
+    if(!contextoGerado(gerada)||!planoValidoParaNuvem()){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
     if(!navigator.onLine){baixarCopiaEscalaLocal();return;}
     if(!origem){window.showToast?.('Importe a FPRE815 da filial para salvar na nuvem, ou use ⋮ → Baixar cópia da escala.','warn',true);return;}
     if(!await sync.liberarSalvamentoFPRE(origem)){
-      if(sync.importacaoFPRE()===origem){sync.usarFilialLocalFPRE(origem.filial);window.showToast?.('Nada foi enviado. Se quiser, baixe uma cópia neste aparelho.','info',true);}
+      if(sync.importacaoFPRE()===origem){sync.desligarAutomaticoFPRE();sync.usarFilialLocalFPRE(origem.filial);window.showToast?.('Nada foi enviado. Se quiser, baixe uma cópia neste aparelho.','info',true);}
       return;
     }
     const p=montarProjeto();
-    if(sync.importacaoFPRE()!==origem||ultimaEscala!==gerada||!planoValido()||p.config.setor!==antes.config.setor||p.config.mes!==antes.config.mes||p.config.ano!==antes.config.ano){
+    if(sync.importacaoFPRE()!==origem||ultimaEscala!==gerada||!contextoGerado(gerada)||!planoValidoParaNuvem()||p.config.setor!==antes.config.setor||p.config.mes!==antes.config.mes||p.config.ano!==antes.config.ano){
       window.showToast?.('A escala mudou. Confira o mês e salve de novo.','warn',true);return;
     }
-    completarProjetoParaHistorico(p);
-    const item={setor:p.config.setor||null,ano:p.config.ano,mes:Number(p.config.mes)+1,payload:p,versao:p.appVersion};
-    if(sync.capturar(item))window.showToast?.('Histórico na fila. Aguarde a confirmação da nuvem.','info',true);
+    if(enviarProjeto(sync,p)){
+      sync.ligarAutomaticoFPRE();
+      window.showToast?.('Histórico na fila. As próximas escalas desta filial serão enviadas automaticamente.','info',true);
+    }
     else window.showToast?.('Não enviado. Confira se todos os funcionários são da filial importada.','warn',true);
   }
   function completarProjetoParaHistorico(p){
@@ -18616,6 +18642,7 @@ function domingosQuantidadeForaDoSugerido(){
     renderTabela(m.mes,m.ano,ultimaEscala.bal);
     try{renderPreviaFolgasFeriado(true);}catch(e){}
     window.v45Persist?.(true);
+    window.v392SalvarAutomatico?.();
     return {alterou:true,mensagem:'Folgas automáticas redistribuídas. Confira a cobertura na tabela.'};
   }
   document.getElementById('btnOtimizarFolgas')?.addEventListener('click',()=>{
@@ -19644,6 +19671,32 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
 
   var ST = { supa:null, carregando:null, user:null, loja: jget(LSK_META), fpre:null, filialLocal:lsGet(LSK_LOCAL), importacao:jget(LSK_IMPORT) };
   var filaEmEnvio=null;
+  const autoFPRE=new Map();
+  const chaveAutoFPRE=filial=>'escalaSync.auto.'+APP+'.'+filial;
+  function ligarAutomaticoFPRE(){
+    if(!ST.fpre||ST.fpre.filial!==ST.importacao?.filial)return;
+    const {filial,usuario}=ST.fpre;
+    autoFPRE.set(filial,usuario);lsSet(chaveAutoFPRE(filial),usuario);
+  }
+  function desligarAutomaticoFPRE(){
+    const filial=ST.importacao?.filial;
+    if(!filial)return;
+    autoFPRE.set(filial,null);lsDel(chaveAutoFPRE(filial));
+  }
+  async function liberarAutomaticoFPRE(origem){
+    if(!origem||ST.importacao!==origem)return false;
+    const filial=origem.filial;
+    const autorizado=()=>autoFPRE.has(filial)?autoFPRE.get(filial):lsGet(chaveAutoFPRE(filial));
+    const usuario=autorizado();
+    if(!usuario)return false;
+    if(ST.fpre?.filial===filial && ST.fpre.usuario===usuario)return true;
+    if(!navigator.onLine)return false;
+    const estado=await estadoFPRE(filial);
+    if(estado?.status!=='base-existente'||ST.importacao!==origem||autorizado()!==usuario)return false;
+    const r=await validarFPRE(filial,origem.matriculas);
+    if(ST.importacao!==origem||autorizado()!==usuario||r.status!=='valido'||r.usuario!==usuario)return false;
+    usarFilialFPRE(r);return true;
+  }
   function limparFilialFPRE(){ ST.fpre=null; ST.filialLocal=null; lsDel(LSK_LOCAL); if(modal)modal.querySelector('#syncListaWrap')?.replaceChildren(); window.motor5x2?.render?.(); }
   function usarFilialFPRE(r){if(r?.status==='valido'&&r.loja&&r.usuario){ST.fpre=r;ST.filialLocal=null;lsDel(LSK_LOCAL);window.motor5x2?.render?.();}}
   function usarFilialLocalFPRE(filial){
@@ -19758,7 +19811,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
       filaAdd({ localKey:localKey, setor:(setor||null), ano:Number(item.ano), mes:Number(item.mes),
                 payload:item.payload, versao:(item.versao||null), device:deviceId(), at:(ultimoItemFila=Math.max(Date.now(),ultimoItemFila+1)), loja:fpre?.loja, usuario:fpre?.usuario });
       flush({ silencioso:true }).then(()=>{
-        if(filaNestaAba.has(localKey)&&ST.fpre===fpre){
+        if((filaNestaAba.has(localKey)||(item.automatico&&navigator.onLine&&filaLer()[localKey]))&&ST.fpre===fpre){
           toast('A nuvem ainda não confirmou. Mantenha a aba aberta e tente salvar de novo, ou use ⋮ → Baixar cópia da escala.','danger');
         }
       });
@@ -19880,6 +19933,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     }catch(e){return {status:'indisponivel'};}
   }
   function sair(){
+    desligarAutomaticoFPRE();
     fechar();
     if(ST.importacao)usarFilialLocalFPRE(ST.importacao.filial);else limparFilialFPRE();
     if(!navigator.onLine)return;
@@ -20026,7 +20080,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(!navigator.onLine||!lsGet('escala-setores-codigo-auth'))return null;
     try{const c=await carregarSupa(),{data}=await c.auth.getSession();return data?.session?.access_token||null;}catch(e){return null;}
   }
-  window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
+  window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, ligarAutomaticoFPRE, desligarAutomaticoFPRE, liberarAutomaticoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
   window.escalaSync.tokenGabriel = tokenGabriel;   // V381
 })();

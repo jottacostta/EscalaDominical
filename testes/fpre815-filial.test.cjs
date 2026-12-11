@@ -390,3 +390,32 @@ test('sem espaço para a fila, a nuvem ainda recebe a escala e só confirma apó
   assert.deepEqual(JSON.parse(JSON.stringify(guardados)),[item.payload]);
   assert.equal(c.avisos.at(-1),'Histórico confirmado na nuvem.');
 });
+
+test('salvamento automático exige autorização da filial e nunca cria histórico sozinho',async()=>{
+  const c=contexto(),api=c.escalaSync;
+  api.registrarImportacaoFPRE('05',['000505']);
+  const origem=api.importacaoFPRE();
+  assert.equal(await api.liberarAutomaticoFPRE(origem),false);
+  assert.equal(c.rpc.length,0);
+  api.usarFilialFPRE(await api.validarFPRE('05',['000505']));
+  assert.equal(await api.liberarAutomaticoFPRE(origem),false,'abrir histórico não ativa o envio');
+  api.ligarAutomaticoFPRE();
+  c.navigator.onLine=false;
+  assert.equal(await api.liberarAutomaticoFPRE(origem),true);
+  c.navigator.onLine=true;
+  api.limparFilialFPRE();
+  c.temSessao=true;
+  assert.equal(await api.liberarAutomaticoFPRE(origem),true);
+  assert.equal(c.rpc.at(-1)[0],'validar_fpre815_setores');
+  api.limparFilialFPRE();
+  c.estadoFPRE='primeiro-historico';
+  assert.equal(await api.liberarAutomaticoFPRE(origem),false);
+  assert.equal(c.pergunta,0);
+  assert.equal(c.rpc.some(([nome])=>nome==='iniciar_fpre815_setores'),false);
+  api.registrarImportacaoFPRE('01',['000101']);
+  assert.equal(await api.liberarAutomaticoFPRE(origem),false);
+  assert.equal(await api.liberarAutomaticoFPRE(api.importacaoFPRE()),false);
+  api.registrarImportacaoFPRE('05',['000505']);
+  api.desligarAutomaticoFPRE();
+  assert.equal(await api.liberarAutomaticoFPRE(api.importacaoFPRE()),false);
+});

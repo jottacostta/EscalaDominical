@@ -124,3 +124,35 @@ test('aviso de falta de espaço abre o salvamento em nuvem ou oferece cópia off
     assert.match(await p.locator('#menuBaixarCopiaEscala').textContent(),/Baixar cópia da escala/);
   }finally{await b.close();}
 });
+
+test('gerar Setores só envia automaticamente após autorização da filial',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const p=await b.newPage();
+    await p.route('https://**',route=>route.abort());
+    await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
+    await p.locator('[data-home-setor="Frente de Loja"]').click();
+    await p.locator('.is-abrir:visible').first().click();
+    await p.locator('#arquivoTxt').setInputFiles(path.join(__dirname,'dados','setores_frente_de_loja_50.txt'));
+    await p.waitForFunction(()=>window.equipe?.length===50);
+    const dados=await p.evaluate(async()=>{
+      const sync=window.escalaSync;
+      document.getElementById('mes').value='9';document.getElementById('ano').value='2026';
+      const matriculas=equipe.map(f=>f.matricula);
+      sync.registrarImportacaoFPRE('05',matriculas);
+      const capturas=[];
+      sync.capturar=item=>{capturas.push([item.ano,item.mes,item.setor,item.payload.config.filialFPRE]);return true;};
+      gerarSetoresCore();
+      await new Promise(r=>setTimeout(r,0));
+      const antes=capturas.length;
+      sync.usarFilialFPRE({status:'valido',filial:'05',loja:'loja-teste',usuario:'usuario-teste',matriculas});
+      sync.ligarAutomaticoFPRE();
+      gerarSetoresCore();
+      await new Promise(r=>setTimeout(r,0));
+      return {antes,capturas};
+    });
+    assert.equal(dados.antes,0);
+    assert.deepEqual(dados.capturas,[[2026,10,'Frente de Loja','05']]);
+  }finally{await b.close();}
+});
