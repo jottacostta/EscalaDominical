@@ -30,6 +30,7 @@ As versões antigas ficam na pasta [`versoes_anteriores/`](versoes_anteriores/).
 - **17/10/2026** — Iniciada documentação em seis pilares: PRD, TRD, fluxos, Design System, modelo de dados e plano. Os documentos registram lacunas a validar; não alteram o comportamento nem as versões dos aplicativos. — *ChatGPT*
 
 ## Escala de Setores
+- **V391** — Otimizar folgas no Resumo, sem alterar escolhas fixas, domingos ou feriados; mudanças na equipe invalidam a tabela anterior. — *ChatGPT*
 - **V388** — PDF em A4 horizontal; DSR escrito no feriado; Manual e Misto geram com avisos, sugerem horário de domingo e usam quantidade como meta; no Misto, opção por domingo de não completar. — *ChatGPT*
 - **V387** — No Misto, “Não completar este domingo” mantém exclusivamente as pessoas escolhidas para aquele dia; a decisão volta com o histórico. No Manual e no Misto, quantidade é meta, não limite de escolha. — *ChatGPT*
 - **V385** — Manual e Mista geram a escala e mostram as pendências para revisão; quando faltar horário de domingo, sugere o mais próximo entre os horários configurados para a data. As validações do Automático continuam. — *ChatGPT*
