@@ -92,3 +92,35 @@ test('Editar equipe limpa as duas folgas fixas só no setor aberto e mantém o a
     assert.ok(plano.folgas.length>0,'o motor distribui as folgas após a remoção');
   }finally{await b.close();}
 });
+
+test('aviso de falta de espaço abre o salvamento em nuvem ou oferece cópia offline',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const p=await b.newPage({viewport:{width:390,height:800}});
+    await p.route('https://**',route=>route.abort());
+    await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
+    await p.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:true});
+      window.__acoesSalvar=[];
+      window.exportarProjetoSet=()=>window.__acoesSalvar.push('nuvem');
+      window.baixarCopiaEscalaLocal=()=>window.__acoesSalvar.push('cópia');
+      window.v216AvisarSemEspaco();
+    });
+    const aviso=p.locator('#v45Toasts .toast-danger').last();
+    assert.match(await aviso.textContent(),/aguarde a confirmação/);
+    await aviso.getByRole('button',{name:'Salvar na nuvem',exact:true}).click();
+    assert.deepEqual(await p.evaluate(()=>window.__acoesSalvar),['nuvem']);
+    await aviso.getByRole('button',{name:'Fechar',exact:true}).click();
+    await p.evaluate(()=>{
+      Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+      window.v216EspacoOk();
+      window.v216AvisarSemEspaco();
+    });
+    assert.match(await aviso.textContent(),/sem internet/);
+    await aviso.getByRole('button',{name:'Baixar uma cópia',exact:true}).click();
+    assert.deepEqual(await p.evaluate(()=>window.__acoesSalvar),['nuvem','cópia']);
+    assert.match(await p.locator('#menuSalvarProjeto').textContent(),/Salvar na nuvem/);
+    assert.match(await p.locator('#menuBaixarCopiaEscala').textContent(),/Baixar cópia da escala/);
+  }finally{await b.close();}
+});

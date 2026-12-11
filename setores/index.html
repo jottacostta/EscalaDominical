@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V391</title>
+<title>Escala de Setores — V392</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V392 [ChatGPT] — SALVAR NA NUVEM SEM ESPAÇO LOCAL: orienta a usar a nuvem, mantém o envio desta aba quando a fila não cabe no navegador e oferece cópia de segurança offline.
 V391 [ChatGPT] — OTIMIZAR FOLGAS: refaz apenas as folgas automáticas quando melhora a cobertura, mantém domingos e feriados e retira a tabela desatualizada ao salvar mudanças nas folgas fixas.
 V388 [ChatGPT] — AJUSTES DO SETORES: PDF ocupa a largura do A4, DSR fica explícito no feriado e Manual/Misto geram com avisos sem teto de quantidade. No Misto, escolha os domingos sem complemento. Horário ausente usa a opção mais próxima permitida para o domingo.
 V387 [ChatGPT] — MISTO SEM COMPLEMENTO POR DOMINGO: a opção “Não completar este domingo” mantém só as pessoas escolhidas nesse dia e vai para o histórico. No Manual e no Misto, a quantidade é meta, não teto para a seleção. O balanço não muda.
@@ -1332,6 +1333,8 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .toast-warn{background:var(--warn)}
 .toast-danger{background:var(--danger)}
 .toast button{border:0;background:transparent;color:inherit;font-size:20px;line-height:1;padding:0;cursor:pointer;min-width:44px;min-height:44px;margin:-10px -8px -10px 0;display:flex;align-items:center;justify-content:center;flex:none}
+.toast-stack:has(.toast-salvar-escala){z-index:1400}
+.toast .toast-salvar-escala{font-size:13px;font-weight:700;margin:0;padding:0 8px;min-height:44px;text-decoration:underline;white-space:normal;max-width:120px}
 @keyframes v45ToastIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 
 .progress-overlay{position:fixed;inset:0;z-index:1050;background:rgba(15,23,42,.42);backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px}
@@ -3220,7 +3223,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V391 · Otimizar folgas</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V392 · Salvar na nuvem</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -10544,8 +10547,8 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     // V371: só vale a geração atual, não um plano antigo que ainda esteja no histórico.
     const planoValido=()=>!window.motor5x2?.mesTem5x2?.()||!!window.motor5x2.estado()?.auditoria?.ok;
     if(!planoValido()){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
-    if(!origem){window.showToast?.('Importe a FPRE815 da filial antes de salvar na nuvem.','warn',true);return;}
     if(!navigator.onLine){baixarCopiaEscalaLocal();return;}
+    if(!origem){window.showToast?.('Importe a FPRE815 da filial para salvar na nuvem, ou use ⋮ → Baixar cópia da escala.','warn',true);return;}
     if(!await sync.liberarSalvamentoFPRE(origem)){
       if(sync.importacaoFPRE()===origem){sync.usarFilialLocalFPRE(origem.filial);window.showToast?.('Nada foi enviado. Se quiser, baixe uma cópia neste aparelho.','info',true);}
       return;
@@ -10608,9 +10611,11 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const menu=document.getElementById('mainMenu');
     if(menu && !document.getElementById('menuSalvarProjeto')){
       const hr=document.createElement('hr');
-      const b1=document.createElement('button'); b1.type='button'; b1.id='menuSalvarProjeto'; b1.dataset.action='project-save'; b1.setAttribute('role','menuitem'); b1.innerHTML='<span class="mi">📦</span> Guardar histórico do mês';
+      const b1=document.createElement('button'); b1.type='button'; b1.id='menuSalvarProjeto'; b1.dataset.action='project-save'; b1.setAttribute('role','menuitem'); b1.innerHTML='<span class="mi">☁️</span> Salvar na nuvem';
       const b2=document.createElement('button'); b2.type='button'; b2.id='menuAbrirProjeto'; b2.dataset.action='project-load'; b2.setAttribute('role','menuitem'); b2.innerHTML='<span class="mi">📂</span> Abrir histórico guardado';
-      menu.appendChild(hr); menu.appendChild(b1); menu.appendChild(b2);
+      const copia=document.createElement('button'); copia.type='button'; copia.id='menuBaixarCopiaEscala'; copia.setAttribute('role','menuitem'); copia.innerHTML='<span class="mi">📦</span> Baixar cópia da escala';
+      copia.addEventListener('click',baixarCopiaEscalaLocal);
+      menu.appendChild(hr); menu.appendChild(b1); menu.appendChild(copia); menu.appendChild(b2);
     }
     if(!document.getElementById('arquivoProjetoJSON')){
       const inp=document.createElement('input'); inp.type='file'; inp.accept='.json,application/json'; inp.id='arquivoProjetoJSON'; inp.style.display='none'; document.body.appendChild(inp);
@@ -10634,7 +10639,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
    ════════════════════════════════════════════════════════════════════ */
 (function(){
   const CHAVE='escalaSetores.v147.rascunho', PREFIXO='ESCALA_SET_RASCUNHO::';
-  let pronto=false, ultimo='', avisouFalha=false;
+  let pronto=false, ultimo='';
   const el=id=>document.getElementById(id);
   const clone=o=>{try{return JSON.parse(JSON.stringify(o??null));}catch(e){return null;}};
 
@@ -10667,24 +10672,22 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   }
   window.v184ColetarExtra=coletarExtra; window.v184AplicarExtra=aplicarExtra;
   function gravar(env){
-    let ok=false, okLocal=false;
-    try{localStorage.setItem(CHAVE,env);ok=okLocal=true;}catch(e){
+    let okLocal=false;
+    try{localStorage.setItem(CHAVE,env);okLocal=true;}catch(e){
       // V216/V160: espaço cheio → libera cópias antigas e tenta de novo
-      try{ if(window.v216LiberarEspaco?.()){ localStorage.setItem(CHAVE,env); ok=okLocal=true; } }catch(e2){}
+      try{ if(window.v216LiberarEspaco?.()){ localStorage.setItem(CHAVE,env); okLocal=true; } }catch(e2){}
     }
-    try{sessionStorage.setItem(CHAVE,env);ok=true;}catch(e){}
-    try{window.name=PREFIXO+env;ok=true;}catch(e){}
+    try{sessionStorage.setItem(CHAVE,env);}catch(e){}
+    try{window.name=PREFIXO+env;}catch(e){}
     try{ okLocal ? window.v216EspacoOk?.() : window.v216AvisarSemEspaco?.(); }catch(e){}
-    return ok;
   }
   function salvar(){
     if(!pronto) return;
     try{
       const d=coletar(); if(!d.temConteudo||!d.proj) return;
       const json=JSON.stringify(d); if(json===ultimo) return;
-      const ok=gravar(JSON.stringify({t:Date.now(),d:d}));
+      gravar(JSON.stringify({t:Date.now(),d:d}));
       ultimo=json;
-      if(!ok&&!avisouFalha){ avisouFalha=true; window.showToast?.('⚠️ Este navegador não deixa salvar sozinho. Use o menu ⋮ → “Guardar histórico do mês” de vez em quando.','warn',true); }
     }catch(e){ console.warn('Rascunho não salvo:',e); }
   }
   function lerMaisRecente(){
@@ -11169,7 +11172,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const el=$$('erpPendentes'); if(!el) return;
     const todos=(Array.isArray(todasEquipes)?todasEquipes:[]).filter(f=>f.folgaPendente), daArea=(Array.isArray(equipe)?equipe:[]).filter(f=>f.folgaPendente);
     if(!todos.length){ el.style.display='none'; return; }
-    const txt=`⚠️ ${daArea.length?daArea.length+' pessoa(s) deste setor':'Nenhuma pessoa deste setor'} com <b>folga fixa a definir</b> (provisória: Terça). Total no quadro: ${todos.length}. <button type="button" class="btn secondary sm" id="btnPendentesFolga">Definir agora</button>`;
+    const txt=`⚠️ ${daArea.length?daArea.length+' pessoa(s) deste setor':'Nenhuma pessoa deste setor'} com <b>folga fixa a definir</b> (o Gabriel distribui as folgas sem dia fixo). Total no quadro: ${todos.length}. <button type="button" class="btn secondary sm" id="btnPendentesFolga">Definir agora</button>`;
     if(el.dataset.h!==txt){ el.dataset.h=txt; el.innerHTML=txt; $$('btnPendentesFolga').onclick=abrirPendentes; }
     el.style.display='block';
   }
@@ -13281,8 +13284,20 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   let avisado=false;
   window.v216AvisarSemEspaco=function(){
     if(avisado) return; avisado=true;
-    const msg='⚠️ A escala NÃO ficou guardada neste aparelho (o espaço acabou ou o navegador não guarda dados). Para não perder o trabalho, toque agora em ⋮ → “Guardar histórico do mês”.';
-    window.showToast?.(msg,'danger',true);
+    const rede=navigator.onLine;
+    const aviso=window.showToast?.(rede
+      ? 'O navegador não conseguiu guardar a escala neste aparelho. Salve na nuvem e aguarde a confirmação antes de fechar a aba.'
+      : 'Você está sem internet e o navegador não conseguiu guardar a escala. Baixe uma cópia antes de fechar a aba.', 'danger',true);
+    if(!aviso?.insertBefore) return;
+    const acao=document.createElement('button');
+    acao.type='button';
+    acao.className='toast-salvar-escala';
+    acao.textContent=rede?'Salvar na nuvem':'Baixar uma cópia';
+    acao.onclick=()=>{
+      if(navigator.onLine && rede) window.exportarProjetoSet?.();
+      else window.baixarCopiaEscalaLocal?.();
+    };
+    aviso.insertBefore(acao,aviso.lastElementChild);
   };
   window.v216EspacoOk=function(){ avisado=false; };
 })();
@@ -13298,12 +13313,13 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function canon(o){ const r={}; Object.keys(o||{}).sort().forEach(k=>{ let v=o[k]; if(Array.isArray(v)){ v=[...new Set(v.map(Number))].sort((a,b)=>a-b); if(!v.length) return; } else if(v===''||v==null) return; r[k]=v; }); return r; }
   function assinatura(r,pessoas){ try{ return hash(JSON.stringify([canon(r.trabalhoDomingo),canon(r.trabalhoFeriado),canon(r.folgasCompensatorias),r.motor5x2?.designadas||null,(pessoas||[]).map(f=>[f.matricula,f.folgaPendente?null:f.folgaFixa??null])])); }catch(e){ return ''; } }
   function temEscala(){ try{ return Object.values(trabalhoDomingo||{}).some(a=>Array.isArray(a)&&a.length); }catch(e){ return false; } }
-  function ler(){ try{ return JSON.parse(localStorage.getItem(CH)||'{}')||{}; }catch(e){ return {}; } }
+  let recibosNestaAba={};
+  function ler(){ try{ return {...(JSON.parse(localStorage.getItem(CH)||'{}')||{}),...recibosNestaAba}; }catch(e){ return {...recibosNestaAba}; } }
   window.v217MarcarGuardado=function(p){
     if(!p?.config?.filialFPRE||!p.resultado)return;
     try{ const m=ler(),c=p.config; m[(c.setor||'')+'|'+c.ano+'-'+c.mes]={em:new Date().toISOString(),h:assinatura(p.resultado,p.equipe?.atual),filial:c.filialFPRE};
       const ks=Object.keys(m).sort((a,b)=>String(m[b].em).localeCompare(String(m[a].em))); ks.slice(60).forEach(k=>delete m[k]);
-      localStorage.setItem(CH,JSON.stringify(m)); }catch(e){}
+      recibosNestaAba=m; localStorage.setItem(CH,JSON.stringify(m)); }catch(e){}
     setTimeout(render,50);
   };
   const nomeMes=()=>{ const m=$id('mes'); return String(m?.options?.[m.selectedIndex]?.text||'do mês').toLowerCase(); };
@@ -13318,7 +13334,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const local=window.escalaSync?.filialLocalFPRE?.();
     const f=window.escalaSync?.filialFPRE?.(), salvo=ler()[chave()], reg=f&&salvo?.filial===f?salvo:null, h=assinatura({trabalhoDomingo,trabalhoFeriado,folgasCompensatorias,motor5x2:window.motor5x2?.plano?.()},equipe);
     let cls,txt,bt='';
-    if(local&&!f){ cls='falta'; txt='A escala está no aparelho. Salve na nuvem com o código da filial ou baixe uma cópia.'; bt='📦 Baixar uma cópia'; }
+    if(local&&!f){ cls='falta'; txt='Esta escala não está confirmada na nuvem. Salve com o código da filial ou baixe uma cópia.'; bt='📦 Baixar uma cópia'; }
     else if(reg && reg.h===h){ cls='ok'; txt=`✅ Histórico de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) guardado na nuvem ${quando(reg.em)}. Para abrir, use ⋮ → Conta e sincronização.`; }
     else if(reg){ cls='falta'; txt=`📦 A escala de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) mudou depois do último histórico guardado (${quando(reg.em)}). Guarde de novo para atualizar a nuvem.`; bt='Guardar de novo'; }
     else { cls='falta'; txt=`📦 <b>Falta guardar o histórico de ${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}). Sem ele, no mês que vem o app não sabe quem trabalhou nos últimos domingos (a cópia deste aparelho dura no máximo 2 meses e não vai para outro aparelho).`; bt='📦 Guardar agora'; }
@@ -19701,11 +19717,27 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   }
 
   // ---- fila offline: chave local = app|setor|ano-mes (sem loja, p/ gravar antes do login) ----
-  function filaLer(){ return jget(LSK_FILA) || {}; }
-  function filaGravar(o){ if(!jset(LSK_FILA,o))throw new Error('fila indisponível'); atualizarBadge(); }
+  const filaNestaAba=new Map(), removidosNestaAba=new Map();
+  let ultimoItemFila=0;
+  function filaLer(){
+    const f=jget(LSK_FILA)||{};
+    for(const [k,at] of removidosNestaAba) if(f[k]?.at===at) delete f[k];
+    for(const [k,item] of filaNestaAba) f[k]=item;
+    return f;
+  }
+  function filaGravar(f){
+    if(jset(LSK_FILA,f)){filaNestaAba.clear(); removidosNestaAba.clear();}
+    atualizarBadge();
+  }
   function filaCount(){ return Object.keys(filaLer()).length; }
-  function filaAdd(item){ var f = filaLer(); f[item.localKey] = item; filaGravar(f); }
-  function filaDel(localKey){ var f = filaLer(); if(f[localKey]){ delete f[localKey]; filaGravar(f); } }
+  function filaAdd(item){ filaNestaAba.set(item.localKey,item); filaGravar(filaLer()); }
+  function filaDel(localKey,at){
+    const f=filaLer();
+    if(f[localKey]?.at!==at) return;
+    filaNestaAba.delete(localKey);
+    removidosNestaAba.set(localKey,at);
+    delete f[localKey]; filaGravar(f);
+  }
 
   function toast(msg, tipo){ try{ (window.showToast||function(){})(msg, tipo||'ok', true); }catch(e){} }
 
@@ -19724,8 +19756,13 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
       }
       var localKey = APP + '|' + (fpre?fpre.loja+'|':'') + setor + '|' + item.ano + '-' + item.mes;
       filaAdd({ localKey:localKey, setor:(setor||null), ano:Number(item.ano), mes:Number(item.mes),
-                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:Date.now(), loja:fpre?.loja, usuario:fpre?.usuario });
-      flush({ silencioso:true }); return true;                 // tenta já, se der (logado + online)
+                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:(ultimoItemFila=Math.max(Date.now(),ultimoItemFila+1)), loja:fpre?.loja, usuario:fpre?.usuario });
+      flush({ silencioso:true }).then(()=>{
+        if(filaNestaAba.has(localKey)&&ST.fpre===fpre){
+          toast('A nuvem ainda não confirmou. Mantenha a aba aberta e tente salvar de novo, ou use ⋮ → Baixar cópia da escala.','danger');
+        }
+      });
+      return true;
     }catch(e){}
   }
 
@@ -19781,7 +19818,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
                     p_ano:it.ano, p_mes:it.mes, p_payload:it.payload, p_versao:it.versao, p_device:it.device })
             .then(function(r){
               if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
-              if(filaLer()[k]?.at===it.at)filaDel(k);
+              filaDel(k,it.at);
               if(ST.fpre===fpre&&it.payload?.system==='SETORES'){window.v217MarcarGuardado?.(it.payload); if(opts.silencioso)toast('Histórico confirmado na nuvem.');}
               enviados++; return passo();
             });
