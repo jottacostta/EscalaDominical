@@ -364,3 +364,58 @@ test('código da filial só é enviado ao RPC após formato válido e nunca vale
   assert.equal(c.temSessao,true);
   assert.equal((await api.resgatarCodigo('admin',exemplo)).status,'codigo-invalido');
 });
+
+test('sem espaço para a fila, a nuvem ainda recebe a escala e só confirma após o servidor',async()=>{
+  const c=contexto(),api=c.escalaSync,guardados=[];
+  const set=c.localStorage.setItem;
+  c.localStorage.setItem=(k,v)=>{ if(k.startsWith('escalaSync.fila')) throw new Error('QuotaExceededError'); set(k,v); };
+  c.v217MarcarGuardado=p=>guardados.push(p);
+  api.usarFilialFPRE(await api.validarFPRE('05',['000505']));
+  const item={ano:2026,mes:12,setor:'TESTE',payload:{system:'SETORES',config:{filialFPRE:'05'},equipe:{atual:[{matricula:'505'}]}}};
+  assert.equal(api.capturar(item),true);
+  assert.equal(api.filaCount(),1);
+  await new Promise(r=>setImmediate(r));
+  assert.equal(c.rpc.at(-1)[0],'salvar_escala_setores');
+  assert.equal(c.rpc.at(-1)[1].p_loja_id,'loja-ficticia');
+  assert.equal(guardados.length,0);
+  c.requisicoes.shift()({error:{message:'falha fictícia'}});
+  await new Promise(r=>setImmediate(r));
+  assert.equal(api.filaCount(),1);
+  assert.match(c.avisos.at(-1),/ainda não confirmou/);
+  const retry=api.flush({silencioso:true});
+  await new Promise(r=>setImmediate(r));
+  c.requisicoes.shift()({data:{status:'criado'}});
+  assert.equal((await retry).enviados,1);
+  assert.equal(api.filaCount(),0);
+  assert.deepEqual(JSON.parse(JSON.stringify(guardados)),[item.payload]);
+  assert.equal(c.avisos.at(-1),'Histórico confirmado na nuvem.');
+});
+
+test('salvamento automático exige autorização da filial e nunca cria histórico sozinho',async()=>{
+  const c=contexto(),api=c.escalaSync;
+  api.registrarImportacaoFPRE('05',['000505']);
+  const origem=api.importacaoFPRE();
+  assert.equal(await api.liberarAutomaticoFPRE(origem),false);
+  assert.equal(c.rpc.length,0);
+  api.usarFilialFPRE(await api.validarFPRE('05',['000505']));
+  assert.equal(await api.liberarAutomaticoFPRE(origem),false,'abrir histórico não ativa o envio');
+  api.ligarAutomaticoFPRE();
+  c.navigator.onLine=false;
+  assert.equal(await api.liberarAutomaticoFPRE(origem),true);
+  c.navigator.onLine=true;
+  api.limparFilialFPRE();
+  c.temSessao=true;
+  assert.equal(await api.liberarAutomaticoFPRE(origem),true);
+  assert.equal(c.rpc.at(-1)[0],'validar_fpre815_setores');
+  api.limparFilialFPRE();
+  c.estadoFPRE='primeiro-historico';
+  assert.equal(await api.liberarAutomaticoFPRE(origem),false);
+  assert.equal(c.pergunta,0);
+  assert.equal(c.rpc.some(([nome])=>nome==='iniciar_fpre815_setores'),false);
+  api.registrarImportacaoFPRE('01',['000101']);
+  assert.equal(await api.liberarAutomaticoFPRE(origem),false);
+  assert.equal(await api.liberarAutomaticoFPRE(api.importacaoFPRE()),false);
+  api.registrarImportacaoFPRE('05',['000505']);
+  api.desligarAutomaticoFPRE();
+  assert.equal(await api.liberarAutomaticoFPRE(api.importacaoFPRE()),false);
+});
