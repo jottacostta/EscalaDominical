@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V394 [ChatGPT] — DUAS FOLGAS NO 5×2: domingo de folga ocupa uma vaga; DSR no feriado entra na conta, sem acumular descansos do motor anterior. A exceção 6×3 exige o registro individual validado.
+V394 [ChatGPT] — DUAS FOLGAS NO 5×2: domingo de folga ocupa uma vaga; DSR no feriado entra na conta, sem acumular descansos do motor anterior. A exceção 6×3 exige o registro individual validado. O salvamento mostra as etapas reais da conferência da FPRE815 e da confirmação na nuvem.
 V393 [ChatGPT] — NOMES POR CARGO NA TABELA MENSAL: agrupa as pessoas pelo cargo e mostra os nomes de A a Z em cada grupo, sem trocar horários ou folgas.
 V392 [ChatGPT] — SALVAR NA NUVEM AUTOMATICAMENTE: após o primeiro salvamento autorizado, novas gerações e folgas otimizadas são enviadas sem outro clique. SEM ESPAÇO LOCAL: orienta a usar a nuvem, mantém o envio desta aba quando a fila não cabe no navegador e oferece cópia de segurança offline.
 V391 [ChatGPT] — OTIMIZAR FOLGAS: refaz apenas as folgas automáticas quando melhora a cobertura, mantém domingos e feriados e retira a tabela desatualizada ao salvar mudanças nas folgas fixas.
@@ -10563,9 +10563,9 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   }
   const contextoGerado=gerada=>!!gerada&&String(gerada.mes)===String($('mes')?.value)&&
     String(gerada.ano)===String($('ano')?.value)&&gerada.setor===($('setorSelecionado')?.value||'');
-  function enviarProjeto(sync,p,automatico=false){
+  function enviarProjeto(sync,p,automatico=false,aoConfirmar){
     completarProjetoParaHistorico(p);
-    return sync.capturar({setor:p.config.setor||null,ano:Number(p.config.ano),mes:Number(p.config.mes)+1,payload:p,versao:p.appVersion,automatico});
+    return sync.capturar({setor:p.config.setor||null,ano:Number(p.config.ano),mes:Number(p.config.mes)+1,payload:p,versao:p.appVersion,automatico,aoConfirmar});
   }
   let ultimoPedidoAuto=0;
   async function salvarAutomatico(){
@@ -10580,30 +10580,65 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     else window.showToast?.('Não enviado. Confira se a equipe é da filial importada.','warn',true);
   }
   window.v392SalvarAutomatico=()=>{void salvarAutomatico().catch(()=>window.showToast?.('A nuvem não confirmou. Tente “Salvar na nuvem” ou baixe uma cópia.','warn',true));};
+  let salvandoManual=false;
+  function mostrarEtapaNuvem(etapa,texto,terminou=false,oferecerCopia=false){
+    let painel=$('statusConferenciaFPRE');
+    if(!painel){
+      painel=document.createElement('section');
+      painel.id='statusConferenciaFPRE';
+      painel.setAttribute('aria-label','Acompanhamento da nuvem');
+      painel.style.cssText='position:fixed;top:12px;right:12px;z-index:99998;width:min(390px,calc(100vw - 24px));box-sizing:border-box;padding:14px;border:1px solid var(--border,#cbd5e1);border-radius:14px;background:var(--surface,#fff);color:var(--text,#0f172a);box-shadow:0 8px 24px #0003';
+      painel.innerHTML='<strong>Salvamento na nuvem</strong><div role="status" aria-live="polite"><small data-etapa style="display:block;margin-top:4px"></small><div data-msg style="margin:4px 0"></div></div>'+
+        '<progress max="4" aria-label="Etapas concluídas do salvamento" style="width:100%;accent-color:var(--brand,#2563eb)"></progress>'+
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn secondary sm" data-copia>Baixar uma cópia</button><button type="button" class="btn secondary sm" data-fechar>Fechar</button></div>';
+      painel.querySelector('[data-fechar]').onclick=()=>{painel.hidden=true;};
+      painel.querySelector('[data-copia]').onclick=baixarCopiaEscalaLocal;
+      document.body.appendChild(painel);
+    }
+    painel.hidden=false;
+    painel.querySelector('progress').value=terminou&&etapa===4?4:etapa-1;
+    painel.querySelector('[data-etapa]').textContent='Etapa '+etapa+' de 4';
+    painel.querySelector('[data-msg]').textContent=texto;
+    painel.querySelector('[data-fechar]').style.display=terminou?'':'none';
+    painel.querySelector('[data-copia]').style.display=oferecerCopia?'':'none';
+  }
+  const assinaturaEnvio=p=>JSON.stringify([p.config,p.equipe,p.planejamento,p.resultado]);
   async function exportarProjeto(){
+    if(salvandoManual)return;
     const sync=window.escalaSync;
-    const antes=montarProjeto(), origem=sync?.importacaoFPRE?.(), gerada=ultimaEscala;
-    // V371: só vale a geração atual, não um plano antigo que ainda esteja no histórico.
+    const origem=sync?.importacaoFPRE?.(),gerada=ultimaEscala;
     if(!contextoGerado(gerada)||!planoValidoParaNuvem()){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
     if(!navigator.onLine){baixarCopiaEscalaLocal();return;}
     if(!origem){window.showToast?.('Importe a FPRE815 da filial para salvar na nuvem, ou use ⋮ → Baixar cópia da escala.','warn',true);return;}
-    let revisaoFPRE=false;
-    if(!await sync.liberarSalvamentoFPRE(origem,true,()=>{revisaoFPRE=true;})){
-      if(sync.importacaoFPRE()===origem){
+    salvandoManual=true;
+    const atual=()=>sync.importacaoFPRE()===origem&&ultimaEscala===gerada&&contextoGerado(gerada)&&planoValidoParaNuvem();
+    const parar=(etapa,texto)=>{salvandoManual=false;mostrarEtapaNuvem(etapa,texto,true,true);};
+    let etapa=1;
+    const informar=(n,msg)=>{etapa=n;mostrarEtapaNuvem(n,msg);};
+    informar(1,'Verificando o acesso da filial…');
+    try{
+      let revisaoFPRE=false;
+      const liberado=await sync.liberarSalvamentoFPRE(origem,true,()=>{revisaoFPRE=true;},informar);
+      if(!atual()){parar(etapa,'A escala ou a planilha mudou. Salve novamente para conferir a versão atual.');return;}
+      if(!liberado){
         sync.desligarAutomaticoFPRE();sync.usarFilialLocalFPRE(origem.filial);
-        if(!revisaoFPRE)window.showToast?.('Nada foi enviado. Se quiser, baixe uma cópia neste aparelho.','info',true);
+        parar(etapa,revisaoFPRE?'Cadastro a conferir com o RH. Nenhuma escala foi enviada.':'Não foi possível liberar o salvamento. Nenhuma escala foi enviada.');
+        return;
       }
-      return;
+      const p=montarProjeto(),assinatura=assinaturaEnvio(p);
+      informar(3,'Enviando a escala e aguardando a confirmação da nuvem…');
+      const entregueParaFila=enviarProjeto(sync,p,false,confirmado=>{
+        if(!atual()||assinaturaEnvio(montarProjeto())!==assinatura){
+          parar(3,'A escala mudou durante o envio. Salve novamente para confirmar a versão atual.');return;
+        }
+        if(!confirmado){parar(3,'A nuvem ainda não confirmou esta escala. Tente salvar novamente ou baixe uma cópia.');return;}
+        salvandoManual=false;mostrarEtapaNuvem(4,'Histórico confirmado na nuvem.',true);
+      });
+      if(entregueParaFila)sync.ligarAutomaticoFPRE();
+      else parar(3,'Escala não enviada. Confira se a equipe corresponde à planilha da filial.');
+    }catch(e){
+      parar(etapa,'A nuvem não confirmou o salvamento. Tente de novo ou baixe uma cópia.');
     }
-    const p=montarProjeto();
-    if(sync.importacaoFPRE()!==origem||ultimaEscala!==gerada||!contextoGerado(gerada)||!planoValidoParaNuvem()||p.config.setor!==antes.config.setor||p.config.mes!==antes.config.mes||p.config.ano!==antes.config.ano){
-      window.showToast?.('A escala mudou. Confira o mês e salve de novo.','warn',true);return;
-    }
-    if(enviarProjeto(sync,p)){
-      sync.ligarAutomaticoFPRE();
-      window.showToast?.('Histórico na fila. As próximas escalas desta filial serão enviadas automaticamente.','info',true);
-    }
-    else window.showToast?.('Não enviado. Confira se todos os funcionários são da filial importada.','warn',true);
   }
   function completarProjetoParaHistorico(p){
     try{const m=window.v273Memoria?.exportar?.();if(m)p.memoriaGabriel=m;}catch(e){}
@@ -19750,13 +19785,14 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     btn.textContent='Baixar uma cópia';btn.onclick=()=>window.baixarCopiaEscalaLocal?.();
     aviso.insertBefore(btn,aviso.lastElementChild);
   }
-  async function liberarSalvamentoFPRE(origem,criar=true,aoRevisar){
+  async function liberarSalvamentoFPRE(origem,criar=true,aoRevisar,aoEtapa){
     if(!origem||ST.importacao!==origem)return false;
     const filial=origem.filial;
     // V375: código só quando não há sessão ativa para a filial.
     let estado=await estadoFPRE(filial);
     if(ST.importacao!==origem)return false;
     if(estado?.status==='sem-autorizacao'){
+      aoEtapa?.(1,'Aguardando o código da filial…');
       if(!await (window.escalaSync?.pedirCodigoFPRE||pedirCodigoFPRE)(filial)||ST.importacao!==origem)return false;
       estado=await estadoFPRE(filial);
       if(ST.importacao!==origem)return false;
@@ -19766,13 +19802,17 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
       if(!criar){toast('Esta filial ainda não tem histórico na nuvem. Salve a primeira escala para iniciar.','info');return false;}
       if(!window.confirm('Gabriel: a filial '+filial+' ainda não tem histórico. Criar agora com as matrículas da FPRE815?'))return false;
       if(ST.importacao!==origem)return false;
+      aoEtapa?.(2,'Preparando o primeiro histórico com as matrículas da FPRE815…');
       r=await iniciarFPRE(filial,origem.matriculas);
     }
-    if(r?.status==='base-existente')r=await validarFPRE(filial,origem.matriculas);
+    if(r?.status==='base-existente'){
+      aoEtapa?.(2,'Conferindo as matrículas da FPRE815 com o cadastro da filial…');
+      r=await validarFPRE(filial,origem.matriculas);
+    }
     if(ST.importacao!==origem)return false;
     if(r?.status!=='valido'){
       if(r?.status==='revisao-necessaria'){
-        aoRevisar?.();avisarRevisaoFPRE(criar);return false;
+        aoRevisar?.();if(!aoEtapa)avisarRevisaoFPRE(criar);return false;
       }
       toast(r?.status==='filial-invalida'?'As matrículas não correspondem à filial '+filial+'.':
         'Não consegui liberar a nuvem para a filial '+filial+'.','warn');
@@ -19813,7 +19853,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   }
 
   // ---- fila offline: chave local = app|setor|ano-mes (sem loja, p/ gravar antes do login) ----
-  const filaNestaAba=new Map(), removidosNestaAba=new Map();
+  const filaNestaAba=new Map(), removidosNestaAba=new Map(), recibosManuais=new Map();
   let ultimoItemFila=0;
   function filaLer(){
     const f=jget(LSK_FILA)||{};
@@ -19851,10 +19891,16 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
         if(!pessoas.length||pessoas.some(p=>!permitidas.has(norm(p.matricula))))return false;
       }
       var localKey = APP + '|' + (fpre?fpre.loja+'|':'') + setor + '|' + item.ano + '-' + item.mes;
+      const at=ultimoItemFila=Math.max(Date.now(),ultimoItemFila+1);
       filaAdd({ localKey:localKey, setor:(setor||null), ano:Number(item.ano), mes:Number(item.mes),
-                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:(ultimoItemFila=Math.max(Date.now(),ultimoItemFila+1)), loja:fpre?.loja, usuario:fpre?.usuario });
+                payload:item.payload, versao:(item.versao||null), device:deviceId(), at, loja:fpre?.loja, usuario:fpre?.usuario });
+      const recibo=item.aoConfirmar && {ok:false};
+      if(recibo)recibosManuais.set(at,recibo);
       flush({ silencioso:true }).then(()=>{
-        if((filaNestaAba.has(localKey)||(item.automatico&&navigator.onLine&&filaLer()[localKey]))&&ST.fpre===fpre){
+        if(recibo){
+          recibosManuais.delete(at);
+          item.aoConfirmar(recibo.ok&&ST.fpre===fpre);
+        }else if((filaNestaAba.has(localKey)||(item.automatico&&navigator.onLine&&filaLer()[localKey]))&&ST.fpre===fpre){
           toast('A nuvem ainda não confirmou. Mantenha a aba aberta e tente salvar de novo, ou use ⋮ → Baixar cópia da escala.','danger');
         }
       });
@@ -19914,8 +19960,11 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
                     p_ano:it.ano, p_mes:it.mes, p_payload:it.payload, p_versao:it.versao, p_device:it.device })
             .then(function(r){
               if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
+              if(!['criado','atualizado'].includes(r.data?.status))return {enviados,erro:'sem-recibo'};
+              const manual=recibosManuais.get(it.at);
+              if(manual)manual.ok=true;
               filaDel(k,it.at);
-              if(ST.fpre===fpre&&it.payload?.system==='SETORES'){window.v217MarcarGuardado?.(it.payload); if(opts.silencioso)toast('Histórico confirmado na nuvem.');}
+              if(ST.fpre===fpre&&it.payload?.system==='SETORES'){window.v217MarcarGuardado?.(it.payload); if(opts.silencioso&&!manual)toast('Histórico confirmado na nuvem.');}
               enviados++; return passo();
             });
         }

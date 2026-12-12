@@ -61,3 +61,76 @@ test('Setores: retirar folgas invalida a tabela antiga e Otimizar preserva a esc
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
+
+test('Setores: salvar acompanha conferência e só termina com recibo da escala enviada',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage({viewport:{width:390,height:844}}),erros=[];
+  p.on('pageerror',e=>erros.push(e.message));
+  p.setDefaultTimeout(7500);
+  await p.route('https://**',r=>r.abort());
+  await p.addInitScript(()=>{
+   const usuario={id:'usuario-teste',is_anonymous:true};
+   window.pedidosTeste=[];
+   window.supabase={createClient:()=>({
+    auth:{getUser:async()=>({data:{user:usuario}}),getSession:async()=>({data:{session:{user:usuario}}})},
+    rpc:nome=>new Promise(resolver=>window.pedidosTeste.push({nome,resolver}))
+   })};
+   const append=HTMLHeadElement.prototype.appendChild;
+   HTMLHeadElement.prototype.appendChild=function(no){
+    if(no.tagName==='SCRIPT'&&no.src.includes('/supabase-js@')){queueMicrotask(()=>no.onload?.());return no;}
+    return append.call(this,no);
+   };
+  });
+  await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+  await p.waitForTimeout(1700);
+  await p.locator('#comeceFechar:visible').click({timeout:1600}).catch(()=>{});
+  await p.locator('[data-home-setor="Padaria"]').evaluate(el=>el.click());
+  await p.locator('.is-abrir:visible').first().evaluate(el=>el.click());
+  const ids=Array.from({length:14},(_,i)=>String(501+i));
+  const texto=['Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo;SetorEmprestimo;SegundaFolgaFixa',
+   ...ids.map((id,i)=>[id,'Fictício '+i,i%2?'06:00-14:20':'14:00-22:20','Padeiro',i%2?'Abertura':'Fechamento','Padaria','','','A','','','','1','',''].join(';'))].join('\n');
+  await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Padaria.txt',mimeType:'text/plain',buffer:Buffer.from(texto)});
+  await p.waitForFunction(()=>equipe.length===14);
+  const gerou=await p.evaluate(ids=>{
+   escalaSync.registrarImportacaoFPRE('05',ids);
+   $('mes').value='11';$('ano').value='2026';gerarSetoresCore(); v266Horarios.confirmar();
+   return motor5x2.plano()?.auditoria?.ok;
+  },ids);
+  assert.equal(gerou,true);
+  const painel=p.locator('#statusConferenciaFPRE'),barra=painel.locator('progress');
+  const mensagem=()=>painel.locator('[data-msg]').textContent();
+  const passo=async(valor,re)=>{
+   await p.waitForFunction(valor=>document.querySelector('#statusConferenciaFPRE progress')?.value===valor,valor);
+   assert.match(await mensagem(),re);
+  };
+  const clicar=()=>p.locator('#btnHistorico').evaluate(el=>el.click());
+  const responder=async(nome,data,error)=>{
+   await p.waitForFunction(nome=>window.pedidosTeste?.[0]?.nome===nome,nome);
+   await p.evaluate(({data,error})=>window.pedidosTeste.shift().resolver({data,error}),{data,error});
+  };
+  await clicar(); await passo(0,/Verificando o acesso/);
+  await clicar(); // não cria duas tentativas simultâneas
+  await responder('estado_fpre815_setores',{status:'base-existente'});
+  await passo(1,/Conferindo as matrículas/);
+  assert.equal(await painel.getByRole('button',{name:'Baixar uma cópia'}).count(),0);
+  await responder('validar_fpre815_setores',{status:'revisao-necessaria'});
+  await painel.getByText(/Cadastro a conferir com o RH/).waitFor();
+  assert.equal(await barra.evaluate(el=>el.value),1);
+  assert.equal(await p.evaluate(()=>pedidosTeste.length),0);
+  assert.equal(await painel.getByRole('button',{name:'Baixar uma cópia'}).isVisible(),true);
+  await painel.getByRole('button',{name:'Fechar'}).click();
+  for(const resposta of [null,{id:'teste',status:'criado'}]){
+   await clicar();
+   await responder('estado_fpre815_setores',{status:'base-existente'});
+   await responder('validar_fpre815_setores',{status:'valido',loja_id:'loja-teste'});
+   await passo(2,/aguardando a confirmação/);
+   await responder('salvar_escala_setores',resposta);
+   if(!resposta){
+    await painel.getByText(/ainda não confirmou/).waitFor();
+    assert.equal(await barra.evaluate(el=>el.value),2);
+   }else await passo(4,/Histórico confirmado na nuvem/);
+  }
+  assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});
