@@ -1,0 +1,75 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {PGlite}=require('@electric-sql/pglite');
+const {pgcrypto}=require('@electric-sql/pglite/contrib/pgcrypto');
+
+test('Postgres: pendência exige autorização e confirmação sem dar acesso ao histórico',async()=>{
+ const db=await PGlite.create({extensions:{pgcrypto}});
+ try{
+  await db.exec(`
+   create role anon; create role authenticated;
+   create schema auth; create schema extensions;
+   create extension pgcrypto schema extensions;
+   create table auth.users(id uuid primary key);
+   create function auth.uid() returns uuid language sql stable as
+     $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+   create function auth.jwt() returns jsonb language sql stable as
+     $$select '{"is_anonymous":true}'::jsonb$$;
+   grant usage on schema auth to anon,authenticated;
+  `);
+  const mig=path.join(__dirname,'../supabase/migrations');
+  for(const f of fs.readdirSync(mig).filter(x=>x.endsWith('.sql')).sort()){
+   await db.exec(fs.readFileSync(path.join(mig,f),'utf8'));
+  }
+  const uid='00000000-0000-0000-0000-000000000005';
+  const outra='00000000-0000-0000-0000-000000000001';
+  await db.query('insert into auth.users values ($1),($2)',[uid,outra]);
+  await db.exec(`
+   insert into public.loja(nome,codigo) values('Teste A','05'),('Teste B','01');
+   insert into private.escala_fpre815_base(loja_id,matricula)
+    select id,'500' from public.loja where codigo='05'
+    union all select id,'100' from public.loja where codigo='01';
+   insert into private.escala_codigo(escopo,hash,expira_em) values ('5','\\x00',now()+interval '1 hour');
+  `);
+  await db.query(`insert into private.escala_codigo_sessao(usuario,escopo,geracao,vence_em)
+    select $1,escopo,geracao,now()+interval '1 hour' from private.escala_codigo`,[uid]);
+  const payload=(filial,ids)=>({system:'SETORES',config:{filialFPRE:filial,setor:'Padaria',ano:'2026',mes:'11'},
+    equipe:{atual:ids.map(matricula=>({matricula})),todas:[]},resultado:{}});
+  const call=async(filial='05',ids=['0500','0501'],confirma=true,p=payload(filial,ids))=>
+   (await db.query('select public.salvar_pendencia_setores($1,$2,$3,$4) as r',[filial,ids,p,confirma])).rows[0].r;
+  const role=async(user)=>{
+   await db.exec('reset role');
+   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);
+   await db.exec('set role authenticated');
+  };
+  await db.exec('set role anon');
+  await assert.rejects(call(),/permission denied/);
+  await role(outra);
+  assert.equal((await call()).status,'nao-enviada');
+  await role(uid);
+  assert.equal((await call('01',['100','101'])).status,'nao-enviada');
+  assert.equal((await call('05',['500','501'],false)).status,'nao-enviada');
+  assert.equal((await call('05',['100','101'])).status,'nao-enviada');
+  assert.equal((await call('05',['500','100'])).status,'nao-enviada','matrícula só de outra filial é bloqueada');
+  assert.equal((await call('05',['500','501'],true,payload('01',['500','501']))).status,'nao-enviada');
+  assert.equal((await call('05',['500','501'],true,payload('05',['500','502']))).status,'nao-enviada');
+  const salvo=await call();
+  assert.equal(salvo.status,'pendente');
+  assert.ok(salvo.id);
+  assert.equal((await call()).id,salvo.id);
+  await assert.rejects(db.query('select * from private.escala_setores_pendencia'),/permission denied/);
+  await db.exec('reset role');
+  const {rows:[estado]}=await db.query(`select
+    (select count(*)::int from private.escala_setores_pendencia) as pendencias,
+    (select count(*)::int from public.escala_historico) as historicos,
+    (select count(*)::int from private.escala_fpre815_base) as matriculas,
+    (select count(*)::int from private.escala_codigo_sessao where fpre_validada_loja is not null) as validacoes`);
+  assert.deepEqual(estado,{pendencias:1,historicos:0,matriculas:2,validacoes:0});
+  await db.exec("update private.escala_codigo set ativo=false");
+  await role(uid);
+  assert.equal((await call()).status,'nao-enviada');
+ }finally{await db.close();}
+});
