@@ -244,7 +244,7 @@ test('6+3 escolhe a próxima semana de segunda a domingo, sem mexer no domingo',
 test('6+3 oficial depende da marcação no mês, filial e setor; histórico preserva a confirmação',()=>{
   const exec=()=> {
     const ls=new Map(), campos={mes:{value:0},ano:{value:2027},setorSelecionado:{value:'TESTE'}};
-    const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2027-01-28','2026-12-31','2027-02-02','2027-02-05'];
+    const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2027-02-02','2027-02-05'];
     const c={console,Date,document:{readyState:'loading',getElementById:k=>campos[k]?{...campos[k],addEventListener(){}}:null,addEventListener(){}},
       localStorage:{getItem:k=>ls.get(k),setItem:(k,v)=>ls.set(k,v)},equipe:[{matricula:'ficticia',nome:'Pessoa A',folgaPendente:true,turno:'ABERTURA'}],
       trabalhoDomingo:{3:[],10:[0],17:[0],24:[0],31:[]},trabalhoFeriado:{},folgasCompensatorias:{},feriados:()=>({}),estadoFinalMes:{},
@@ -418,4 +418,54 @@ test('salvamento automático exige autorização da filial e nunca cria históri
   api.registrarImportacaoFPRE('05',['000505']);
   api.desligarAutomaticoFPRE();
   assert.equal(await api.liberarAutomaticoFPRE(api.importacaoFPRE()),false);
+});
+
+test('5×2: domingo de folga mais a fixa; DSR do Natal não vira uma terceira folga',()=>{
+  const campos={mes:{value:11,addEventListener(){}},ano:{value:2026,addEventListener(){}}};
+  const c={console,Date,document:{readyState:'loading',getElementById:k=>campos[k],addEventListener(){}},
+    localStorage:{getItem:()=>null,setItem(){}},
+    equipe:[{matricula:'101',nome:'Pessoa A',folgaFixa:4,turno:'ABERTURA'},{matricula:'102',nome:'Pessoa B',folgaFixa:4,turno:'FECHAMENTO'}],
+    trabalhoDomingo:{6:[0,1],13:[],20:[0,1],27:[0]},trabalhoFeriado:{},folgasCompensatorias:{},feriados:()=>({25:'Natal'}),
+    estadoFinalMes:{},v265Chat:{interno:{APP:'setores'}},
+    chaveData:d=>d.toISOString().slice(0,10),domingoForaDoMesTrabalhado:()=>false,
+    ehDescansoAssociado:(_i,d)=>d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===25};
+  c.window=c;vm.createContext(c);
+  vm.runInContext(select('const diaFolgaExtra=', 'const foraDom=')+select('function semFolgaFixa5x2(', 'function feriadoFixaObrigatoria'),c);
+  vm.runInContext(scripts.find(s=>s.includes('CONFIGURAÇÃO E HISTÓRICO DO MOTOR 5×2')),c);
+  const m=c.motor5x2,plano=m.construir(),sem=i=>plano.pessoas[i].semanas.find(w=>w.inicio==='2026-12-21');
+  assert.deepEqual([...sem(1).folgas],['2026-12-24'],'domingo de folga ocupa a segunda vaga');
+  assert.equal(sem(0).folgas.length,2);
+  assert.ok(sem(0).folgas.includes('2026-12-24'));
+  assert.ok(m.aplicar(plano),JSON.stringify(plano.auditoria.erros));
+  for(const i of [0,1]){
+    const exibidas=[21,22,23,24,25,26].filter(d=>c.ehDescansoAssociado(i,new Date(2026,11,d,12)));
+    assert.equal(exibidas.length,i===0?2:1);
+  }
+  const extra=JSON.parse(JSON.stringify(plano));
+  const w=extra.pessoas[0].semanas.find(w=>w.inicio==='2026-12-21');
+  const dia='2026-12-2'+[1,2,3,4,5,6].find(d=>!w.folgas.includes('2026-12-2'+d));
+  w.folgas.push(dia); w.designadas.push(dia);(extra.designadas[dia]||=[]).push(0);
+  assert.match(m.auditar(extra).erros.join(' '),/tem 3 folga\(s\).*esperadas 2/);
+});
+
+test('divergência da base da filial não acusa matrícula errada nem cria histórico',async()=>{
+  const c=contexto(),api=c.escalaSync,botoes=[];
+  c.temSessao=true;
+  c.resposta.status='revisao-necessaria';
+  c.showToast=m=>{c.avisos.push(m);return {lastElementChild:null,insertBefore:b=>botoes.push(b)};};
+  c.document.createElement=()=>({});
+  let baixou=0,revisoes=0;
+  c.baixarCopiaEscalaLocal=()=>baixou++;
+  api.registrarImportacaoFPRE('05',['505','506']);
+  const origem=api.importacaoFPRE();
+  assert.equal(await api.liberarSalvamentoFPRE(origem,true,()=>revisoes++),false);
+  assert.equal(revisoes,1);
+  assert.equal(api.filialFPRE(),null);
+  assert.equal(api.filaCount(),0);
+  assert.deepEqual(c.rpc.map(([nome])=>nome),['estado_fpre815_setores','validar_fpre815_setores']);
+  assert.match(c.avisos.at(-1),/A escala não foi enviada.*base com a planilha atual do RH/);
+  assert.equal(botoes[0].textContent,'Baixar uma cópia');
+  assert.equal(baixou,0);
+  botoes[0].onclick();
+  assert.equal(baixou,1);
 });
