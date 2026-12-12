@@ -74,7 +74,7 @@ test('Setores: salvar acompanha conferência e só termina com recibo da escala 
    window.pedidosTeste=[];
    window.supabase={createClient:()=>({
     auth:{getUser:async()=>({data:{user:usuario}}),getSession:async()=>({data:{session:{user:usuario}}})},
-    rpc:nome=>new Promise(resolver=>window.pedidosTeste.push({nome,resolver}))
+    rpc:(nome,parametros)=>new Promise(resolver=>window.pedidosTeste.push({nome,parametros,resolver}))
    })};
    const append=HTMLHeadElement.prototype.appendChild;
    HTMLHeadElement.prototype.appendChild=function(no){
@@ -115,12 +115,27 @@ test('Setores: salvar acompanha conferência e só termina com recibo da escala 
   await passo(1,/Conferindo as matrículas/);
   assert.equal(await painel.getByRole('button',{name:'Baixar uma cópia'}).count(),0);
   await responder('validar_fpre815_setores',{status:'revisao-necessaria'});
+  await painel.getByRole('button',{name:'Não enviar'}).click();
   await painel.getByText(/Cadastro a conferir com o RH/).waitFor();
   assert.equal(await barra.evaluate(el=>el.value),1);
   assert.equal(await p.evaluate(()=>pedidosTeste.length),0);
   assert.equal(await painel.getByRole('button',{name:'Baixar uma cópia'}).isVisible(),true);
   await painel.getByRole('button',{name:'Fechar'}).click();
-  for(const resposta of [null,{id:'teste',status:'criado'}]){
+  await clicar();
+  await responder('estado_fpre815_setores',{status:'base-existente'});
+  await responder('validar_fpre815_setores',{status:'revisao-necessaria'});
+  await painel.getByRole('button',{name:'Sim, enviar como pendente'}).click();
+  await passo(2,/Enviando como pendente/);
+  await p.waitForFunction(()=>pedidosTeste[0]?.nome==='salvar_pendencia_setores');
+  const envio=await p.evaluate(()=>pedidosTeste[0].parametros);
+  assert.equal(envio.p_confirmado,true);
+  assert.equal(envio.p_filial,'05');
+  assert.equal(envio.p_payload.config.filialFPRE,'05');
+  await responder('salvar_pendencia_setores',{status:'pendente',id:'recibo-pendente'});
+  await passo(4,/Salvo na nuvem com divergência/);
+  assert.equal(await p.evaluate(()=>escalaSync.filaCount()),0);
+  assert.equal(await p.evaluate(()=>escalaSync.filialFPRE()),null);
+  for(const resposta of [null,{id:'teste',status:'sem-mudanca'}]){
    await clicar();
    await responder('estado_fpre815_setores',{status:'base-existente'});
    await responder('validar_fpre815_setores',{status:'valido',loja_id:'loja-teste'});

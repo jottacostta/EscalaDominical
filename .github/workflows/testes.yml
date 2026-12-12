@@ -33,6 +33,9 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
+      - name: Verificar o envio pendente FPRE815 no PostgreSQL local
+        working-directory: testes
+        run: node --test pendencia-fpre815-db.test.cjs
       - name: Testar janela de código do Setores no navegador
         working-directory: testes
         run: node --test codigo-janela.test.cjs gabriel-investigacao.test.cjs gabriel-ia-v381.test.cjs folgas-separadas-v382.test.cjs otimizar-folgas.test.cjs

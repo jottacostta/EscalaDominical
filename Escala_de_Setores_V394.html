@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V394 [ChatGPT] — DUAS FOLGAS NO 5×2: domingo de folga ocupa uma vaga; DSR no feriado entra na conta, sem acumular descansos do motor anterior. A exceção 6×3 exige o registro individual validado. O salvamento mostra as etapas reais da conferência da FPRE815 e da confirmação na nuvem.
+V394 [ChatGPT] — DUAS FOLGAS NO 5×2: domingo de folga ocupa uma vaga; DSR no feriado entra na conta, sem acumular descansos do motor anterior. A exceção 6×3 exige o registro individual validado. O salvamento mostra as etapas reais da conferência da FPRE815 e da confirmação na nuvem, com envio opcional separado em caso de divergência.
 V393 [ChatGPT] — NOMES POR CARGO NA TABELA MENSAL: agrupa as pessoas pelo cargo e mostra os nomes de A a Z em cada grupo, sem trocar horários ou folgas.
 V392 [ChatGPT] — SALVAR NA NUVEM AUTOMATICAMENTE: após o primeiro salvamento autorizado, novas gerações e folgas otimizadas são enviadas sem outro clique. SEM ESPAÇO LOCAL: orienta a usar a nuvem, mantém o envio desta aba quando a fila não cabe no navegador e oferece cópia de segurança offline.
 V391 [ChatGPT] — OTIMIZAR FOLGAS: refaz apenas as folgas automáticas quando melhora a cobertura, mantém domingos e feriados e retira a tabela desatualizada ao salvar mudanças nas folgas fixas.
@@ -10590,7 +10590,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       painel.style.cssText='position:fixed;top:12px;right:12px;z-index:99998;width:min(390px,calc(100vw - 24px));box-sizing:border-box;padding:14px;border:1px solid var(--border,#cbd5e1);border-radius:14px;background:var(--surface,#fff);color:var(--text,#0f172a);box-shadow:0 8px 24px #0003';
       painel.innerHTML='<strong>Salvamento na nuvem</strong><div role="status" aria-live="polite"><small data-etapa style="display:block;margin-top:4px"></small><div data-msg style="margin:4px 0"></div></div>'+
         '<progress max="4" aria-label="Etapas concluídas do salvamento" style="width:100%;accent-color:var(--brand,#2563eb)"></progress>'+
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn secondary sm" data-copia>Baixar uma cópia</button><button type="button" class="btn secondary sm" data-fechar>Fechar</button></div>';
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn secondary sm" data-copia>Baixar uma cópia</button><button type="button" class="btn secondary sm" data-fechar>Fechar</button><button type="button" class="btn primary sm" data-sim>Sim, enviar como pendente</button><button type="button" class="btn secondary sm" data-nao>Não enviar</button></div>';
       painel.querySelector('[data-fechar]').onclick=()=>{painel.hidden=true;};
       painel.querySelector('[data-copia]').onclick=baixarCopiaEscalaLocal;
       document.body.appendChild(painel);
@@ -10601,6 +10601,19 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     painel.querySelector('[data-msg]').textContent=texto;
     painel.querySelector('[data-fechar]').style.display=terminou?'':'none';
     painel.querySelector('[data-copia]').style.display=oferecerCopia?'':'none';
+    for(const qual of ['sim','nao'])painel.querySelector('[data-'+qual+']').style.display='none';
+    return painel;
+  }
+  function perguntarEnvioPendente(etapa){
+    const painel=mostrarEtapaNuvem(etapa,'O cadastro da filial não reconheceu todas as matrículas. Quer salvar na nuvem como pendente?',false,true);
+    return new Promise(resolve=>{
+      for(const [qual,sim] of [['sim',true],['nao',false]]){
+        const b=painel.querySelector('[data-'+qual+']');
+        b.style.display='';
+        b.onclick=()=>resolve(sim);
+      }
+      painel.querySelector('[data-nao]').focus();
+    });
   }
   const assinaturaEnvio=p=>JSON.stringify([p.config,p.equipe,p.planejamento,p.resultado]);
   async function exportarProjeto(){
@@ -10622,7 +10635,17 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       if(!atual()){parar(etapa,'A escala ou a planilha mudou. Salve novamente para conferir a versão atual.');return;}
       if(!liberado){
         sync.desligarAutomaticoFPRE();sync.usarFilialLocalFPRE(origem.filial);
-        parar(etapa,revisaoFPRE?'Cadastro a conferir com o RH. Nenhuma escala foi enviada.':'Não foi possível liberar o salvamento. Nenhuma escala foi enviada.');
+        if(!revisaoFPRE){parar(etapa,'Não foi possível liberar o salvamento. Nenhuma escala foi enviada.');return;}
+        const p=montarProjeto(),assinatura=assinaturaEnvio(p);
+        if(!await perguntarEnvioPendente(etapa)){parar(etapa,'Cadastro a conferir com o RH. Nenhuma escala foi enviada.');return;}
+        const segueAtual=()=>atual()&&assinaturaEnvio(montarProjeto())===assinatura;
+        if(!segueAtual()){parar(etapa,'A escala ou a planilha mudou. Salve novamente para conferir a versão atual.');return;}
+        p.config.filialFPRE=origem.filial;
+        informar(3,'Enviando como pendente e aguardando a confirmação da nuvem…');
+        const recibo=await sync.salvarPendenciaFPRE(origem,p);
+        if(!segueAtual()){parar(3,'A escala mudou durante o envio. A resposta não confirma a versão atual.');return;}
+        if(!recibo){parar(3,'A nuvem não confirmou o envio pendente. Confira a autorização e a planilha da filial ou baixe uma cópia.');return;}
+        salvandoManual=false;mostrarEtapaNuvem(4,'Salvo na nuvem com divergência. Pendente de conferência pelo RH.',true,true);
         return;
       }
       const p=montarProjeto(),assinatura=assinaturaEnvio(p);
@@ -19852,6 +19875,18 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     }catch(e){return {status:'indisponivel'};}
   }
 
+  async function salvarPendenciaFPRE(origem,payload){
+    if(!origem||ST.importacao!==origem||!navigator.onLine)return null;
+    try{
+      const c=await carregarSupa();
+      if(ST.importacao!==origem)return null;
+      const {data,error}=await c.rpc('salvar_pendencia_setores',{
+        p_filial:origem.filial,p_matriculas:origem.matriculas,p_payload:payload,p_confirmado:true
+      });
+      return !error&&data?.status==='pendente'&&data.id&&ST.importacao===origem?data.id:null;
+    }catch(e){return null;}
+  }
+
   // ---- fila offline: chave local = app|setor|ano-mes (sem loja, p/ gravar antes do login) ----
   const filaNestaAba=new Map(), removidosNestaAba=new Map(), recibosManuais=new Map();
   let ultimoItemFila=0;
@@ -19960,7 +19995,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
                     p_ano:it.ano, p_mes:it.mes, p_payload:it.payload, p_versao:it.versao, p_device:it.device })
             .then(function(r){
               if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
-              if(!['criado','atualizado'].includes(r.data?.status))return {enviados,erro:'sem-recibo'};
+              if(!['criado','atualizado','sem-mudanca'].includes(r.data?.status))return {enviados,erro:'sem-recibo'};
               const manual=recibosManuais.get(it.at);
               if(manual)manual.ok=true;
               filaDel(k,it.at);
@@ -20172,7 +20207,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(!navigator.onLine||!lsGet('escala-setores-codigo-auth'))return null;
     try{const c=await carregarSupa(),{data}=await c.auth.getSession();return data?.session?.access_token||null;}catch(e){return null;}
   }
-  window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, ligarAutomaticoFPRE, desligarAutomaticoFPRE, liberarAutomaticoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
+  window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, ligarAutomaticoFPRE, desligarAutomaticoFPRE, liberarAutomaticoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, salvarPendenciaFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
   window.escalaSync.tokenGabriel = tokenGabriel;   // V381
 })();
