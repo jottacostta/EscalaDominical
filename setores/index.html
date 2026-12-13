@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V396</title>
+<title>Escala de Setores — V397</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V397 [ChatGPT] — EDITAR EQUIPE ABRE SEM SIMULAR FOLGAS: o cálculo começa só ao clicar em Sugerir folgas; editar a equipe descarta sugestões antigas.
 V396 [ChatGPT] — NOMES POR CARGO NA TABELA MENSAL: no Resumo e na impressão, agrupa por cargo e mostra nomes de A a Z em cada grupo, sem trocar horários ou folgas.
 V391 [ChatGPT] — OTIMIZAR FOLGAS: refaz apenas as folgas automáticas quando melhora a cobertura, mantém domingos e feriados e retira a tabela desatualizada ao salvar mudanças nas folgas fixas.
 V388 [ChatGPT] — AJUSTES DO SETORES: PDF ocupa a largura do A4, DSR fica explícito no feriado e Manual/Misto geram com avisos sem teto de quantidade. No Misto, escolha os domingos sem complemento. Horário ausente usa a opção mais próxima permitida para o domingo.
@@ -3221,7 +3222,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V396 · Nomes por cargo</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V397 · Editor mais rápido</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3286,7 +3287,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
         </div>
         <button type="button" class="btn secondary sm" id="btnSugerirFolgasEditor">🤖 Sugerir folgas</button><button type="button" class="btn secondary sm" id="btnAplicarTodasFolgasEditor" style="display:none">✅ Aplicar todas</button>
       </div>
-      <div id="sugestaoFolgaEditorResumo" class="folga-sugestao-resumo"></div>
+      <div id="sugestaoFolgaEditorResumo" class="folga-sugestao-resumo" role="status">Clique em “Sugerir folgas” para calcular.</div>
       <div id="sugestaoFolgaEditorLista" class="folga-sugestao-lista"></div>
     </div>
     <div class="actions">
@@ -3996,10 +3997,7 @@ function retirarFolgasFixasEditor(){
   if(!campos.length){window.showToast('Não há folgas fixas para retirar neste setor.','info');return false;}
   if(!window.confirm('Retirar as duas folgas fixas da equipe de '+area+'? Depois, clique em “Salvar equipe” para confirmar.'))return false;
   campos.forEach(sel=>{sel.value='';});
-  sugestaoFolgasEditorAplicada=false;
-  ultimaSugestaoFolgasEditor=null;
-  const aplicar=$('btnAplicarTodasFolgasEditor');if(aplicar)aplicar.style.display='none';
-  renderSugestaoFolgasEditor();
+  limparSugestaoFolgasEditor();
   const status=$('equipeEditorStatus');
   status.className='alert info';
   status.textContent='Folgas fixas retiradas dos campos. Clique em “Salvar equipe” e gere a escala de novo para o motor escolher.';
@@ -4429,10 +4427,20 @@ function sugestaoFolgasEditor(){
   return retorno;
 }
 
+// V397: a edição nunca depende do cálculo opcional de folgas fixas.
+function limparSugestaoFolgasEditor(){
+  sugestaoFolgasEditorAplicada=false;
+  ultimaSugestaoFolgasEditor=null;
+  $('btnAplicarTodasFolgasEditor').style.display='none';
+  $('sugestaoFolgaEditorLista').replaceChildren();
+  $('sugestaoFolgaEditorResumo').textContent='Clique em “Sugerir folgas” para calcular.';
+}
+
 function renderSugestaoFolgasEditor(){
   const box=$('sugestaoFolgaEditor'),resumo=$('sugestaoFolgaEditorResumo'),lista=$('sugestaoFolgaEditorLista');
   if(!box||!resumo||!lista)return;
   const r=sugestaoFolgasEditor(), {resultado,nomes,diasPermitidosEditor,elegiveis,modo,distDia,distTurno}=r;
+  ultimaSugestaoFolgasEditor=r;
   const simExibicao=sugestaoFolgasEditorAplicada ? (r.simulacaoAtual||r.simulacao) : (r.simulacao||r.simulacaoAtual);
   const distDiaExibicao={};
   const distTurnoExibicao={};
@@ -4501,7 +4509,8 @@ function renderSugestaoFolgasEditor(){
 }
 
 function aplicarTodasSugestoesFolgasEditor(){
-  const r=ultimaSugestaoFolgasEditor || sugestaoFolgasEditor();
+  const r=ultimaSugestaoFolgasEditor;
+  if(!r)return;
   const {resultado=[],nomes=[]}=r;
   const alterados=resultado.filter(x=>x.mudou);
   if(!alterados.length){
@@ -4527,13 +4536,13 @@ function abrirEditorEquipe(){
     ? 'Edite <b>matrícula, nome, horário, cargo, turno, setor, subsetor, folga, situação e aptidão para domingo</b>.'
     : 'Cadastre a equipe abaixo.';
   renderEditorRows();
-  renderSugestaoFolgasEditor();
+  limparSugestaoFolgasEditor();
   $('equipeEditor').scrollIntoView({behavior:'smooth',block:'start'});
   const btnS=$('btnSugerirFolgasEditor');
   const btnA=$('btnAplicarTodasFolgasEditor');
   if(btnS && !btnS.dataset.bound){
     btnS.dataset.bound='1';
-    btnS.onclick=()=>{ sugestaoFolgasEditorAplicada=false; renderSugestaoFolgasEditor(); if(btnA)btnA.style.display='inline-flex'; };
+    btnS.onclick=()=>{ sugestaoFolgasEditorAplicada=false; renderSugestaoFolgasEditor(); if(btnA)btnA.style.display=ultimaSugestaoFolgasEditor?.resultado.some(x=>x.mudou)?'inline-flex':'none'; };
   }
   if(btnA && !btnA.dataset.bound){
     btnA.dataset.bound='1';
@@ -4571,15 +4580,13 @@ function renderEditorRows(rows){
   </div>`).join('');
   area.innerHTML=h||'<div class="editor-empty">Nenhum funcionário cadastrado.</div>';
   area.querySelectorAll('.editor-row').forEach(row=>{
-    row.querySelector('.ed-setor')?.addEventListener('change',()=>{ atualizarSubsetorEditor(row); renderSugestaoFolgasEditor(); });
-    row.querySelector('.ed-folga')?.addEventListener('change',()=>renderSugestaoFolgasEditor());
-    row.querySelector('.ed-apto-dom')?.addEventListener('change',()=>renderSugestaoFolgasEditor());
+    row.querySelector('.ed-setor')?.addEventListener('change',()=>atualizarSubsetorEditor(row));
     atualizarSubsetorEditor(row);
   });
   area.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{
     btn.closest('.editor-row').remove();
     if(!area.querySelector('.editor-row')) area.innerHTML='<div class="editor-empty">Nenhum funcionário cadastrado. Use “Adicionar funcionário”.</div>';
-    renderSugestaoFolgasEditor();
+    limparSugestaoFolgasEditor();
   });
   if(window.V45 && typeof window.v45UpgradeEditor === 'function') setTimeout(window.v45UpgradeEditor, 20);
 }
@@ -4782,6 +4789,7 @@ $('btnRetirarFolgasFixas').onclick=retirarFolgasFixasEditor;
 $('btnSalvarEquipe').onclick=salvarEquipeEditor;
 $('btnGerarEquipeTxt').onclick=gerarEquipeTxtDownload;
 $('btnAdicionarFuncionario').onclick=()=>{
+  limparSugestaoFolgasEditor();
   const area=$('equipeEditorRows');
   if(area.querySelector('.editor-empty')) area.innerHTML='';
   const div=document.createElement('div');
@@ -4790,10 +4798,13 @@ $('btnAdicionarFuncionario').onclick=()=>{
   area.appendChild(div);
   div.querySelector('.ed-setor')?.addEventListener('change',()=>atualizarSubsetorEditor(div));
   atualizarSubsetorEditor(div);
-  div.querySelector('.remove').onclick=()=>{div.remove();if(!area.querySelector('.editor-row')) area.innerHTML='<div class="editor-empty">Nenhum funcionário cadastrado.</div>';};
+  div.querySelector('.remove').onclick=()=>{div.remove();limparSugestaoFolgasEditor();if(!area.querySelector('.editor-row')) area.innerHTML='<div class="editor-empty">Nenhum funcionário cadastrado.</div>';};
   div.querySelector('.ed-nome').focus();
   if(window.V45 && typeof window.v45UpgradeEditor === 'function') setTimeout(window.v45UpgradeEditor, 20);
 };
+for(const evento of ['input','change']){
+  $('equipeEditorRows').addEventListener(evento,()=>{if(ultimaSugestaoFolgasEditor)limparSugestaoFolgasEditor();});
+}
 $('btnEditarEquipe').onclick=abrirEditorEquipe;
 $('arquivoTxt').onchange=e=>{
   const f=e.target.files?.[0];
@@ -10084,7 +10095,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         if(wrap) wrap.style.display = normalizeStr(setorSel.value) === 'mercearia' ? 'block' : 'none';
       });
       fields.querySelector('.emp-remove')?.addEventListener('click', () => {
-        if(confirm('Remover este funcionário da equipe?')) row.remove();
+        if(confirm('Remover este funcionário da equipe?')){row.remove();limparSugestaoFolgasEditor();}
       });
     });
   }
