@@ -61,3 +61,46 @@ test('Setores: retirar folgas invalida a tabela antiga e Otimizar preserva a esc
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
+
+test('Setores: reimportar a FPRE815 sem remover pessoas não converte descanso automático em terça fixa',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();
+  p.setDefaultTimeout(10000);
+  await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+  await p.waitForTimeout(1800);
+  await p.locator('#comeceFechar:visible').click({timeout:1800}).catch(()=>{});
+  await p.locator('[data-home-setor="Padaria"]').evaluate(el=>el.click());
+  await p.locator('.is-abrir:visible').first().evaluate(el=>el.click());
+  const dados=await p.evaluate(async()=>{
+   const cab='Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo;SetorEmprestimo;SegundaFolgaFixa';
+   const mk=(i,dia='')=>[500+i,'Teste '+i,i%2?'06:00-14:20':'14:00-22:20','Padeiro',i%2?'Abertura':'Fechamento','Padaria','',dia,'A','','','','1','',''].join(';');
+   parseEquipe([cab,...Array.from({length:14},(_,i)=>mk(i,i===0?'TER':''))].join('\n'));
+   const erp=window.v152ImportarERP;
+   const an=erp.analisar([{A:'FPRE815.COL - 09/12/2026 - 09:41:51'},
+    {A:'01.02.03 , TESTE, FL 05 - GERENCIA, PADARIA'},
+    {A:'600',B:'Pessoa teste',H:'06:00-14:20',I:'Trabalhando',J:'Padeiro'}]);
+   await erp.conferirFPRE(an,erp.iniciarLeituraFPRE());
+   erp.abrirPrevia(an,'FPRE815.xlsx');
+   $('erpOpSaidas').checked=false;
+   $('erpAplicar').click();
+   $('mes').value='11';$('ano').value='2026';gerarSetoresCore();
+   const plano=motor5x2.plano();
+   return {pendentes:equipe.filter(f=>f.folgaPendente).length,total:equipe.length,
+    fixa:equipe.find(f=>f.matricula==='500')?.folgaPendente,
+    listasAutomaticas:$('equipeLista').textContent.match(/FOLGAS AUTOMÁTICAS/g)?.length||0,
+    politica:escalaMotor.motorParaData('2026-12-08'),auditoria:motor5x2.estado().auditoria,
+    terca:[8,15,22,29].map(d=>equipe.filter((_,i)=>statusDiaSet(i,new Date(2026,11,d),11,2026,ultimaEscala?.bal)!=='trab').length),
+    folgasAutomaticas:plano?.pessoas?.[1]?.folgas};
+  });
+  assert.equal(dados.total,15);
+  assert.equal(dados.pendentes,14,'é preciso conservar o automático após a atualização da planilha');
+  assert.equal(dados.listasAutomaticas,14,'cadastro não exibe terça nos funcionários sem folga fixa');
+  assert.equal(dados.fixa,false,'terça escolhida de verdade continua fixa');
+  assert.equal(dados.politica,'5x2');
+  assert.equal(dados.auditoria?.ok,true,JSON.stringify(dados.auditoria?.erros));
+  assert.ok(dados.terca.every(n=>n<dados.total/2),JSON.stringify(dados.terca));
+  assert.ok(dados.folgasAutomaticas.some(d=>new Date(d+'T12:00:00').getDay()!==2));
+ }finally{await b.close();}
+});

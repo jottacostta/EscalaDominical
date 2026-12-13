@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V391</title>
+<title>Escala de Setores — V395</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V395 [ChatGPT] — FOLGAS AUTOMÁTICAS SEM TERÇA PADRÃO: preserva a ausência de folga fixa ao atualizar ou restaurar o quadro, sem copiar folgas fixas históricas sobre o quadro atual. O Setores usa só o 5×2.
 V391 [ChatGPT] — OTIMIZAR FOLGAS: refaz apenas as folgas automáticas quando melhora a cobertura, mantém domingos e feriados e retira a tabela desatualizada ao salvar mudanças nas folgas fixas.
 V388 [ChatGPT] — AJUSTES DO SETORES: PDF ocupa a largura do A4, DSR fica explícito no feriado e Manual/Misto geram com avisos sem teto de quantidade. No Misto, escolha os domingos sem complemento. Horário ausente usa a opção mais próxima permitida para o domingo.
 V387 [ChatGPT] — MISTO SEM COMPLEMENTO POR DOMINGO: a opção “Não completar este domingo” mantém só as pessoas escolhidas nesse dia e vai para o histórico. No Manual e no Misto, a quantidade é meta, não teto para a seleção. O balanço não muda.
@@ -3220,7 +3221,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V391 · Otimizar folgas</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V395 · Folgas automáticas</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3898,7 +3899,7 @@ $('setorSelecionado').onchange=()=>{
 };
 
 function renderEquipe(){
-  $('equipeLista').innerHTML=equipe.map(f=>{ const naoApto=estaNaoAptoDomingo(f); return `<div class="person ${String(f.situacao||'A').toUpperCase()==='EP'?'emprestado-origem':''}"><div class="person-info"><b>${htmlEsc(String(f.nome||'').toUpperCase())}</b><small>${htmlEsc(String(f.cargo||'').toUpperCase())} • ${htmlEsc(String(f.setor||'').toUpperCase())}${f.subsetor?' • '+htmlEsc(String(f.subsetor).toUpperCase()):''} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}${f.horario?' • '+htmlEsc(String(f.horario).trim()):''} • FOLGA ${nomeDiaFolga(f.folgaFixa)} • SIT. ${htmlEsc(String(f.situacao||'A').toUpperCase())}${f.emprestadoDe?' • EMPRESTADO DE '+htmlEsc(String(f.emprestadoDe).toUpperCase()):''}${f.emprestadoPara?' • EMPRESTADO PARA '+htmlEsc(String(f.emprestadoPara).toUpperCase()):''}</small></div><label class="apto-toggle"><input type="checkbox" class="chk-apto-dom" data-aptidao-id="${htmlEsc(chaveFuncionario(f))}" ${naoApto?'checked':''}> NÃO APTO</label></div>`; }).join('');
+  $('equipeLista').innerHTML=equipe.map(f=>{ const naoApto=estaNaoAptoDomingo(f); return `<div class="person ${String(f.situacao||'A').toUpperCase()==='EP'?'emprestado-origem':''}"><div class="person-info"><b>${htmlEsc(String(f.nome||'').toUpperCase())}</b><small>${htmlEsc(String(f.cargo||'').toUpperCase())} • ${htmlEsc(String(f.setor||'').toUpperCase())}${f.subsetor?' • '+htmlEsc(String(f.subsetor).toUpperCase()):''} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}${f.horario?' • '+htmlEsc(String(f.horario).trim()):''} • ${diaFixoDoCadastro(f)===null?'FOLGAS AUTOMÁTICAS':'FOLGA FIXA '+textoFolgaDoCadastro(f)} • SIT. ${htmlEsc(String(f.situacao||'A').toUpperCase())}${f.emprestadoDe?' • EMPRESTADO DE '+htmlEsc(String(f.emprestadoDe).toUpperCase()):''}${f.emprestadoPara?' • EMPRESTADO PARA '+htmlEsc(String(f.emprestadoPara).toUpperCase()):''}</small></div><label class="apto-toggle"><input type="checkbox" class="chk-apto-dom" data-aptidao-id="${htmlEsc(chaveFuncionario(f))}" ${naoApto?'checked':''}> NÃO APTO</label></div>`; }).join('');
   $('equipeLista').querySelectorAll('.chk-apto-dom').forEach(ch=>ch.onchange=()=>{
     aptitudeTouched=true;
     const aptidaoId=String(ch.dataset.aptidaoId||'');
@@ -3957,6 +3958,9 @@ function normalizarFolgaFixa(valor, padrao=2){
   const mapa={dom:0,domingo:0,seg:1,segunda:1,ter:2,terca:2,terça:2,qua:3,quarta:3,qui:4,quinta:4,sex:5,sexta:5,sab:6,sáb:6,sabado:6,sábado:6};
   return Object.prototype.hasOwnProperty.call(mapa,chave) ? mapa[chave] : padrao;
 }
+// Valores transitórios de cadastros antigos nunca viram escolha manual ao reimportar.
+const diaFixoDoCadastro=f=>!f||f.folgaPendente?null:normalizarFolgaFixa(f.folgaFixa,null);
+const textoFolgaDoCadastro=f=>{const dia=diaFixoDoCadastro(f);return dia===null?'':['DOM','SEG','TER','QUA','QUI','SEX','SÁB'][dia];};
 const nomeDiaFolga=v=>['DOM','SEG','TER','QUA','QUI','SEX','SÁB'][normalizarFolgaFixa(v)]||'—';
 
 function editorSetor(valor){
@@ -10432,9 +10436,8 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         if(typeof snap.feriadosExtras==='string' && $('feriadosExtras') && !$('feriadosExtras').value) $('feriadosExtras').value=snap.feriadosExtras;
         // Equipe da última sessão (somente no navegador, quando nada foi carregado).
         if(!(window.Android && typeof Android.lerEquipe==='function') && !todasEquipes.length && Array.isArray(snap.equipe) && snap.equipe.length){
-          const dn=['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
           const limpa=v=>String(v??'').replace(/[;\r\n]/g,' ').trim();
-          const linhas=snap.equipe.map(f=>[f.matricula,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor,f.folgaPendente?'AUTO':dn[Number(f.folgaFixa)]||'TER',f.situacao||'A',f.statusErp,f.situacaoDetalhe,f.admissao,f.aptoDomingo===false?'0':'',f.setorEmprestimo,f.folgaFixaExtra??''].map(limpa).join(';'));   // V239: 14 colunas (admissão e ERP)
+          const linhas=snap.equipe.map(f=>[f.matricula,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor,textoFolgaDoCadastro(f),f.situacao||'A',f.statusErp,f.situacaoDetalhe,f.admissao,f.aptoDomingo===false?'0':'',f.setorEmprestimo,f.folgaFixaExtra??''].map(limpa).join(';'));   // V239: 14 colunas (admissão e ERP)
           const setorSel=$('setorSelecionado')?.value;
           if(parseEquipe('Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo;SetorEmprestimo\n'+linhas.join('\n'))!==false){
             if(setorSel && $('setorSelecionado')) $('setorSelecionado').value=setorSel;
@@ -11123,8 +11126,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const pendentes=new Set(), inaptos=new Set(); let nSegSab=0;
     // 1) quem já estava no app e continua no relatório; 2) novos; 3) quem saiu mas você quis manter
     an.pessoas.forEach(p=>{
-      const f=porMat.get(p.mat); let folga=null;
-      if(f&&f.folgaFixa!=null&&!f.folgaPendente) folga=Number(f.folgaFixa);   // V221: folga já definida (à mão ou antes) é mantida
+      const f=porMat.get(p.mat); let folga=diaFixoDoCadastro(f);   // V221: folga já definida (à mão ou antes) é mantida
       if(p.folgaOrigem==='erp'&&folga==null) folga=p.folga;
       else if(folga==null&&op.segSab&&p.folgaOrigem==='inferida'&&p.folga!==0){ folga=p.folga; nSegSab++; }
       if(folga===0&&!p.bloqueioDomingo&&!window.v222DomManual?.temMat(p.mat)) folga=null;   // V221/V222: domingo do ERP vira “a definir”; o escolhido à mão fica
@@ -11137,7 +11139,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       linhas.push([p.mat,p.nome,p.horario||(f&&f.horario)||'',p.cargo,turnoERP,p.setorApp,subsetorERP,folga==null?'':DIAS[folga],sit,statusERP,detalheERP,admERP,aptoERP?'1':'0'].map(lim).join(';'));
     });
     atual.forEach(f=>{ const mat=String(f.matricula||'').trim(); if(!mat||an.pessoas.some(p=>p.mat===mat)||saem.has(mat)) return;
-      linhas.push([mat,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor||'',DIAS[Number(f.folgaFixa)]||'ter',f.situacao||'A',f.statusErp||'',f.situacaoDetalhe||'',f.admissao||'',f.aptoDomingo===false?'0':'1'].map(lim).join(';')); });
+      linhas.push([mat,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor||'',textoFolgaDoCadastro(f),f.situacao||'A',f.statusErp||'',f.situacaoDetalhe||'',f.admissao||'',f.aptoDomingo===false?'0':'1'].map(lim).join(';')); });
     // a lista de pessoas muda: o que depende da posição na lista é refeito
     if(typeof ultimaEscala!=='undefined'&&ultimaEscala){
       trabalhoDomingo={}; trabalhoFeriado={}; descansosDomingo={}; folgasCompensatorias={}; sugestoesFolgasFeriado={}; ultimaEscala=null; grupos=[];
@@ -11169,7 +11171,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const el=$$('erpPendentes'); if(!el) return;
     const todos=(Array.isArray(todasEquipes)?todasEquipes:[]).filter(f=>f.folgaPendente), daArea=(Array.isArray(equipe)?equipe:[]).filter(f=>f.folgaPendente);
     if(!todos.length){ el.style.display='none'; return; }
-    const txt=`⚠️ ${daArea.length?daArea.length+' pessoa(s) deste setor':'Nenhuma pessoa deste setor'} com <b>folga fixa a definir</b> (provisória: Terça). Total no quadro: ${todos.length}. <button type="button" class="btn secondary sm" id="btnPendentesFolga">Definir agora</button>`;
+    const txt=`⚠️ ${daArea.length?daArea.length+' pessoa(s) deste setor':'Nenhuma pessoa deste setor'} com <b>folga fixa a definir</b> (Gabriel distribui se você não escolher). Total no quadro: ${todos.length}. <button type="button" class="btn secondary sm" id="btnPendentesFolga">Definir agora</button>`;
     if(el.dataset.h!==txt){ el.dataset.h=txt; el.innerHTML=txt; $$('btnPendentesFolga').onclick=abrirPendentes; }
     el.style.display='block';
   }
@@ -11180,7 +11182,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const porSetor={}; todos.forEach(f=>{ (porSetor[f.setor||'Outros']=porSetor[f.setor||'Outros']||[]).push(f); });
     const atualSetor=($$('setorSelecionado')?.value||'');
     const opts=`<option value="">— escolher —</option>${DIAS_LONGO.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}`;
-    m.innerHTML=`<div class="erp-box"><h3>📅 Folga fixa a definir</h3><p class="erp-sub">O relatório do ERP não traz a folga fixa. Escolha o dia de cada pessoa (ou aplique o mesmo dia ao setor inteiro). Quem ainda não tiver dia fica provisoriamente na Terça.</p>
+    m.innerHTML=`<div class="erp-box"><h3>📅 Folga fixa a definir</h3><p class="erp-sub">O relatório do ERP não traz a folga fixa. Escolha o dia de cada pessoa (ou aplique o mesmo dia ao setor inteiro). Quem não tiver dia fixo terá as folgas distribuídas pelo 5×2.</p>
       ${Object.entries(porSetor).sort((a,b)=>a[0].localeCompare(b[0])).map(([setorNome,l],k)=>`<details ${grupoDoSetor(atualSetor)&&grupoDoSetor(atualSetor).inclui.some(x=>norm(x)===norm(setorNome))?'open':''}><summary>${esc(setorNome)} (${l.length})</summary>
         <div style="margin:8px 0">Mesmo dia para todos do setor: <select data-todos="${k}">${opts}</select></div>
         <div class="erp-lista" style="max-height:300px">${l.map(f=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0"><span>${esc(f.nome)} <small style="color:var(--muted)">${esc(f.cargo)}</small></span><select data-mat="${esc(f.matricula)}">${opts}</select></div>`).join('')}</div></details>`).join('')}
@@ -11278,7 +11280,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const lim=v=>String(v==null?'':v).replace(/[;\r\n]+/g,' ').trim();
     const canon=Array.isArray(lista)?lista.map(canonizarLinhaQuadro):[];
     const linhas=['Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo'];
-    canon.forEach(r=>linhas.push([r[0],r[1],r[2],r[3],r[4],r[5],r[6],DIAS[r[7]]||'ter',r[8],r[9]||'',r[10]||'',r[11]||'',r[12]===0?'0':'1'].map(lim).join(';')));
+    canon.forEach(r=>linhas.push([r[0],r[1],r[2],r[3],r[4],r[5],r[6],Number(r[13])===1?'':textoFolgaDoCadastro({folgaFixa:r[7]}),r[8],r[9]||'',r[10]||'',r[11]||'',r[12]===0?'0':'1'].map(lim).join(';')));
     if(parseEquipe(linhas.join('\n'))===false) throw new Error('quadro salvo recusado pelo app');
     const por=new Map(canon.map(r=>[String(r[0]).trim(),r]));
     todasEquipes.forEach(f=>{
@@ -13665,7 +13667,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         if(!f.admissao&&o.admissao){ f.admissao=o.admissao; n++; }
         if(!f.situacaoDetalhe&&o.situacaoDetalhe&&String(f.situacao||'A').toUpperCase()!=='A'){ f.situacaoDetalhe=o.situacaoDetalhe; n++; }
         if(!f.statusErp&&o.statusErp){ f.statusErp=o.statusErp; }
-        if(f.folgaPendente&&o.folgaPendente===false&&o.folgaFixa!=null&&Number(o.folgaFixa)!==0){ f.folgaFixa=Number(o.folgaFixa); f.folgaPendente=false; n++; } });   // V221
+        }); // O histórico complementa outros dados, mas não transforma a folga automática do quadro atual em fixa.
       return n?'completou':'';
     }
     todasEquipes=clone(L.quadro);
@@ -17707,9 +17709,7 @@ function domingosQuantidadeForaDoSugerido(){
 (function(){
   'use strict';
   /* ═════ V286/V190 — ⚙️ DOIS MOTORES POR DATA ═════
-     O motor 6×1 antigo permanece intacto. Esta camada só decide qual motor
-     deve ser usado em cada data e mostra o plano na área Configurações.
-     01–13/12/2026 = 6×1; 14/12/2026 em diante = 5×2.
+     Setores usa o 5×2 para toda geração, inclusive ao recalcular meses anteriores.
      No app de Encarregados, domingo continua sendo uma política 2×1 separada.
   */
   const APP=(window.v265Chat&&window.v265Chat.interno&&window.v265Chat.interno.APP)||'';
@@ -18471,7 +18471,7 @@ function domingosQuantidadeForaDoSugerido(){
           if(!dt){add(`${f?.nome||'Pessoa '+(i+1)}: data de folga inválida na semana de ${inicio}.`);return;}
           if(unicas.has(s))add(`${f?.nome||'Pessoa '+(i+1)}: folga repetida em ${s}.`);unicas.add(s);
           if(!sem.some(d=>dataKey(d)===s))add(`${f?.nome||'Pessoa '+(i+1)}: folga ${s} está fora da semana ${inicio}.`);
-          if(!dataGerenciada(dt)||dt.getDay()===0)add(`${f?.nome||'Pessoa '+(i+1)}: folga 5×2 inválida em ${s}; domingo e período anterior ao corte ficam na política antiga.`);
+          if(!dataGerenciada(dt)||dt.getDay()===0)add(`${f?.nome||'Pessoa '+(i+1)}: folga 5×2 inválida em ${s}; domingo segue a seleção dominical.`);
           if(feriadoTrabalhado(i,dt))add(`${f?.nome||'Pessoa '+(i+1)}: DSR não pode ser contado no feriado trabalhado em ${s}.`);
           if(!Array.isArray(wk.designadas)||!wk.designadas.includes(s))add(`${f?.nome||'Pessoa '+(i+1)}: folga ${s} não está marcada como designada.`);
           const anterior=new Date(dt);anterior.setDate(anterior.getDate()-1);
@@ -18532,7 +18532,7 @@ function domingosQuantidadeForaDoSugerido(){
     let box=document.getElementById(PREFIX+'Motor5x2Config');
     if(!box){box=document.createElement('div');box.id=PREFIX+'Motor5x2Config';box.style.cssText='margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)';card.appendChild(box);}
     const a=extra||planoAtual?.auditoria||ultimaAuditoria;
-    let texto=geracaoPendente?'⚠️ Você mudou a opção. Gere a escala novamente antes de conferir ou guardar.':(mesTem5x2()?(a?.erros?.length?`⚠️ O plano foi recusado: ${a.erros.length} aviso(s) para revisar.`:(planoAtual?.compensacoes6x3?.length?'✅ Escala pronta com compensação 6+3.':planoAtual?'✅ Plano 5×2 pronto: 2 descansos por semana (o domingo de folga conta como 1).':'Depois de tocar em “Gerar escala”, o app monta 2 descansos por semana (o domingo de folga conta como 1), em dias separados quando possível.')):'O motor 6×1 continua valendo até 13/12/2026.');
+    let texto=geracaoPendente?'⚠️ Você mudou a opção. Gere a escala novamente antes de conferir ou guardar.':(mesTem5x2()?(a?.erros?.length?`⚠️ O plano foi recusado: ${a.erros.length} aviso(s) para revisar.`:(planoAtual?.compensacoes6x3?.length?'✅ Escala pronta com compensação 6+3.':planoAtual?'✅ Plano 5×2 pronto: 2 descansos por semana (o domingo de folga conta como 1).':'Depois de tocar em “Gerar escala”, o app monta 2 descansos por semana (o domingo de folga conta como 1), em dias separados quando possível.')):'O Setores usa somente o motor 5×2.');
     if(a?.erros?.length&&!geracaoPendente)texto=`⚠️ O plano foi recusado: ${a.erros.slice(0,2).join(' · ')}`;
     box.innerHTML=`<b>📅 Folgas do 5×2</b><br><small>${texto}</small><p style="margin:6px 0;font-size:12px">Em Editar equipe, você pode escolher até duas folgas fixas em dias diferentes. Sem dia fixo, o app distribui as folgas ao longo da semana. Primeiro protege os cargos e os colegas do mesmo turno e horário. Em grupos pequenos, evita duas folgas juntas; se não der, mostra um aviso.</p><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}CctMensal" type="checkbox" aria-label="Permitir 6 dias e 3 folgas" style="width:18px;height:18px;accent-color:var(--brand)"><span>Permitir 6 dias de trabalho e 3 folgas<br><small id="${PREFIX}CctAviso" style="font-weight:400">Marque só se o RH ou a gerência já conferiu o acordo coletivo para esta escala. Depois, gere de novo.</small></span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}FolgaMoavi" type="checkbox" aria-label="Motor de folgas automático estilo Moavi" style="width:18px;height:18px;accent-color:var(--brand)"><span>⚗️ Distribuição de folgas automática (venda forte 28→07) — experimental<br><small style="font-weight:400">Ligada, o motor prioriza as folgas na venda fraca (dias 08 a 27) e mantém a venda forte (28 ao 07) coberta, respeitando a folga fixa. Confira antes de usar na escala real. Ao mudar, gere de novo.</small></span></label>`;
     const alertas=(a?.avisos||[]).filter(m=>/^Cobertura em .*: (?:ninguém de |só \d+ de )/.test(m));
