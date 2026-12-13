@@ -70,3 +70,33 @@ test('PDF Setores: largura útil do A4, até o último dia, sem encolher a fonte
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
 });
+
+test('Resumo: tabela mensal agrupa cargos, ordena nomes A–Z e preserva as escalas',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const p=await b.newPage();
+    const erros=[];
+    p.on('pageerror',e=>erros.push(e.message));
+    await p.route('https://**',r=>r.abort());
+    await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    const r=await p.evaluate(()=>{
+      const pessoas=[['Zélia','Padeiro'],['Zoe','Balconista'],['Álvaro',' PADEIRO '],['Ana','Balconista'],['Bia','Padeiro']];
+      equipe=pessoas.map(([nome,cargo],i)=>({nome,cargo,matricula:String(100+i),setor:'Padaria',situacao:'A',folgaPendente:true}));
+      const antes=equipe.map(f=>f.matricula);
+      ultimaEscala=null;
+      trabalhoDomingo={6:[2,3]};
+      renderTabela(11,2026,27);
+      return {antes,depois:equipe.map(f=>f.matricula),linhas:[...document.querySelectorAll('#tabelaEscala tbody tr')].map(tr=>[
+        tr.cells[0].textContent,tr.cells[1].textContent.trim(),tr.cells[8].textContent==='FOLGA DOM'
+      ])};
+    });
+    assert.deepEqual(r.linhas,[
+      ['ANA','BALCONISTA',false],['ZOE','BALCONISTA',true],
+      ['ÁLVARO','PADEIRO',false],['BIA','PADEIRO',true],['ZÉLIA','PADEIRO',true]
+    ]);
+    assert.deepEqual(r.depois,r.antes);
+    await p.emulateMedia({media:'print'});
+    assert.deepEqual(await p.locator('#tabelaEscala tbody tr td:first-child').allTextContents(),r.linhas.map(l=>l[0]));
+    assert.deepEqual(erros,[]);
+  }finally{await b.close();}
+});
