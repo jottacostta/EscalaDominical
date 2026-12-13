@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V391</title>
+<title>Escala de Setores — V396</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V396 [ChatGPT] — NOMES POR CARGO NA TABELA MENSAL: no Resumo e na impressão, agrupa por cargo e mostra nomes de A a Z em cada grupo, sem trocar horários ou folgas.
 V391 [ChatGPT] — OTIMIZAR FOLGAS: refaz apenas as folgas automáticas quando melhora a cobertura, mantém domingos e feriados e retira a tabela desatualizada ao salvar mudanças nas folgas fixas.
 V388 [ChatGPT] — AJUSTES DO SETORES: PDF ocupa a largura do A4, DSR fica explícito no feriado e Manual/Misto geram com avisos sem teto de quantidade. No Misto, escolha os domingos sem complemento. Horário ausente usa a opção mais próxima permitida para o domingo.
 V387 [ChatGPT] — MISTO SEM COMPLEMENTO POR DOMINGO: a opção “Não completar este domingo” mantém só as pessoas escolhidas nesse dia e vai para o histórico. No Manual e no Misto, a quantidade é meta, não teto para a seleção. O balanço não muda.
@@ -3220,7 +3221,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V391 · Otimizar folgas</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V396 · Nomes por cargo</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -7325,7 +7326,12 @@ function renderTabela(mes,ano,bal){
     h+=`<th ${cl}>${d}<br>${dt.toLocaleDateString('pt-BR',{weekday:'short'}).slice(0,3)}</th>`;
   }
   h+='</tr></thead><tbody>';
-  equipe.forEach((x,i)=>{
+  // V396: ordena apenas a exibição; usa o índice original para horários e folgas.
+  const comparar=new Intl.Collator('pt-BR',{sensitivity:'base'}).compare;
+  const linhas=equipe.map((x,i)=>({
+    x,i,cargo:String(x.cargo||'').trim().replace(/\s+/g,' '),nome:String(x.nome||'').trim()
+  })).sort((a,b)=>comparar(a.cargo,b.cargo)||comparar(a.nome,b.nome)||a.i-b.i);
+  linhas.forEach(({x,i})=>{
     h+=`<tr><td><b>${htmlEsc(String(x.nome||'').toUpperCase())}</b></td><td>${htmlEsc(String(x.cargo||'').toUpperCase())}</td><td>${htmlEsc(String(x.setor||'').toUpperCase())}</td>`;
     for(let d=1;d<=dias;d++){
       let dt=new Date(ano,mes,d),ds=dt.getDay(),status='',cl='t';
