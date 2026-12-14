@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V396</title>
+<title>Escala de Setores — V398</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V398 [ChatGPT] — FOLGAS NO RESUMO: o quadro semanal usa as mesmas folgas e DSR da Tabela mensal, sem reler o cadastro de folgas fixas.
 V396 [ChatGPT] — NOMES POR CARGO NA TABELA MENSAL: no Resumo e na impressão, agrupa por cargo e mostra nomes de A a Z em cada grupo, sem trocar horários ou folgas.
 V391 [ChatGPT] — OTIMIZAR FOLGAS: refaz apenas as folgas automáticas quando melhora a cobertura, mantém domingos e feriados e retira a tabela desatualizada ao salvar mudanças nas folgas fixas.
 V388 [ChatGPT] — AJUSTES DO SETORES: PDF ocupa a largura do A4, DSR fica explícito no feriado e Manual/Misto geram com avisos sem teto de quantidade. No Misto, escolha os domingos sem complemento. Horário ausente usa a opção mais próxima permitida para o domingo.
@@ -1369,6 +1370,11 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .summary-dsr-legend .legend-total{background:#E5E7EB}
 .summary-dsr-list{display:grid;gap:9px}
 .summary-dsr-row{display:grid;grid-template-columns:minmax(105px,.9fr) repeat(5,minmax(42px,1fr));gap:6px;align-items:stretch;padding:9px 8px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.78)}
+.summary-dsr-row.summary-dsr-semana{grid-template-columns:minmax(132px,1fr) repeat(7,minmax(0,1fr))}
+@media(max-width:650px){
+  .summary-dsr-row.summary-dsr-semana{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .summary-dsr-semana .summary-dsr-main{grid-column:1/-1}
+}
 .summary-dsr-main{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0 3px}
 .summary-dsr-date{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--ink);font-weight:900;white-space:nowrap}
 .summary-dsr-date .cal{font-size:17px}
@@ -3221,7 +3227,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V396 · Nomes por cargo</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V398 · Folgas no resumo</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -4674,6 +4680,7 @@ function invalidarResultadoAposEditarFolgas(){
   window.motor5x2?.configurar({});
   if(!ultimaEscala)return;
   ultimaEscala=null; estadoFinalMes={}; descansosDomingo={};
+  $('v45SummaryCard')?.remove();
   for(const id of ['tabelaCard','domingosCard']){
     const el=$(id);if(el)el.style.display='none';
   }
@@ -7316,9 +7323,11 @@ function renderPainelMes(mes,ano,bal){
   el.querySelectorAll('[data-pm-dia]').forEach(b=>b.onclick=()=>{ const d=+b.dataset.pmDia; painelDiaSel=painelDiaSel===d?null:d; renderPainelMes(mes,ano,bal); });
 }
 
+let folgasDaTabelaMensal=null;
 function renderTabela(mes,ano,bal){
   $('tabelaCard').style.display='block';
   const f=feriados(ano,mes),dias=new Date(ano,mes+1,0).getDate();
+  const porDia=Array(dias+1).fill(0);
   let h='<thead><tr><th>FUNCIONÁRIO</th><th>CARGO</th><th>SETOR</th>';
   for(let d=1;d<=dias;d++){
     let dt=new Date(ano,mes,d);
@@ -7345,6 +7354,7 @@ function renderTabela(mes,ano,bal){
       }
       else if(temFolgaCompensatoria(i,dt)){ const ferRef=folgaCompensatoriaDoFeriado(i,dt); status=`Folga F${String(ferRef).padStart(2,'0')}`;cl='folgafer'; }
       else if(ehDescansoAssociado(i,dt)){ status='FOLGA';cl='f'; }
+      if(cl==='f')porDia[d]++;  // V398: só os descansos que a tabela realmente mostra.
       const horasPdf=String(status).match(/^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})$/); // V384: separa os horários só no papel
       const atalhoPdf={'FOLGA':'F','FOLGA DOM':'F&#10;DOM','FOLGA FER.':'F&#10;FER','TRAB. FER.':'TRAB.&#10;FER.','BALANÇO':'BAL.'}[status];
       const compPdf=String(status).match(/^Folga (F\d{2})$/);
@@ -7354,6 +7364,13 @@ function renderTabela(mes,ano,bal){
     h+='</tr>';
   });
   $('tabelaEscala').innerHTML=h+'</tbody>';
+  if(!window.__simulandoProximoMes){
+    const leitura={mes,ano,porDia};
+    folgasDaTabelaMensal=leitura;
+    queueMicrotask(()=>{
+      if(folgasDaTabelaMensal===leitura)window.v45EnsureResultSummary?.();
+    });
+  }
   if(!window.__simulandoProximoMes&&ultimaEscala&&ultimaEscala.mes===mes&&ultimaEscala.ano===ano&&Array.isArray(ultimaEscala.doms)) renderDomingos(ultimaEscala.doms,ultimaEscala.bal);
   try{ renderPainelMes(mes,ano,bal); }catch(e){ console.error('Painel do mês:',e); }
 }
@@ -10134,7 +10151,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       setTimeout(() => {
         try{
           coreGenerate();
-          ensureResultSummary();
+          if(!window.ultimaEscala)document.getElementById('v45SummaryCard')?.remove();
           window.v280Lideranca?.sincronizar?.();
           persist();
           if(!opcoes?.v280IgnorarAviso) window.v280Lideranca?.posGeracao?.();
@@ -10158,67 +10175,36 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     }
   }
 
-  function distribuicaoDsrDoDomingo(d){
-    const cont={1:0,2:0,3:0,4:0,5:0,6:0};
-    const selecionados=[...new Set((window.trabalhoDomingo?.[d]||[]).map(Number))];
-    const porPessoa=new Map();
-
-    // O gráfico representa o DSR efetivamente associado àquele domingo.
-    // Um funcionário conta UMA vez, mesmo quando possui DSR anterior e posterior.
-    Object.entries(descansosDomingo||{}).forEach(([k,arr])=>{
-      if(!Array.isArray(arr)) return;
-      const dt=new Date(`${k}T12:00:00`);
-      if(Number.isNaN(dt.getTime()) || dt.getDay()===0) return;
-      arr.forEach(x=>{
-        if(Number(x?.origem)!==Number(d)) return;
-        const i=Number(x?.i);
-        if(!selecionados.includes(i) || !equipe[i]) return;
-        if(!porPessoa.has(i)) porPessoa.set(i,new Set());
-        porPessoa.get(i).add(dt.getDay());
-      });
-    });
-
-    // Fallback para situações em que o DSR ainda não foi materializado em
-    // descansosDomingo (por exemplo, uma prévia ou estado restaurado).
-    selecionados.forEach(i=>{
-      if(porPessoa.has(i)) return;
-      const fixa=Number(equipe[i]?.folgaFixa);
-      if(fixa>=1 && fixa<=6) porPessoa.set(i,new Set([fixa]));
-    });
-
-    porPessoa.forEach(dias=>dias.forEach(dia=>{ if(cont[dia]!==undefined) cont[dia]++; }));
-    return {cont, total:porPessoa.size};
-  }
-
-  function montarDistribuicaoDsrHtml(doms,alvo){
-    const dist=doms.map(d=>({d,...distribuicaoDsrDoDomingo(d)}));
-    const mostrarSabado=dist.some(x=>x.cont[6]>0);
-    const dias=mostrarSabado?[1,2,3,4,5,6]:[1,2,3,4,5];
-    const nomes={1:'SEG',2:'TER',3:'QUA',4:'QUI',5:'SEX',6:'SÁB'};
-    const maxPorDia=Math.max(1,...dist.flatMap(x=>dias.map(k=>x.cont[k])));
-    const rows=dist.map(x=>{
-      const n=(window.trabalhoDomingo?.[x.d]||[]).length;
-      const alvoOperacional=Number(window.ultimaEscala?.alvosPorDomingo?.[x.d]||alvo||n);
-      const alvoDia=alvoOperacional+(typeof lideresSelecionadosDomingo==='function'?lideresSelecionadosDomingo(x.d).length:0);   // V311: liderança escolhida, em qualquer setor
-      const pct=alvoDia?Math.min(100,Math.round(n/alvoDia*100)):0;
-      const cells=dias.map(k=>`<div class="summary-dsr-day"><b>${nomes[k]}</b><span class="summary-dsr-value ${x.cont[k]?'':'zero'}">${x.cont[k]}</span></div>`).join('');
-      return `<div class="summary-dsr-row">
-        <div class="summary-dsr-main">
-          <div class="summary-dsr-date"><span class="cal">📅</span>${String(x.d).padStart(2,'0')}/${String(window.ultimaEscala.mes+1).padStart(2,'0')}</div>
-          <span class="summary-dsr-count">${n}/${alvoDia} escalados</span>
-          <div class="summary-dsr-bar"><i style="width:${pct}%"></i></div>
-          <span class="summary-dsr-label">Distribuição das folgas (DSR)</span>
-        </div>${cells}
-      </div>`;
-    }).join('');
+  // V398: semanas de segunda a domingo, limitadas aos dias visíveis no mês.
+  function montarDistribuicaoDsrHtml(doms,alvo,leitura){
+    const {mes,ano,porDia}=leitura;
+    const totalDias=porDia.length-1;
+    const fmt=d=>String(d).padStart(2,'0')+'/'+String(mes+1).padStart(2,'0');
+    const nomes=['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
+    const semanas=[];
+    const deslocamento=(new Date(ano,mes,1).getDay()+6)%7;
+    for(let inicio=1-deslocamento;inicio<=totalDias;inicio+=7){
+      const fim=inicio+6,domingo=doms.includes(fim)?fim:null;
+      const escala=domingo?(window.trabalhoDomingo?.[domingo]||[]):[];
+      const alvoOperacional=domingo?Number(window.ultimaEscala?.alvosPorDomingo?.[domingo]||alvo||escala.length):0;
+      const alvoDia=alvoOperacional+(domingo&&typeof lideresSelecionadosDomingo==='function'?lideresSelecionadosDomingo(domingo).length:0);
+      const pct=alvoDia?Math.min(100,Math.round(escala.length/alvoDia*100)):0;
+      const cells=nomes.map((nome,i)=>{
+        const d=inicio+i,n=porDia[d];
+        const existe=d>=1&&d<=totalDias;
+        return `<div class="summary-dsr-day"${existe?` data-dia-mes="${d}" title="${fmt(d)}: ${n} folga(s)"`:''}><b>${nome}</b><span class="summary-dsr-value ${n?'':'zero'}">${existe?n:'—'}</span></div>`;
+      }).join('');
+      semanas.push(`<div class="summary-dsr-row summary-dsr-semana"><div class="summary-dsr-main">
+        <div class="summary-dsr-date"><span class="cal">📅</span>${fmt(Math.max(1,inicio))} a ${fmt(Math.min(fim,totalDias))}</div>
+        ${domingo?`<span class="summary-dsr-count">${escala.length}/${alvoDia} escalados no domingo</span><div class="summary-dsr-bar"><i style="width:${pct}%"></i></div>`:''}
+      </div>${cells}</div>`);
+    }
     return `
-      <div class="summary-dsr-title"><span class="chart-icon">📊</span>Distribuição das folgas por domingo</div>
-      <p class="summary-dsr-subtitle">Quantidade de funcionários com DSR vinculada a cada domingo, distribuída por dia da semana.</p>
-      <div class="summary-dsr-legend"><span><i></i>Quantidade de DSR</span><span class="legend-total">Total por domingo: ${alvo||'—'}</span></div>
-      <div class="summary-dsr-list">${rows}</div>
-      <div class="summary-dsr-note">Os números mostram a distribuição <b>real gerada para cada domingo</b>. O funcionário é contado uma única vez, mesmo tendo DSR anterior e posterior associados ao domingo.</div>`;
+      <div class="summary-dsr-title"><span class="chart-icon">📊</span>Distribuição das folgas por semana</div>
+      <p class="summary-dsr-subtitle">Quantidade de pessoas de folga em cada dia, igual à Tabela mensal.</p>
+      <div class="summary-dsr-list">${semanas.join('')}</div>
+      <div class="summary-dsr-note">Conta folga semanal, folga de domingo e DSR, inclusive no feriado. Não conta folga de feriado nem compensação de feriado.</div>`;
   }
-
 
   function montarDistribuicaoFuncoesHtml(doms){
     const indices=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]));
@@ -10247,9 +10233,11 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
 
   function ensureResultSummary(){
     const resultPanel = document.getElementById('resultadoCard');
-    if(!resultPanel || !window.ultimaEscala) return;
+    const leitura=folgasDaTabelaMensal, escala=window.ultimaEscala;
     let card = document.getElementById('v45SummaryCard');
     if(card) card.remove();
+    if(!resultPanel || !escala || leitura?.mes!==escala.mes || leitura?.ano!==escala.ano ||
+      norm(escala.setor)!==norm($('setorSelecionado')?.value||''))return;
     const doms = window.ultimaEscala.doms || [];
     const alvo = typeof window.alvoCoberturaAtual === 'function' ? window.alvoCoberturaAtual() : 0;
     const temErro = document.getElementById('validacao')?.classList.contains('bad');
@@ -10270,7 +10258,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         <div><b>${alvo||'—'}</b><small>por domingo</small></div>
         <div><b>${temErro?'⚠':'OK'}</b><small>status</small></div>
       </div>
-      ${montarDistribuicaoDsrHtml(doms,alvo)}
+      ${montarDistribuicaoDsrHtml(doms,alvo,leitura)}
       ${montarDistribuicaoFuncoesHtml(doms)}
     `;
     const tabela = document.getElementById('tabelaCard');
