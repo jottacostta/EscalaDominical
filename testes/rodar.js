@@ -5035,12 +5035,24 @@ async function testarRegime274(browser, app, nome, abrir, versaoMin){
     ok(r.m === 6 && r.s.maxSeguidos === 6 && r.s.regime === '6x1', `valor guardado estragado (${lixo.slice(0, 30)}) volta ao padrão 6×1`);
   }
   await p.evaluate(k => localStorage.removeItem(k), chave);
-  // 5) Gabriel
+  // 5) Gabriel: exercita os três períodos sem depender da data da CI.
   await p.reload(); await p.waitForTimeout(1500); await abrir(p); await p.waitForTimeout(1000);
-  const g = await p.evaluate(() => { const t = h => String(h).replace(/<[^>]+>/g, ''), C = window.v265Chat; return { a: t(C.responder('qual regime está valendo?')), b: t(C.responder('a escala 5x2 já está ligada?')), c: t(C.responder('como funciona o 6x1')) }; });
-  if(semEnsaio(app))   // V322/V202: de 01/11 a 13/12/2026 o usuário escolhe 6×1 ou 5×2; a partir de 14/12/2026 só 5×2
-    ok([g.a, g.b].every(x => /6×1/.test(x) && /01\/11/.test(x) && /14\/12\/2026/.test(x) && /5×2/.test(x)), `Gabriel diz qual regime vale: 6×1 até 31/10, escolha de 01/11 a 13/12 e só 5×2 a partir de 14/12/2026: “${g.a.slice(0, 80)}…”`);
-  else ok(/6×1/.test(g.a) && /desligada/.test(g.a) && /desligada/.test(g.b), `Gabriel diz qual regime vale e que a 5×2 está desligada: “${g.a.slice(0, 80)}…”`);
+  const perguntar = () => p.evaluate(() => { const t = h => String(h).replace(/<[^>]+>/g, ''), C = window.v265Chat; return { a: t(C.responder('qual regime está valendo?')), b: t(C.responder('a escala 5x2 já está ligada?')), c: t(C.responder('como funciona o 6x1')) }; });
+  let g;
+  if(semEnsaio(app)){
+    for(const [data, padroes] of [
+      ['2026-10-31', [/6×1/, /31\/10\/2026/, /01\/11/, /14\/12\/2026/, /5×2/]],
+      ['2026-11-01', [/01\/11/, /13\/12\/2026/, /escolhe/, /6×1/, /5×2/]],
+      ['2026-12-14', [/5×2 desde 14\/12\/2026/, /6×1 foi desligado/]]
+    ]){
+      await p.clock.setFixedTime(new Date(data+'T12:00:00Z'));
+      g=await perguntar();
+      ok([g.a,g.b].every(x=>padroes.every(re=>re.test(x))), `Gabriel explica o regime em ${data}: “${g.a.slice(0,110)}…”`);
+    }
+  }else{
+    g=await perguntar();
+    ok(/6×1/.test(g.a) && /desligada/.test(g.a) && /desligada/.test(g.b), `Gabriel diz qual regime vale e que a 5×2 está desligada: “${g.a.slice(0, 80)}…”`);
+  }
   ok(/6 dias seguidos/.test(g.c) && !/desligada/.test(g.c), 'a pergunta de regra “como funciona o 6x1” continua com a resposta de sempre');
   if(!enc)await mudarMes(p,0,2027);
   // 6) o histórico anota o regime, mas abrir histórico NÃO liga nem desliga o regime
@@ -5409,6 +5421,7 @@ async function testarDialogosGabriel(browser, app, nome){
     if(await p.evaluate(()=>Object.values(trabalhoDomingo||{}).some(a=>a&&a.length)))break;
     await p.waitForTimeout(150);
   }
+  if(semEnsaio(app)&&!so5x2(app)) await p.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'));
   const identity=await p.evaluate(()=>({version:String(window.v265Chat.responder('Qual sua versão?')||''),unknown:String(window.v265Chat.responder('Qual a capital da França?')||''),regime:String(window.v265Chat.responder('Como vai ser a escala 5x2?')||'')}));
   const normCheck=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const intentPairs=await p.evaluate(()=>{const ask=q=>String(window.v265Chat.responder(q)||'');return {ambiguous:ask('Como funcionam as férias?'),vacationRights:ask('Quantos dias de férias tenho por lei?'),salary:ask('Qual é o salário da Ana?'),holidayPay:ask('Quanto recebo pelo feriado?'),holidayComp:ask('Quem recebe a folga compensatória do feriado?'),holidaySchedule:ask('Como funciona a folga de feriado?')};});
@@ -5420,7 +5433,7 @@ async function testarDialogosGabriel(browser, app, nome){
   ok(!normCheck(intentPairs.holidayComp).includes('subgerente administrativo'),`${nome}: folga compensatória não é confundida com remuneração pelo feriado`);
   ok(normCheck(intentPairs.holidaySchedule).includes('folga')&&normCheck(intentPairs.holidaySchedule).includes('feriado')&&!normCheck(intentPairs.holidaySchedule).includes('subgerente administrativo'),`${nome}: regra de folga de feriado continua sendo respondida pelo app`);
   if(so5x2(app))ok(/5×2/.test(identity.regime)&&!/6×1/.test(identity.regime), 'Gabriel diz que o Setores só gera em 5×2');
-  else if(semEnsaio(app)) ok(/regime em vigor/.test(normCheck(identity.regime))&&/01\/11/.test(identity.regime)&&/14\/12\/2026/.test(identity.regime)&&/5×2/.test(identity.regime),`${nome}: explica 6×1 até 31/10, a escolha de 01/11 a 13/12 e só 5×2 a partir de 14/12/2026`);   // V322/V202
+  else if(semEnsaio(app)) ok(/regime em vigor/.test(normCheck(identity.regime))&&/5×2 desde\s*(?:<[^>]+>\s*)?14\/12\/2026/.test(identity.regime.replace(/<[^>]+>/g,''))&&/6×1 foi desligado/.test(identity.regime),`${nome}: explica que o 5×2 está vigente e o 6×1 foi desligado`);
   else ok(/regime em vigor/.test(normCheck(identity.regime))&&/6/.test(identity.regime)&&/5/.test(identity.regime)&&/desligad/.test(normCheck(identity.regime)),`${nome}: explica 6×1 vigente e 5×2 preparada/desligada`);
   const ferias=await p.evaluate(()=>{const f=equipe[0],sit=f.situacao,det=f.situacaoDetalhe;f.situacao='AF';f.situacaoDetalhe='FERIAS TESTE';window.v270Gabriel?.reset();const a=String(window.v265Chat.responder('Quem está de férias?')||'');f.situacao=sit;f.situacaoDetalhe=det;return {a,n:f.nome};});
   ok(normCheck(ferias.a).includes(normCheck(ferias.n.split(/\s+/)[0]))&&normCheck(ferias.a).includes('ferias teste')&&!normCheck(ferias.a).includes('subgerente administrativo'),`${nome}: quem está de férias continua sendo respondido a partir do status da equipe`);
