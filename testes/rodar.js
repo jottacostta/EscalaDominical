@@ -21,6 +21,7 @@ const { chromium } = carregarPlaywright();
 const RAIZ = path.resolve(__dirname, '..');
 const DADOS = path.join(__dirname, 'dados');
 const so5x2 = app => /Escala_de_Setores_V(\d+)\.html$/.test(app) && Number(app.match(/V(\d+)\.html$/)[1])>=374;
+const LIDER_NA_EQUIPE = app => /Escala_de_Setores_V(\d+)\.html$/.test(app) && +app.match(/V(\d+)\.html$/)[1] >= 402;
 const COMPLETO = process.argv.includes('--completo');
 // Rápida: novembro–dezembro; completa: julho–dezembro. Mantém a virada de mês.
 const MESES = COMPLETO ? [6, 11] : [10, 11];
@@ -237,12 +238,12 @@ async function testarSetores(browser){
         ok(await btnAceitar.count() > 0, 'V233: lista de candidatos oferece aceite explícito');
         if(await btnAceitar.count()){
           await btnAceitar.click(); await p.waitForTimeout(500);
-          const verifAceite = await p.evaluate(() => {
+          const verifAceite = await p.evaluate(liderNaEquipe => {
             const selecionados=Object.entries(selecaoManualDomingo||{}).flatMap(([d,a])=>(a||[]).map(Number).map(i=>({d,i})));
             return {unicos:selecionados.length===new Set(selecionados.map(x=>x.d+':'+x.i)).size,
-              elegiveis:selecionados.every(({i})=>equipe[i]&&String(equipe[i].situacao||'A').toUpperCase()==='A'&&!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]))};
-          });
-          ok(verifAceite.unicos&&verifAceite.elegiveis, 'V233: aceite mantém matrículas sem duplicidade e só deixa operacionais elegíveis selecionados');
+              elegiveis:selecionados.every(({i})=>equipe[i]&&String(equipe[i].situacao||'A').toUpperCase()==='A'&&!foraDom(equipe[i])&&(liderNaEquipe||!ehLiderancaDomingo(equipe[i])))};
+          }, LIDER_NA_EQUIPE(APP_SETORES));
+          ok(verifAceite.unicos&&verifAceite.elegiveis, 'V233: aceite mantém a seleção sem duplicidade e só inclui pessoas elegíveis');
           const aud234 = await p.evaluate(() => { const r = window.v227Auditar?.(); return r ? r.r.length : -1; });
           ok(aud234 === 0, `V234: depois de aceitar as sugestões a auditoria ao vivo não tem regra quebrada (${aud234})`);
           const semHora = await p.evaluate(() => Object.entries(selecaoManualDomingo||{}).reduce((n,[d,a]) => n + (a||[]).filter(i => !horarioManualValido(Number(d), Number(i))).length, 0));
@@ -337,8 +338,8 @@ async function testarSetores(browser){
     });
     fs.mkdirSync(path.join(__dirname,'screenshots'),{recursive:true});
     await p.locator('#selecaoDomingosManual .dom-card').first().screenshot({path:path.join(__dirname,'screenshots','setores-v230-lista-manual.png')});
-    ok(resultado.vis.ativo && !resultado.vis.af && !resultado.vis.ep && !resultado.vis.lider,
-      `V230: lista manual mantém ativo com folga dominical e oculta AF/EP/liderança (${JSON.stringify(resultado.vis)})`);
+    ok(resultado.vis.ativo && !resultado.vis.af && !resultado.vis.ep && resultado.vis.lider === LIDER_NA_EQUIPE(APP_SETORES),
+      `V230: lista manual mantém ativo com folga dominical, oculta AF/EP e segue a regra de seleção da liderança (${JSON.stringify(resultado.vis)})`);
     await p.evaluate(backup => { equipe.splice(0,equipe.length,...backup); renderSelecaoDomingosGeracao(); }, resultado.backup);
   }
 
@@ -390,7 +391,7 @@ async function testarSetores(browser){
     ok(logo && logo.h / logo.w > 0.6, `logo do Guanabara completo, com a ponta do triângulo (${logo ? logo.w + '×' + logo.h : 'sem logo'})`);   // a imagem antiga era cortada embaixo (420×214)
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 247){   // V247: otimizações têm que dar exatamente o mesmo resultado
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate(liderNaEquipe => {
       const out = { dom: 0, fer: 0, difDom: 0, difFer: 0, copia: true, chave: 0, difChave: 0, pode: 0, difPode: 0 };
       for(let a = 2025; a <= 2030; a++) for(let m = 0; m < 12; m++){
         const x = domingosDoMes(a, m), y = domingosDoMes.__v247orig(a, m); out.dom++; if(JSON.stringify(x) !== JSON.stringify(y)) out.difDom++;
@@ -398,7 +399,7 @@ async function testarSetores(browser){
       }
       { const x = domingosDoMes(2027, 9); x.push(99); const f = feriados(2027, 9); f[31] = 'teste'; if(domingosDoMes(2027, 9).includes(99) || feriados(2027, 9)[31]) out.copia = false; }   // mexer no resultado não estraga a cópia guardada
       const ano = +$('ano').value, mes = +$('mes').value;
-      equipe.forEach((f, i) => { out.chave++; const c = ehLiderancaDomingo(f) ? '' : normalizeStr(f.cargo || '').replace(/\s+/g, ' '); if(chaveFuncaoDistribuicao(i) !== c) out.difChave++; });
+      equipe.forEach((f, i) => { out.chave++; const c = ehLiderancaDomingo(f) ? (liderNaEquipe?'lideranca':'') : normalizeStr(f.cargo || '').replace(/\s+/g, ' '); if(chaveFuncaoDistribuicao(i) !== c) out.difChave++; });
       for(let d = 1; d <= 28; d += 3){ const dt = new Date(ano, mes, d); equipe.forEach((f, i) => { out.pode++;   // regra antiga: já folga no dia → true; senão “limite respeitado” → true
         const ex = folgasDetalhadasNaData(dt, ''), antigo = ex.some(x => x.i === i) ? true : limiteFolgaRespeitadoNaData(i, dt, '');
         if(candidatoPodeReceberDSRPorTurno(i, dt, '') !== antigo) out.difPode++; }); }
@@ -420,9 +421,9 @@ async function testarSetores(browser){
       out.audit = a1 === b1 && JSON.stringify(a2) === JSON.stringify(b2) && a2.length > 0; out.nAud = a2.length;
       out.fundo = window.v247DomMudou('teste-v247') === true && window.v247DomMudou('teste-v247') === false;   // sem mudança na tela, a rotina de fundo não roda de novo
       return out;
-    });
+    }, LIDER_NA_EQUIPE(APP_SETORES));
     ok(!r.difDom && !r.difFer && r.copia, `V247: domingos e feriados guardados = conta original (${r.dom} meses; diferenças: ${r.difDom + r.difFer}; cópia protegida: ${r.copia ? 'sim' : 'não'})`);
-    ok(!r.difChave && !r.difPode, `V247: chave do cargo (${r.chave}) e “pode receber folga no dia” (${r.pode}) iguais à conta antiga (diferenças: ${r.difChave + r.difPode})`);
+    ok(!r.difChave && !r.difPode, `V247: chave do cargo (${r.chave}) e “pode receber folga no dia” (${r.pode}) seguem a regra da versão (diferenças: ${r.difChave + r.difPode})`);
     ok(so5x2(APP_SETORES)?r.nAud===0:r.audit, so5x2(APP_SETORES)?'V247: a auditoria antiga fica inativa no Setores':'V247: '+`auditoria 6×1 da escala à mão igual à conta antiga, inclusive com ${r.nAud} avisos forçados`);
     ok(r.fundo, 'V247: rotinas de fundo só rodam de novo quando a tela muda');
   }
@@ -478,27 +479,29 @@ async function testarSetores(browser){
     ok(r.apagado && r.temLista && r.trocou && r.semCaixa && r.aDefinir, `V249: folga no domingo por engano pode ser desfeita na escala à mão (apagada: ${r.apagado}, lista: ${r.temLista}, trocou para quarta: ${r.trocou}, caixa some: ${r.semCaixa}, “a definir”: ${r.aDefinir})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 250){   // V250: folga da liderança no lugar da folga fixa e sem 7 dias seguidos
-    const r = await p.evaluate(() => {
-      const bk = { a: $('ano').value, m: $('mes').value, lm: JSON.stringify(liderancaManualDomingo || {}), tf: JSON.stringify(trabalhoFeriado || {}) };
+    const r = await p.evaluate(liderNaEquipe => {
+      const bk = { a: $('ano').value, m: $('mes').value, lm: JSON.stringify(liderancaManualDomingo || {}), tf: JSON.stringify(trabalhoFeriado || {}), sel: JSON.stringify(selecaoManualDomingo||{}), modo: $('modoGeracao').value };
       const i = equipe.findIndex(f => ehLiderancaDomingo(f)), f = equipe[i], bkF = [f.folgaFixa, f.folgaPendente];
       const out = {};
       try{
         $('ano').value = '2026'; $('mes').value = '10'; trabalhoFeriado = {}; f.folgaFixa = 2; f.folgaPendente = false;
         liderancaManualDomingo = { '1': { mais: [i], dsr: { [String(i)]: { ant: '2026-10-28', pos: '2026-11-05' } } } };   // caso do print do dono
+        if(liderNaEquipe){ $('modoGeracao').value='manual'; selecaoManualDomingo={'1':[i]}; }
         out.substitui = !folgaFixaAtivaNaData(i, new Date(2026, 9, 27)) && !folgaFixaAtivaNaData(i, new Date(2026, 10, 3)) && folgaFixaAtivaNaData(i, new Date(2026, 10, 10));
         const h = htmlDsrLider(1);
         out.aviso = h.includes('v250-aviso') && h.includes('7 dias seguidos (de qui 29/10 a qua 04/11)');
         const box = document.createElement('div'); box.innerHTML = h;
         const op = (lado, v) => box.querySelector(`select[data-lado="${lado}"] option[value="${v}"]`);
-        out.bloqueia = op('pos', '2026-11-06').disabled && op('pos', '2026-11-07').disabled && !op('pos', '2026-11-04').disabled && !op('ant', '2026-10-30').disabled;
+        out.temOpcoes = ['2026-11-04','2026-11-06','2026-11-07'].every(v=>!!op('pos',v)) && !!op('ant','2026-10-30');
+        out.bloqueia = out.temOpcoes && op('pos', '2026-11-06').disabled && op('pos', '2026-11-07').disabled && !op('pos', '2026-11-04').disabled && !op('ant', '2026-10-30').disabled;
         liderancaManualDomingo['1'].dsr[String(i)] = { ant: '2026-10-27', pos: '2026-11-03' };   // “Usar a folga fixa”
         out.fixaOk = !htmlDsrLider(1).includes('v250-aviso') && v250Sequencia(i, 1, '', '').n < 7;
         liderancaManualDomingo['1'].dsr[String(i)] = { ant: '2026-10-28', pos: '2026-11-05' };
         out.semMexer = JSON.stringify(liderancaManualDomingo['1'].dsr[String(i)]) === JSON.stringify({ ant: '2026-10-28', pos: '2026-11-05' });
-      } finally { $('ano').value = bk.a; $('mes').value = bk.m; liderancaManualDomingo = JSON.parse(bk.lm); trabalhoFeriado = JSON.parse(bk.tf); f.folgaFixa = bkF[0]; if(bkF[1] === undefined) delete f.folgaPendente; else f.folgaPendente = bkF[1]; }
+      } finally { $('ano').value = bk.a; $('mes').value = bk.m; $('modoGeracao').value=bk.modo; selecaoManualDomingo=JSON.parse(bk.sel); liderancaManualDomingo = JSON.parse(bk.lm); trabalhoFeriado = JSON.parse(bk.tf); f.folgaFixa = bkF[0]; if(bkF[1] === undefined) delete f.folgaPendente; else f.folgaPendente = bkF[1]; }
       return out;
-    });
-    ok(r.substitui&&r.fixaOk&&r.semMexer&&(so5x2(APP_SETORES)?!r.aviso&&!r.bloqueia:r.aviso&&r.bloqueia), `V250: folga da liderança no lugar da folga fixa (${r.substitui}), aviso dos 7 dias seguidos (${r.aviso}), dias proibidos bloqueados (${r.bloqueia}), folga fixa sem aviso (${r.fixaOk}), conferir não muda a escolha (${r.semMexer})`);
+    }, LIDER_NA_EQUIPE(APP_SETORES));
+    ok(r.temOpcoes&&r.substitui&&r.fixaOk&&r.semMexer&&(so5x2(APP_SETORES)?!r.aviso&&!r.bloqueia:r.aviso&&r.bloqueia), `V250: folga da liderança no lugar da folga fixa (${r.substitui}), aviso dos 7 dias seguidos (${r.aviso}), dias proibidos bloqueados (${r.bloqueia}), folga fixa sem aviso (${r.fixaOk}), conferir não muda a escolha (${r.semMexer})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 251){   // V251: equipe separada por função (só arrumação na tela)
     const r = await p.evaluate(async () => {
@@ -517,9 +520,9 @@ async function testarSetores(browser){
     ok(r.cabs === r.funcoes && r.soma === r.n && r.ordemIgual && r.juntos && r.liderPrimeiro, `V251: equipe separada por função (${r.cabs} títulos para ${r.funcoes} funções, ${r.soma} de ${r.n} pessoas, lideranças primeiro: ${r.liderPrimeiro}, ordem guardada igual: ${r.ordemIgual})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 252){   // V252: triângulo para fechar as listas + liderança em dupla
-    const r = await p.evaluate(async () => {
+    const r = await p.evaluate(async liderNaEquipe => {
       const w = ms => new Promise(o => setTimeout(o, ms)), out = {};
-      const bk = { modo: $('modoGeracao').value, lm: JSON.stringify(liderancaManualDomingo || {}), hm: JSON.stringify(horariosManuaisDomingo || {}) };
+      const bk = { modo: $('modoGeracao').value, lm: JSON.stringify(liderancaManualDomingo || {}), hm: JSON.stringify(horariosManuaisDomingo || {}), sel: JSON.stringify(selecaoManualDomingo||{}) };
       try{
         $('modoGeracao').value = 'manual'; renderSelecaoDomingosGeracao(); await w(200);
         let c = document.querySelector('#selecaoDomingosManual .dom-card');
@@ -543,16 +546,28 @@ async function testarSetores(browser){
         liderancaManualDomingo = { __ref: refLideranca() }; renderLiderancaDomingo(); await w(100);
         const doms = domingosDoMes(+$('ano').value, +$('mes').value), bal = balancoDoMes(+$('ano').value, +$('mes').value);
         const k = doms.findIndex((d, n) => d !== bal && doms[n + 1] !== undefined && doms[n + 1] !== bal);
+        if(liderNaEquipe){
+          selecaoManualDomingo={};
+          const id=equipe.findIndex(f=>ehLiderancaDomingo(f)&&!foraDom(f));
+          if(id<0||k<0)return out;
+          renderSelecaoDomingosGeracao();
+          const ch=d=>document.querySelector(`#selecaoDomingosManual input[data-dom="${d}"][data-func="${id}"]`);
+          if(ch(doms[k])?.disabled!==false||!ch(doms[k+1]))return out;
+          ch(doms[k]).click();
+          out.soMarcado=(selecaoManualDomingo[doms[k]]||[]).includes(id)&&!(selecaoManualDomingo[doms[k+1]]||[]).includes(id);
+          return out;
+        }
         const inp = document.querySelector(`[data-v208-busca="${doms[k]}"]`);
         if(inp){ inp.focus(); inp.dispatchEvent(new Event('input')); await w(50); inp.closest('.lider-row').querySelector('.v208-op')?.click(); await w(100); }
         const i0 = lideresSelecionadosDomingo(doms[k])[0];
         out.dupla = i0 !== undefined && lideresSelecionadosDomingo(doms[k + 1]).includes(i0) && /também foi colocado/.test(document.querySelector('.v252-lid-msg')?.textContent || '');
         const m = window.v252Copiar(doms[k + 1], i0); out.terceiro = !!m && !m.ok && /3º domingo seguido/.test(m.t);
-      } finally { $('modoGeracao').value = bk.modo; liderancaManualDomingo = JSON.parse(bk.lm); horariosManuaisDomingo = JSON.parse(bk.hm); renderSelecaoDomingosGeracao(); renderLiderancaDomingo(); }
+      } finally { $('modoGeracao').value = bk.modo; liderancaManualDomingo = JSON.parse(bk.lm); horariosManuaisDomingo = JSON.parse(bk.hm); selecaoManualDomingo=JSON.parse(bk.sel); renderSelecaoDomingosGeracao(); renderLiderancaDomingo(); }
       return out;
-    });
+    }, LIDER_NA_EQUIPE(APP_SETORES));
     ok(r.temSeta && r.fecha && r.lembra && r.abre && r.grupo, `V252: triângulo fecha e abre o domingo da escala à mão (${r.fecha}/${r.abre}), lembra depois de redesenhar (${r.lembra}) e fecha o grupo de função (${r.grupo})`);
-    ok(r.dupla && r.terceiro, `V252: liderança escolhida vai junto para o domingo seguinte (${r.dupla}) e o app diz o motivo quando não pode (3º domingo seguido: ${r.terceiro})`);
+    if(LIDER_NA_EQUIPE(APP_SETORES)) ok(r.soMarcado, 'V402: marcar a liderança na seleção comum não a copia para o domingo seguinte');
+    else ok(r.dupla && r.terceiro, `V252: liderança escolhida vai junto para o domingo seguinte (${r.dupla}) e o app diz o motivo quando não pode (3º domingo seguido: ${r.terceiro})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 253){   // V253: Frente de Loja “Por cargo” — operadoras em 3 horários na sugestão
     const r = await p.evaluate(async () => {
@@ -612,11 +627,11 @@ async function testarSetores(browser){
     ok(/^Escala_Frente_de_Loja_Marco_\d{4}\.xlsx$/.test(r[0]) && /^Escala_Acougue_Marco_\d{4}\.xlsx$/.test(r[1]), `V257: o arquivo Excel leva o nome do setor (${r.join(', ')})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 258){   // V258: promotor = 1 por domingo
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate(liderNaEquipe => {
       const ops = equipe.map((f, i) => i).filter(i => /OPERADOR/.test(equipe[i].cargo)).slice(-3), bk = ops.map(i => equipe[i].cargo), out = {};
       try{
         ops.forEach((i, k) => { equipe[i].cargo = 'PROMOTOR DE VENDAS ' + (k ? 'B' : 'A'); });
-        const ativos = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i]));
+        const ativos = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && (liderNaEquipe || !ehLiderancaDomingo(equipe[i])));
         const doms = domingosDoMes(+$('ano').value, +$('mes').value);
         const metas = calcularMetasDistribuicaoFuncoes(doms, ativos), mp = Object.entries(metas).find(([k]) => /promotor/.test(k))?.[1];
         out.motor = !!mp && mp.porDomingo.every(q => q.total === 1);
@@ -627,7 +642,7 @@ async function testarSetores(browser){
         out.cartaz = window.v157Regras.bloqueioDomingo(equipe[c]) && !/APRENDIZ/.test(equipe[c].cargo); equipe[c].cargo = bkc;
       } finally { ops.forEach((i, k) => { equipe[i].cargo = bk[k]; }); }
       return out;
-    });
+    }, LIDER_NA_EQUIPE(APP_SETORES));
     ok(r.motor && r.porCargo && r.alvo && r.cartaz, `V258: promotor = 1 por domingo no automático (${r.motor}), no “Por cargo” (${r.porCargo}) e na conta da escala à mão (${r.alvo}); cartazista sem domingo (${r.cartaz})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 259){   // V259: aviso “Por grupos” só com 6 pessoas ou mais
