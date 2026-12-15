@@ -9,6 +9,7 @@
     "test:gabriel-100": "node bateria-gabriel-100.js"
   },
   "devDependencies": {
-    "playwright": "^1.47.0"
+    "playwright": "^1.47.0",
+    "@electric-sql/pglite": "0.6.3"
   }
 }
