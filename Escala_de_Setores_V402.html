@@ -8458,12 +8458,13 @@ function funcoesDoSetor(){
     .sort((a,b)=>b.ids.length-a.ids.length||a.rotulo.localeCompare(b.rotulo));
 }
 function ehPromotorIdx(i){ return /promotor/.test(chaveFuncaoDistribuicao(i)||''); }   // V258
-function qtdFuncaoPadrao(fn){ if(/promotor/.test(fn.chave||'')) return 1; return Math.round(fn.ids.length/2); }   // V258: promotor = 1 por domingo
+function qtdFuncaoPadrao(fn){ const t=fn.chave==='lideranca'&&liderTurno(); if(t) return Math.min(fn.ids.length,t.ab+t.fe); if(/promotor/.test(fn.chave||'')) return 1; return Math.round(fn.ids.length/2); }   // V258: promotor = 1 por domingo
 /* V141: quem cobre a função quando falta gente nela (ex.: sem Balconista → +1 Operador de Câmara Fria). */
 function substitutoFuncao(chave){
   const s=coberturaFuncao.subst||{};
   if(Object.prototype.hasOwnProperty.call(s,chave)) return s[chave]||'';
   const fns=funcoesDoSetor();
+  if(chave==='lideranca'){ const t=liderTurno(); if(t?.comp && fns.some(f=>f.chave===t.comp && f.chave!==chave)) return t.comp; }
   if(/balconista/.test(chave)){ const cf=fns.find(f=>/camara|câmara/.test(f.chave)); if(cf) return cf.chave; }
   return '';
 }
@@ -8477,7 +8478,7 @@ function qtdFuncao(chave,iso){
   return qtdFuncaoBase(chave);
 }
 function metasFuncaoUsuario(doms,ano,mes){
-  const mapa={};
+  const mapa={}, turnosLideranca=liderTurno();
   funcoesDoSetor().forEach(fn=>{
     const n=fn.ids.length||1;
     const porDomingo=doms.map(d=>{
@@ -8485,6 +8486,8 @@ function metasFuncaoUsuario(doms,ano,mes){
       let a=Math.round(q*fn.ab/n), f=Math.round(q*fn.fe/n);
       if(q>=2 && fn.ab && fn.fe){ if(!a)a=1; if(!f)f=1; }   // Abertura + Fechamento
       while(a+f>q){ if(a>=f)a--; else f--; }
+      const t=fn.chave==='lideranca'&&turnosLideranca;
+      if(t && q>0 && q===t.ab+t.fe) return {total:q,abertura:t.ab,fechamento:t.fe,outros:0,protegerTurnos:true};
       if(q<2){ a=0; f=0; }   // V316: com 1 vaga não se reserva turno (antes a vaga ia sempre para o turno com mais gente e quem era do outro nunca trabalhava)
       return {total:q,abertura:a,fechamento:f,outros:q-a-f};
     });
@@ -8499,13 +8502,19 @@ function selecionarPorFuncaoUsuario(candidatos,idx,metas,base,pontua,pontuaExtra
   Object.entries(metas||{}).forEach(([chave,m])=>{
     const q=m.porDomingo?.[idx]||{total:0,abertura:0,fechamento:0};
     const doCargo=x=>chaveFuncaoDistribuicao(x)===chave;
-    const noTurno=t=>x=>turnoPeso(equipe[x]?.turno)===t;
+    const noTurno=t=>x=>(chave==='lideranca'?turnoLider(x):turnoPeso(equipe[x]?.turno))===t;
     const conta=f=>escolhidos.filter(x=>doCargo(x)&&f(x)).length;
     const pega=f=>{ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doCargo(i)&&f(i)).sort((a,b)=>score(b)-score(a)); if(!v.length) return false; escolhidos.push(v[0]); return true; };
     while(conta(noTurno('ABERTURA'))<q.abertura && conta(()=>true)<q.total && pega(noTurno('ABERTURA')));
     while(conta(noTurno('FECHAMENTO'))<q.fechamento && conta(()=>true)<q.total && pega(noTurno('FECHAMENTO')));
-    while(conta(()=>true)<q.total && pega(()=>true));
-    const tem=conta(()=>true); if(tem<q.total) faltas.push({chave,cargo:m.cargo,tem,q:q.total});
+    const turnos=[];
+    if(q.protegerTurnos){
+      for(const [turno,alvo] of [['ABERTURA',q.abertura],['FECHAMENTO',q.fechamento]]){
+        for(let n=conta(noTurno(turno));n<alvo;n++) turnos.push(turno);
+      }
+    }
+    if(!turnos.length) while(conta(()=>true)<q.total && pega(()=>true));
+    const tem=conta(()=>true); if(tem<q.total) faltas.push({chave,cargo:m.cargo,tem,q:q.total,turnos:turnos.slice(0,q.total-tem)});
   });
   // Falta numa função com substituta definida → completa com gente da função substituta (além da cota dela).
   const cobertas=[];
@@ -8516,7 +8525,19 @@ function selecionarPorFuncaoUsuario(candidatos,idx,metas,base,pontua,pontuaExtra
     let precisa=f.q-f.tem, usados=0;
     const jaExtra=()=>Math.max(0,escolhidos.filter(doSub).length-qSub-cobertas.filter(c=>c.sub===sub).reduce((n,c)=>n+c.n,0));
     let extra=jaExtra(); const deExtra=Math.min(extra,precisa); usados+=deExtra; precisa-=deExtra;   // confirmados a mais já cobrem
-    while(precisa>0){ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)).sort((a,b)=>score(b)-score(a)); if(!v.length) break; escolhidos.push(v[0]); usados++; precisa--; }
+    if(f.turnos.length){
+      // A vaga da liderança conta uma vez, ocupada pelo cargo substituto do mesmo turno.
+      // Só pessoas acima da própria cota do substituto podem cobrir essa vaga.
+      usados=0; precisa=f.q-f.tem;
+      const creditados=new Set();
+      for(const turno of f.turnos){
+        const extras=escolhidos.filter(doSub).slice(qSub).filter(i=>!creditados.has(i)&&turnoLider(i)===turno);
+        const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)&&turnoLider(i)===turno).sort((a,b)=>score(b)-score(a));
+        const i=extras[0]??v[0]; if(i===undefined) continue;
+        if(!escolhidos.includes(i)) escolhidos.push(i);
+        creditados.add(i); usados++; precisa--;
+      }
+    }else while(precisa>0){ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)).sort((a,b)=>score(b)-score(a)); if(!v.length) break; escolhidos.push(v[0]); usados++; precisa--; }
     if(usados){ cobertas.push({falta:f.chave,cargoFalta:f.cargo,sub,cargoSub:metas[sub].cargo,n:usados}); f.tem+=usados; f.coberto=usados; }
   });
   return {escolhidos,faltas:faltas.filter(f=>f.tem<f.q).map(f=>`${f.cargo} ${f.tem-(f.coberto||0)}/${f.q}`),cobertas};
@@ -8914,6 +8935,7 @@ function gerarSetoresCore(){
   function escolheIndividual(idx){
     const alvoDia=Number(alvosPorDomingo[doms[idx]]||alvo||0);
     const candidatos=ativosOperacionais.filter(i=>{
+      if(window.estaDeFeriasNaData?.(i,new Date(ano,mes,doms[idx]))) return false;
       const e=estadoAnterior(i,idx);
       if(e[0]&&e[1])return false;
       if(cicloDe(i)===4 && e[0]) return false;   // V341: 2×2 — folga 2 depois de trabalhar 2 (não trabalha se trabalhou o domingo retrasado; o dia-anterior fecha a dupla)

@@ -4186,19 +4186,39 @@ async function testarPorCargo(browser, app){
 }
 
 async function testarLiderTurno(browser, app){
-  if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 241) return;
+  const versao=+path.basename(app).match(/V(\d+)\.html$/)[1];
+  if(versao < 241) return;
   console.log('\n▶ Setores — liderança por turno (Frente de Loja e CPD)');
   const abrir = async (setor, dados) => { const { p, erros } = await novaPagina(browser);
     await p.goto('file://' + app); await p.waitForTimeout(1200);
     await p.click('#comeceFechar').catch(() => {}); await p.click(`[data-home-setor="${setor}"]`); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
     await p.setInputFiles('#arquivoTxt', path.join(DADOS, dados)); await p.waitForTimeout(1800);
+    if(versao>=402){ await mudarMes(p,5,2027); await p.evaluate(()=>{datasBalanco=[];}); }
     await p.evaluate(() => v45GotoStep(3, false)); await p.waitForTimeout(300); return { p, erros }; };
   const porDomingo = p => p.evaluate(() => { const doms = domingosDoMes(+$('ano').value, +$('mes').value), bal = balancoDoMes(+$('ano').value, +$('mes').value);
     return doms.filter(d => d !== bal).map(d => { const ls = lideresSelecionadosDomingo(d), todos = [...new Set([...ls, ...(trabalhoDomingo[d] || [])])];
       return { d, lA: ls.filter(i => turnoLider(i) === 'ABERTURA').length, lF: ls.filter(i => turnoLider(i) === 'FECHAMENTO').length,
         A: todos.filter(i => turnoLider(i) === 'ABERTURA').length, F: todos.filter(i => turnoLider(i) === 'FECHAMENTO').length }; }); });
+  const gerar = p => p.evaluate(() => { gerarSetoresCore(); return $('validacao')?.innerText; });
+  const porCargo = p => p.evaluate(() => { const s=$('modoCobertura'); s.value='funcao'; s.dispatchEvent(new Event('change',{bubbles:true})); });
+  if(versao>=402){
+    const {p,erros}=await abrir('Frente de Loja','setores_frente_de_loja_50.txt');
+    await porCargo(p);
+    const q = await p.locator('[data-fn-base="lideranca"]').inputValue();
+    const aviso=await gerar(p);
+    const r=await porDomingo(p);
+    const audit=await p.evaluate(() => {
+      const ds=domingosDoMes(+$('ano').value,+$('mes').value);
+      return ds.slice(2).every((d,k)=>!(trabalhoDomingo[d]||[]).filter(i=>ehLiderancaDomingo(equipe[i]))
+        .some(i=>(trabalhoDomingo[ds[k]]||[]).includes(i)&&(trabalhoDomingo[ds[k+1]]||[]).includes(i)));
+    });
+    ok(q==='2' && r.every(x=>x.lA===1&&x.lF===1), 'Frente: liderança dentro da meta, uma por turno ('+JSON.stringify(r)+'; '+aviso?.slice(0,300)+')');
+    ok(audit,'Frente: liderança não trabalha três domingos seguidos');
+    ok(!erros.length,'Frente: sem erro de JavaScript');
+    await p.context().close();
+  }
   // Frente de Loja: começa em “Por turno” (1 + 1) e o 🤖 Sugerir põe 1 liderança em cada turno, de qualquer cargo
-  { const { p, erros } = await abrir('Frente de Loja', 'setores_frente_de_loja_50.txt');
+  if(versao<402){ const { p, erros } = await abrir('Frente de Loja', 'setores_frente_de_loja_50.txt');
     const modo = await p.evaluate(() => modoLideranca());
     await p.click('#btnSugerirLideranca'); await p.waitForTimeout(500);
     const r = await porDomingo(p);
@@ -4208,7 +4228,13 @@ async function testarLiderTurno(browser, app){
   // V280: liderança continua opcional; a escala gera primeiro, o aviso pede
   // concordância depois e guarda essa decisão no resultado.
   { const { p, erros } = await abrir('Frente de Loja', 'setores_frente_de_loja_50.txt');
-    await p.evaluate(() => { liderancaManualDomingo = { __ref: refLideranca() }; renderLiderancaDomingo(); }); await p.waitForTimeout(300);
+    if(versao>=402) await p.evaluate(() => {
+      $('modoGeracao').value='manual'; atualizarModoGeracao();
+      const ano=+$('ano').value, mes=+$('mes').value;
+      const ids=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]));
+      domingosDoMes(ano,mes).filter(d=>d!==balancoDoMes(ano,mes)).forEach((d,k)=>{ selecaoManualDomingo[d]=ids.slice(k*3,k*3+3); });
+    });
+    else await p.evaluate(() => { liderancaManualDomingo = { __ref: refLideranca() }; renderLiderancaDomingo(); }); await p.waitForTimeout(300);
     await p.evaluate(() => { v45GotoStep(5, false); document.getElementById('btnGerar').click(); }); await p.waitForTimeout(3000);
     const aviso = await p.evaluate(() => ({
       dlg: !!document.getElementById('v280LiderAlt'),
@@ -4217,12 +4243,12 @@ async function testarLiderTurno(browser, app){
     }));
     ok(aviso.dlg && /sem liderança/i.test(aviso.texto) && /não bloqueou/i.test(aviso.texto) && aviso.gerou,
       `V280: domingo sem liderança gera a escala e abre aviso sem bloquear o resultado (${aviso.dlg}; gerou: ${aviso.gerou})`);
-    await p.click('#v280Nao'); await p.waitForTimeout(300);
+    await p.click('#v280Nao',{timeout:4000}); await p.waitForTimeout(300);
     ok(await p.evaluate(() => !document.getElementById('v280LiderAlt') && Object.values(trabalhoDomingo || {}).some(a => Array.isArray(a) && a.length)),
       'V280: “Voltar e escolher liderança” fecha o aviso sem apagar a escala já gerada');
     await p.evaluate(() => { v45GotoStep(5, false); document.getElementById('btnGerar').click(); }); await p.waitForTimeout(3000);
     ok(await p.evaluate(() => !!document.getElementById('v280LiderAlt')), 'V280: sem concordância o aviso volta a aparecer');
-    await p.click('#v280Sim'); await p.waitForTimeout(500);
+    await p.click('#v280Sim',{timeout:4000}); await p.waitForTimeout(500);
     const aceito = await p.evaluate(() => ({
       gerou: Object.values(trabalhoDomingo || {}).some(a => Array.isArray(a) && a.length),
       ok: estadoFinalMes?.v280SemLideranca?.concordou === true,
@@ -4237,10 +4263,34 @@ async function testarLiderTurno(browser, app){
       const qs = ['Como funciona a liderança no domingo?', 'A liderança é obrigatória?', 'O que acontece se faltar liderança?'];
       return qs.map(q => t(window.v265Chat.responder(q))); });
     ok(g.every(x => /opcional/.test(x) && /pode ser gerada/.test(x) && /aviso amarelo/.test(x)), 'V281: Gabriel explica que liderança é opcional, a escala gera mesmo sem ela e o aviso aparece depois');
-    ok(g.every(x => /Sim, concordo/.test(x) && /Voltar e escolher liderança/.test(x) && /passo 3/.test(x)), 'V281: Gabriel explica os dois botões e onde escolher a liderança');
+    ok(g.every(x => /Sim, concordo/.test(x) && /Voltar e escolher liderança/.test(x) && (versao>=402?/passo Domingos e a seleção da equipe/.test(x):/passo 3/.test(x))), 'V281: Gabriel explica os dois botões e onde escolher a liderança');
     ok(!erros.length, 'sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : '')); }
+  if(versao>=402){
+    const {p,erros}=await abrir('CPD','setores_cpd_6.txt');
+    await porCargo(p);
+    const t=await p.evaluate(() => {
+      const sub=$('configFuncao').querySelector('[data-fn-subst="lideranca"]')?.value;
+      coberturaFuncao.base[sub]=0;
+      const ano=+$('ano').value, mes=+$('mes').value, d=domingosDoMes(ano,mes)[0];
+      const segundo=domingosDoMes(ano,mes)[1];
+      for(const [i,f] of equipe.entries()){
+        if(!ehLiderancaDomingo(f))continue;
+        const inicio=chaveDataLocal(new Date(ano,mes,turnoLider(i)==='FECHAMENTO'?d:segundo));
+        const fim=chaveDataLocal(new Date(ano,mes,segundo));
+        window.feriasProgramadas.push({matricula:String(f.matricula),nome:f.nome,inicio,fim});
+      }
+      return {sub,d,segundo,ferias:equipe.map((_,i)=>window.estaDeFeriasNaData(i,new Date(ano,mes,d)))};
+    });
+    const aviso=await gerar(p);
+    const r=await porDomingo(p);
+    ok(/preparador/.test(t.sub||''),'CPD: Preparador é o substituto padrão, na mesma configuração de cargos');
+    ok(r.every(x=>x.A===1&&x.F===1),'CPD: uma vaga coberta por turno, sem exceder a meta ('+JSON.stringify(r)+'; '+aviso?.slice(0,300)+')');
+    ok(r.find(x=>x.d===t.d)?.lF===0 && r.find(x=>x.d===t.segundo)?.lA===0 && r.find(x=>x.d===t.segundo)?.lF===0,'CPD: férias de um e de dois líderes são cobertas por Preparadores ('+JSON.stringify(t)+')');
+    ok(!erros.length,'CPD: sem erro de JavaScript');
+    await p.context().close();
+  }
   // CPD: falta liderança no turno → entra Preparador de dados; sempre 1 na abertura e 1 no fechamento
-  { const { p, erros } = await abrir('CPD', 'setores_cpd_6.txt');
+  if(versao<402){ const { p, erros } = await abrir('CPD', 'setores_cpd_6.txt');
     const T = await p.evaluate(() => { const s = $('modoCobertura'); s.value = 'funcao'; s.dispatchEvent(new Event('change', { bubbles: true })); const T = liderTurno(); coberturaFuncao.base[T.comp] = 0; salvarCfgFuncao(); return T; });
     await p.click('#btnSugerirLideranca'); await p.waitForTimeout(500);
     // um domingo sem o Sub (fechamento) → Encarregado + Preparador
