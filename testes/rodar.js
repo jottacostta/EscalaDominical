@@ -1740,13 +1740,13 @@ async function testarRodizio2x1Automatico(browser, app, nome, abrir){
   await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(400);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   // mês passado: 1/3 trabalhou os 2 últimos domingos, 1/3 só o último, 1/3 nenhum
-  const grupos = await p.evaluate(() => {
-    const ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i])), g = { dois: [], ult: [], nada: [] };
+  const grupos = await p.evaluate(integrada => {
+    const ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && (integrada || !ehLiderancaDomingo(equipe[i]))), g = { dois: [], ult: [], nada: [] };
     ops.forEach((i, k) => { const cp = $('hist_pen_' + i), cu = $('hist_ult_' + i); const t = k % 3 === 0 ? 'dois' : k % 3 === 1 ? 'ult' : 'nada'; if(cp) cp.checked = t === 'dois'; if(cu) cu.checked = t !== 'nada'; g[t].push(i); });
     $('modoCobertura').value = '50'; $('modoCobertura').dispatchEvent(new Event('change', { bubbles: true }));
     $('modoGeracao').value = 'motor'; $('modoGeracao').dispatchEvent(new Event('change', { bubbles: true }));
     return { ...g, n: ops.length, resumo: $('coberturaResumo').textContent };
-  });
+  }, +app.match(/V(\d+)\.html$/)[1]>=402);
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); window.v45GotoStep?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 80; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(x => x && x.length))) break; }
   await p.waitForTimeout(1200);
@@ -1880,16 +1880,16 @@ async function testarAcougueSemFixo(browser, app, nome){
     await p.evaluate(() => { trabalhoDomingo = {}; document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); window.v45GotoStep?.(5, false); document.getElementById('btnGerar').click(); });
     for(let w = 0; w < 80; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(x => x && x.length))) break; }
     await p.waitForTimeout(800);
-    return p.evaluate(() => { const doms = domingosDoMes(+$('ano').value, +$('mes').value), ops = i => !ehLiderancaDomingo(equipe[i]);
+    return p.evaluate(integrada => { const doms = domingosDoMes(+$('ano').value, +$('mes').value), ops = i => integrada || !ehLiderancaDomingo(equipe[i]);
       const q = d => (trabalhoDomingo[d] || []).map(Number).filter(ops).length, pedido = funcoesDoSetor().reduce((n, fn) => n + qtdFuncaoBase(fn.chave), 0);
-      return { ops: doms.map(q), pedido, alvo: alvoCoberturaAtual(), metadeOps: Math.max(1, Math.round(equipe.filter(f => !foraDom(f) && !ehLiderancaDomingo(f)).length / 2)), bloqueado: /bloqueada/i.test($('validacao').innerText), texto: $('validacao').innerText.replace(/\s+/g, ' ').slice(0, 200) }; });
+      return { ops: doms.map(q), pedido, alvo: alvoCoberturaAtual(), metadeOps: Math.max(1, Math.round(equipe.filter(f => !foraDom(f) && (integrada || !ehLiderancaDomingo(f))).length / 2)), bloqueado: /bloqueada/i.test($('validacao').innerText), texto: $('validacao').innerText.replace(/\s+/g, ' ').slice(0, 200) }; }, +app.match(/V(\d+)\.html$/)[1]>=402);
   };
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200); await abrirAco(p); await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   const cargo = await gerar(p, 'funcao', true);
-  ok(cargo.pedido > 11 && !cargo.bloqueado && cargo.ops.every(n => n === cargo.pedido), nome + ': no Por cargo, cada domingo do Açougue tem o número pedido (' + cargo.ops.join(', ') + ' operacionais; pedido ' + cargo.pedido + ', acima dos antigos 11) — ' + cargo.texto.slice(0, 80));
+  ok(cargo.pedido > 11 && !cargo.bloqueado && cargo.ops.every(n => n === cargo.pedido), nome + ': no Por cargo, cada domingo do Açougue tem o número pedido (' + cargo.ops.join(', ') + ' pessoas; pedido ' + cargo.pedido + ', acima dos antigos 11) — ' + cargo.texto.slice(0, 80));
   const metade = await gerar(p, '50', false);
-  ok(!metade.bloqueado && metade.ops.some(n => n > 11) && metade.alvo === metade.metadeOps, nome + ': no “Metade”, o Açougue segue a conta geral, sem 11 fixo (' + metade.ops.join(', ') + ' operacionais no automático; escala à mão: metade = ' + metade.alvo + ')');
+  ok(!metade.bloqueado && metade.ops.some(n => n > 11) && metade.alvo === metade.metadeOps, nome + ': no “Metade”, o Açougue segue a conta geral, sem 11 fixo (' + metade.ops.join(', ') + ' pessoas no automático; escala à mão: metade = ' + metade.alvo + ')');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
   await p.close();
 }
@@ -1954,16 +1954,16 @@ async function testarDuplaPorCargo(browser, app, nome){
     document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); window.v45GotoStep?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 80; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(x => x && x.length))) break; }
   await p.waitForTimeout(800);
-  const r = await p.evaluate(() => { const doms = domingosDoMes(2026, 10), ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i]));
+  const r = await p.evaluate(integrada => { const doms = domingosDoMes(2026, 10), ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i]));
     let isolado = 0, tres = 0, ultSo = 0, ultSoNo1 = 0, maxFolga = 0, trabMin = 99;
     ops.forEach(i => { const h = historicoManual(i), s = [h.penultimo ? 1 : 0, h.ultimo ? 1 : 0, ...doms.map(d => (trabalhoDomingo[d] || []).includes(i) ? 1 : 0)];
       if(!s[0] && s[1]){ ultSo++; if(s[2]) ultSoNo1++; }
       let run = 0; s.forEach(v => { run = v ? 0 : run + 1; if(run > maxFolga) maxFolga = run; }); trabMin = Math.min(trabMin, s.slice(2).reduce((a, b) => a + b, 0));
       for(let k = 2; k < s.length; k++){ if(s[k - 2] && s[k - 1] && s[k]) tres++; if(!s[k - 2] && s[k - 1] && !s[k] && !(k === 3 && !s[0] && !s[1])) isolado++; } });   // sem mês passado: trabalhar o 1º e folgar o 2º é permitido
     const balc = equipe.map((f, i) => i).filter(i => /BALCONISTA/.test(equipe[i].cargo)).map(i => doms.filter(d => (trabalhoDomingo[d] || []).includes(i)).length);
-    return { balc, maxFolga, trabMin, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => ops.includes(i)).length), isolado, tres, ultSo, ultSoNo1, bloq: /bloqueada/i.test($('validacao').innerText) }; });
+    return { balc, maxFolga, trabMin, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => integrada || ops.includes(i)).length), isolado, tres, ultSo, ultSoNo1, bloq: /bloqueada/i.test($('validacao').innerText), total: funcoesDoSetor().reduce((n,fn)=>n+qtdFuncaoBase(fn.chave),0) }; }, +app.match(/V(\d+)\.html$/)[1]>=402);
   ok(r.isolado === 0 && r.tres === 0, nome + ': quem começa a dupla trabalha o domingo seguinte — nenhum domingo isolado (' + r.isolado + ') e ninguém com 3 seguidos (' + r.tres + ')');
-  ok(r.porDom.every(n => n === 11) && !r.bloq, nome + ': o número do Por cargo continua valendo (' + r.porDom.join(', ') + ' operacionais)');
+  ok(r.porDom.every(n => n === r.total) && !r.bloq, nome + ': o número do Por cargo continua valendo (' + r.porDom.join(', ') + ' pessoas; meta ' + r.total + ')');
   ok(r.ultSoNo1 === r.ultSo, nome + ': quem trabalhou só o último domingo do mês passado trabalha o 1º (' + r.ultSoNo1 + ' de ' + r.ultSo + ')');
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] >= 315) ok(r.trabMin >= 1 && r.maxFolga <= 4, nome + ': com o Por cargo como teto, ninguém disponível fica esperando demais — todos trabalham ao menos 1 domingo (mín. ' + r.trabMin + ') e a maior espera é ' + r.maxFolga + ' domingos (V315: entra primeiro quem está há mais tempo sem domingo)');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
@@ -2090,13 +2090,13 @@ async function testarDomingosEquilibrados2x1(browser, app, nome){   // V320: no 
     await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Padaria"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
     await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_padaria_singletons_27.txt')); await p.waitForTimeout(2500);
     await mudarMes(p, mes, 2026); await p.waitForTimeout(600);
-    const r = await p.evaluate(([modo, mes]) => { const g = $('modoGeracao'); g.value = 'motor'; g.dispatchEvent(new Event('change', { bubbles: true }));
+    const r = await p.evaluate(([modo, mes, integrada]) => { const g = $('modoGeracao'); g.value = 'motor'; g.dispatchEvent(new Event('change', { bubbles: true }));
       const c = $('modoCobertura'); c.value = modo; c.dispatchEvent(new Event('change', { bubbles: true })); try{ sugerirLiderancaDomingo(); }catch(e){}
       gerarSetoresCore(); const doms = domingosDoMes(2026, mes), lid = i => ehLiderancaDomingo(equipe[i]);
       const ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !lid(i));
       const conta = {}; ops.forEach(i => { const k = chaveFuncaoDistribuicao(i); conta[k] = (conta[k] || 0) + 1; });
       const sozinhos = ops.filter(i => conta[chaveFuncaoDistribuicao(i)] === 1);
-      return { ops: ops.length, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => !lid(i)).length), sozinhosPorDom: doms.map(d => sozinhos.filter(i => (trabalhoDomingo[d] || []).includes(i)).length), nSozinhos: sozinhos.length }; }, [modo, mes]);
+      return { ops: integrada ? equipe.filter(f=>!foraDom(f)).length : ops.length, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => integrada || !lid(i)).length), sozinhosPorDom: doms.map(d => sozinhos.filter(i => (trabalhoDomingo[d] || []).includes(i)).length), nSozinhos: sozinhos.length }; }, [modo, mes, +app.match(/V(\d+)\.html$/)[1]>=402]);
     await p.close(); return { ...r, erros };
   };
   const a = await medir('50', 11);
