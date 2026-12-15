@@ -96,10 +96,23 @@ test('Setores: janeiro com matrículas novas, confirmação e reabertura em outr
   await validar(outro,{status:'revisao-necessaria'});
   await responder(outro,'abrir_pendencias_setores',{status:'ok',itens:[{id:'recibo-teste',setor:'Padaria',ano:2027,mes:1,pendente:true}]});
   await outro.getByText(/Padaria · janeiro\/2027 · Pendente de conferência/).waitFor();
-  await outro.locator('#syncListaWrap [data-ab]').click();
+  assert.equal(await outro.locator('#tabelaCard').isVisible(),false);
+  const abrir=outro.locator('#syncListaWrap [data-ab]');
+  await abrir.click();
+  await outro.getByText('Carregando janeiro/2027 da nuvem…').waitFor();
+  assert.equal(await abrir.isDisabled(),true);
+  await responder(outro,'abrir_pendencias_setores',{status:'ok',payload:null});
+  await outro.getByText(/Esta escala não foi encontrada/).waitFor();
+  assert.equal(await abrir.isEnabled(),true);
+  assert.equal(await outro.locator('#tabelaCard').isVisible(),false);
+  await abrir.click();
   await responder(outro,'abrir_pendencias_setores',{status:'ok',payload:envio.p_payload});
   await outro.waitForFunction(()=>avisosTeste.some(t=>t.includes('aberta com pendência')));
   assert.deepEqual(await outro.evaluate(()=>[equipe.length,$('ano').value,$('mes').value]),[14,'2027','0']);
+  await outro.locator('[data-panel="resultadoCard"][aria-selected="true"]').waitFor({timeout:2200});
+  await outro.locator('#tabelaCard').waitFor({timeout:2200});
+  assert.ok((await outro.locator('#tabelaCard').innerText()).includes('FICTÍCIO'));
+  assert.deepEqual(await outro.evaluate(()=>motor5x2.plano()?.pessoas),envio.p_payload.resultado.motor5x2.pessoas);
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
