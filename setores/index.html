@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V399</title>
+<title>Escala de Setores — V400</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V400 [ChatGPT] — RASCUNHO LOCAL: revalida o plano 5×2 restaurado sem redistribuir folgas.
 V399 [ChatGPT] — NUVEM: escala com matrículas divergentes pode ser salva e reaberta como pendência.
 V398 [ChatGPT] — FOLGAS NO RESUMO: o quadro semanal usa as mesmas folgas e DSR da Tabela mensal, sem reler o cadastro de folgas fixas.
 V396 [ChatGPT] — NOMES POR CARGO NA TABELA MENSAL: no Resumo e na impressão, agrupa por cargo e mostra nomes de A a Z em cada grupo, sem trocar horários ou folgas.
@@ -3228,7 +3229,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V399 · Escala na nuvem</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V400 · Rascunho na nuvem</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -12084,6 +12085,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       try{ atualizarTituloEscala?.(); }catch(e){}
       try{ atualizarModoCobertura?.(); }catch(e){}
       try{ atualizarModoGeracao?.(); }catch(e){}
+      window.motor5x2?.restaurarValidacaoLocal?.(proj); // V400: valida o plano do rascunho, sem gerar outra escala
       const u=window.ultimaEscala;
       if(u&&Array.isArray(u.doms)){
         if(!u.setor) u.setor=snap.setor;
@@ -18541,6 +18543,16 @@ function domingosQuantidadeForaDoSugerido(){
     }catch(e){console.warn('[5×2] histórico',e);}
     renderStatus();return true;
   }
+  function restaurarValidacaoLocal(projeto){
+    limpar();
+    const saved=projeto?.resultado?.motor5x2||projeto?.resultado?.estadoFinalMes?.motor5x2;
+    const pessoas=equipeAtual();
+    // Não usa plano de outro mês, de uma equipe diferente ou de uma edição ainda não validada.
+    if(projeto?.config?.motor5x2?.geracaoPendente||!saved?.auditoria?.ok||saved.periodo!==periodoChave()||
+       !pessoas.length||Object.keys(saved.pessoas||{}).length!==pessoas.length||
+       pessoas.some((f,i)=>saved.pessoas?.[String(i)]?.chave!==funcionarioChave(f,i)))return false;
+    return aplicar(saved); // repete a auditoria completa no contexto atual, preservando todas as folgas
+  }
   function limpar(){if(planoAtual)window.v388PreviaPlanoVersao=(window.v388PreviaPlanoVersao||0)+1;planoAtual=null;ultimaAuditoria=null;geracaoPendente=false;renderStatus();}
   function invalidar(){if(planoAtual)window.v388PreviaPlanoVersao=(window.v388PreviaPlanoVersao||0)+1;planoAtual=null;ultimaAuditoria=null;geracaoPendente=true;try{if(typeof estadoFinalMes!=='undefined'&&estadoFinalMes){delete estadoFinalMes.motor5x2;delete estadoFinalMes.motorPolicy;delete estadoFinalMes.engineSegments;}}catch(e){}renderStatus();}
   function renderStatus(extra){
@@ -18626,7 +18638,7 @@ function domingosQuantidadeForaDoSugerido(){
   const api={
     estado:()=>({v:3,cctMensal:!!confirmacao6x3(),confirmacao6x3:copia(confirmacao6x3()),folgaMoavi:!!cfg.folgaMoavi,plano:copia(planoAtual),auditoria:copia(planoAtual?.auditoria||ultimaAuditoria),corte5x2:CORTE,domingoPolicy:SETORES?'existente':'2x1',geracaoPendente:!!geracaoPendente}),
     configurar:o=>{if(o&&typeof o==='object'){if('cctMensal' in o)definir6x3(o.cctMensal===true);if('folgaMoavi' in o)cfg.folgaMoavi=o.folgaMoavi===true;salvarCfg();invalidar();renderStatus();}return api.estado();},
-    construir,aplicar,auditar,limiteDias:d=>{const dt=dataDe(d);return parametros(dt?baseRegime(d):(mesInteiro5x2()?'5x2':'6x1')).maxSeguidos;},parametros:r=>Object.assign({},parametros(r)),regimes:()=>copia(REGIMES),alvoSemana:(i,inicio)=>{const sem=semanasDoMes().find(w=>dataKey(w[0])===inicio);return sem?alvoSemana(i,sem,false):null;},mesTem5x2,folgas:i=>copia(planoAtual?.pessoas?.[String(i)]?.folgas||[]),plano:()=>copia(planoAtual),render:renderStatus
+    construir,aplicar,auditar,restaurarValidacaoLocal,limiteDias:d=>{const dt=dataDe(d);return parametros(dt?baseRegime(d):(mesInteiro5x2()?'5x2':'6x1')).maxSeguidos;},parametros:r=>Object.assign({},parametros(r)),regimes:()=>copia(REGIMES),alvoSemana:(i,inicio)=>{const sem=semanasDoMes().find(w=>dataKey(w[0])===inicio);return sem?alvoSemana(i,sem,false):null;},mesTem5x2,folgas:i=>copia(planoAtual?.pessoas?.[String(i)]?.folgas||[]),plano:()=>copia(planoAtual),render:renderStatus
   };
   planoAtual=null;
   window[PREFIX+'Motor5x2']=api;window.motor5x2=api;window['v290Motor5x2']=api;if(window.escalaMotor)window.escalaMotor.motor5x2=api;
