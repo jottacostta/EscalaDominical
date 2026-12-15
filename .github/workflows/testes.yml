@@ -36,6 +36,9 @@ jobs:
       - name: Testar janela de código do Setores no navegador
         working-directory: testes
         run: node --test codigo-janela.test.cjs gabriel-investigacao.test.cjs gabriel-ia-v381.test.cjs folgas-separadas-v382.test.cjs
+      - name: Validar salvamento e reabertura com novas matrículas
+        working-directory: testes
+        run: node --test nuvem-pendencia.test.cjs nuvem-pendencia-db.test.cjs
       - name: Suíte rápida (2 meses de cada app)
         working-directory: testes
         run: npm test
