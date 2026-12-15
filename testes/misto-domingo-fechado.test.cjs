@@ -86,23 +86,28 @@ test('Setores: Misto não completa o domingo travado e guarda a escolha no hist�
       gerarSetoresCore();
     });
     assert.ok((await novo.evaluate(()=>trabalhoDomingo[6])).length>1,'desmarcar libera o complemento normalmente');
-    // Não confundir a meta de cobertura com limite para a seleção.
-    await novo.evaluate(()=>{
-      $('modoGeracao').value='mista';$('modoCobertura').value='50';
-      // Isola a meta das escolhas/rodízio gerados no cenário anterior.
-      selecaoManualDomingo={}; trabalhoDomingo={}; ultimaEscala=null;
+    // Cenário independente: escolha manual acima da meta, sem herdar o rodízio
+    // do caso anterior de reabertura do histórico.
+    const selecao=await abrir();
+    await selecao.locator('[data-home-setor="Padaria"]').click();
+    await selecao.locator('.is-abrir:visible').first().click();
+    await selecao.locator('#arquivoTxt').setInputFiles({name:'Equipe_Padaria.txt',mimeType:'text/plain',buffer:Buffer.from(linhas.join('\n'))});
+    await selecao.waitForFunction(()=>equipe.length===13);
+    await selecao.evaluate(()=>{
+      $('mes').value='5'; $('ano').value='2027'; datasBalanco=[];
+      $('modoGeracao').value='mista'; $('modoGeracao').dispatchEvent(new Event('change',{bubbles:true}));
+      $('modoCobertura').value='50'; renderSelecaoDomingosGeracao();
       window.v45GotoStep(3,false);
-      renderSelecaoDomingosGeracao();
     });
-    const primeiros=await novo.evaluate(()=>equipe.flatMap((f,i)=>!foraDom(f)&&!ehLiderancaDomingo(f)&&!(historicoManual(i).ultimo&&historicoManual(i).penultimo)?[i]:[]).slice(0,8));
+    const primeiros=await selecao.evaluate(()=>equipe.flatMap((f,i)=>!foraDom(f)&&!ehLiderancaDomingo(f)&&!(historicoManual(i).ultimo&&historicoManual(i).penultimo)?[i]:[]).slice(0,8));
     assert.equal(primeiros.length,8,'o cenário tem oito pessoas aptas acima da meta');
     for(const i of primeiros){
-      const item=novo.locator(`#selecaoDomingosMista input[data-dom="6"][data-func="${i}"]`);
+      const item=selecao.locator(`#selecaoDomingosMista input[data-dom="6"][data-func="${i}"]`);
       assert.equal(await item.isEnabled(),true,`misto: pessoa apta ${i} pode ser marcada`);
       await item.evaluate(el=>{if(!el.checked)el.click();});
-      await novo.waitForFunction(i=>(selecaoManualDomingo[6]||[]).includes(i),i,{timeout:2500});
+      await selecao.waitForFunction(i=>(selecaoManualDomingo[6]||[]).includes(i),i,{timeout:2500});
     }
-    const mantem=await novo.evaluate((ids)=>{
+    const mantem=await selecao.evaluate((ids)=>{
       const anterior=window.previsaoDoDomingoSetor;
       window.previsaoDoDomingoSetor=d=>d===6?{operacionaisIdx:ids.slice(0,2),lideres:{}}:anterior(d);
       const marcados=selecaoManualDomingo[6].slice();
@@ -118,14 +123,14 @@ test('Setores: Misto não completa o domingo travado e guarda a escolha no hist�
       assert.match(r.aviso,/acima da meta/);
     }
     for(const qtd of [1,8]){
-      const resultado=await novo.evaluate(ids=>{
+      const resultado=await selecao.evaluate(ids=>{
         $('modoGeracao').value='manual';$('modoCobertura').value='50';
         selecaoManualDomingo={6:ids};gerarSetoresCore();window.v329Quantidade.posGeracao();
         return {operacionais:(trabalhoDomingo[6]||[]).filter(i=>!ehLiderancaDomingo(equipe[i])),aviso:document.getElementById('v329QtdAviso')?.textContent||''};
       },primeiros.slice(0,qtd));
       assert.deepEqual(resultado.operacionais,primeiros.slice(0,qtd));
     }
-    const regras=await novo.evaluate(ids=>{
+    const regras=await selecao.evaluate(ids=>{
       $('modoCobertura').value='50';
       return ['manual','mista','motor'].map(m=>{
         $('modoGeracao').value=m;
