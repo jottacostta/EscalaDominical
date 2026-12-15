@@ -34,6 +34,12 @@ test('Setores V402 integra liderança, preserva escolhas e reveza dois líderes'
     assert.equal(await ch(enc).isEnabled(),true);
     assert.equal(await ch(sub).isEnabled(),true);
     assert.equal(await ch(fixo).isDisabled(),true);
+    const agrupar=await p.evaluate(({enc,fixo})=>{
+      montarListaManual();
+      const campo=i=>$('manualFuncionarios').querySelector(`select[data-func="${i}"]`);
+      return {enc:campo(enc).disabled,fixo:campo(fixo).disabled};
+    },{enc,fixo});
+    assert.deepEqual(agrupar,{enc:false,fixo:true});
     await ch(enc).check();
     await ch(oper).check();
     assert.match(await p.locator('#selecaoDomingosMista [data-geracao-dom="6"] .dom-count').textContent(),/2 escolhidos · meta 7/);

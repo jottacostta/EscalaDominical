@@ -4144,6 +4144,29 @@ async function testarPorCargo(browser, app){
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
   await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(1800);
   await p.evaluate(() => { v45GotoStep(3, false); const s = $('modoCobertura'); s.value = 'funcao'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(600);
+  if(LIDER_NA_EQUIPE(app)){
+    const lerMeta = () => p.evaluate(() => {
+      const campos=[...document.querySelectorAll('#configFuncao [data-fn-base]')];
+      const lideres=campos.filter(e=>e.dataset.fnBase==='lideranca');
+      const total=Number(document.querySelector('#configFuncao .alert.info b')?.textContent);
+      return {n:lideres.length,lideres:Number(lideres[0]?.value),total,
+        soma:campos.reduce((n,e)=>n+Number(e.value),0),meta:alvoCoberturaAtual()};
+    });
+    const antes=await lerMeta();
+    ok(antes.n===1&&antes.lideres>0&&antes.total===antes.soma&&antes.meta===antes.total,
+      'V402: meta por cargo tem uma só linha de liderança, incluída no total');
+    await p.locator('#configFuncao [data-fn-mais="lideranca"]').click();
+    const depois=await lerMeta();
+    ok(depois.lideres===antes.lideres+1&&depois.total===antes.total+1&&depois.total===depois.soma&&depois.meta===depois.total,
+      'V402: adicionar uma vaga de liderança acrescenta exatamente uma pessoa à meta');
+    await p.locator('#configFuncao [data-fn-menos="lideranca"]').click();
+    const volta=await lerMeta();
+    ok(volta.lideres===antes.lideres&&volta.total===antes.total&&volta.meta===antes.meta,
+      'V402: tirar a vaga adicional restaura a meta anterior');
+    ok(!erros.length,'sem erro de JavaScript'+(erros.length?': '+erros[0]:''));
+    await p.close();
+    return;
+  }
   // V241: a Frente de Loja começa “Por turno”; aqui o teste é da linha única (modo Várias)
   await p.evaluate(() => { if(window.liderTurno && liderTurno()) definirModoLideranca('varias'); }); await p.waitForTimeout(300);
   const ler = () => p.evaluate(() => ({ n: document.querySelector('.v240-lider [data-v240-n]')?.value, modo: modoLideranca(), total: document.querySelector('#configFuncao .alert.info')?.textContent || '' }));
@@ -4609,9 +4632,22 @@ async function testarSetoresAlternada(browser){   // V269: escala Manual FORA do
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + APP_SETORES); await p.waitForTimeout(1200); await abrirSetoresFL(p); await p.waitForTimeout(800);
   await p.evaluate(() => { window.v206IrParaManual(); selecaoManualDomingo = {}; const m = $('modoGeracao'); m.value = 'manual'; m.dispatchEvent(new Event('change', { bubbles: true })); renderSelecaoDomingosGeracao(); }); await p.waitForTimeout(900);
-  const info = await p.evaluate(() => { const ano = +$('ano').value, mes = +$('mes').value, bal = balancoDoMes(ano, mes), doms = domingosDoMes(ano, mes).filter(d => d !== bal), alvo = alvoCoberturaAtual(), folga = window.v258Folga?.() || 0;
-    const livres = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i]) && Number(equipe[i].folgaFixa) !== 0 && !historicoManual(i).ultimo && !historicoManual(i).penultimo);
-    return { doms, alvo, folga, livres }; });
+  const info = await p.evaluate(liderNaEquipe => {
+    if(liderNaEquipe){
+      // Meta explícita permite duas equipes completas, sem excluir a liderança nem
+      // forçar a mesma pessoa a trabalhar nos dois domingos.
+      const seletor=$('modoCobertura'); seletor.value='funcao'; seletor.dispatchEvent(new Event('change',{bubbles:true}));
+      const funcoes=funcoesDoSetor();
+      let vagas=20;
+      coberturaFuncao.base=Object.fromEntries(funcoes.map(f=>{
+        const n=Math.min(vagas,Math.floor(f.ids.length/2)); vagas-=n;
+        return [f.chave,n];
+      }));
+      coberturaFuncao.dom={};
+    }
+    const ano = +$('ano').value, mes = +$('mes').value, bal = balancoDoMes(ano, mes), doms = domingosDoMes(ano, mes).filter(d => d !== bal), alvo = alvoCoberturaAtual(), folga = window.v258Folga?.() || 0;
+    const livres = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && (liderNaEquipe||!ehLiderancaDomingo(equipe[i])) && Number(equipe[i].folgaFixa) !== 0 && !historicoManual(i).ultimo && !historicoManual(i).penultimo);
+    return { doms, alvo, folga, livres }; }, LIDER_NA_EQUIPE(APP_SETORES));
   const [d0, d1, d2] = info.doms, alvo = info.alvo, minimo = Math.max(1, alvo - info.folga);
   ok(info.doms.length >= 3 && info.livres.length >= alvo * 2, `cenário: ${info.doms.length} domingos, meta ${alvo} por domingo, ${info.livres.length} pessoas livres`);
   const A = info.livres.slice(0, alvo), B = info.livres.slice(alvo, alvo * 2), ultimaB = B[B.length - 1];

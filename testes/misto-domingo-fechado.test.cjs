@@ -89,12 +89,18 @@ test('Setores: Misto não completa o domingo travado e guarda a escolha no hist�
     // Não confundir a meta de cobertura com limite para a seleção.
     await novo.evaluate(()=>{
       $('modoGeracao').value='mista';$('modoCobertura').value='50';
+      // Isola a meta das escolhas/rodízio gerados no cenário anterior.
+      selecaoManualDomingo={}; trabalhoDomingo={}; ultimaEscala=null;
+      window.v45GotoStep(3,false);
       renderSelecaoDomingosGeracao();
     });
-    const primeiros=await novo.evaluate(()=>equipe.flatMap((f,i)=>!foraDom(f)&&!ehLiderancaDomingo(f)?[i]:[]).slice(0,8));
+    const primeiros=await novo.evaluate(()=>equipe.flatMap((f,i)=>!foraDom(f)&&!ehLiderancaDomingo(f)&&!(historicoManual(i).ultimo&&historicoManual(i).penultimo)?[i]:[]).slice(0,8));
+    assert.equal(primeiros.length,8,'o cenário tem oito pessoas aptas acima da meta');
     for(const i of primeiros){
       const item=novo.locator(`#selecaoDomingosMista input[data-dom="6"][data-func="${i}"]`);
+      assert.equal(await item.isEnabled(),true,`misto: pessoa apta ${i} pode ser marcada`);
       await item.evaluate(el=>{if(!el.checked)el.click();});
+      await novo.waitForFunction(i=>(selecaoManualDomingo[6]||[]).includes(i),i,{timeout:2500});
     }
     const mantem=await novo.evaluate((ids)=>{
       const anterior=window.previsaoDoDomingoSetor;

@@ -6839,7 +6839,7 @@ function montarListaManual(){
   const qtd=Math.max(1,Math.min(20,parseInt($('qtdGrupos')?.value||1,10)));
   const mapa=new Map();grupos.forEach((g,gi)=>g.forEach(i=>mapa.set(i,gi+1)));
   $('manualFuncionarios').innerHTML=equipe.map((f,i)=>{
-    const disabled=foraDom(f)||ehLiderancaDomingo(f);
+    const disabled=foraDom(f);
     let opts='<option value="0">Sem grupo</option>';
     for(let g=1;g<=qtd;g++)opts+=`<option value="${g}" ${mapa.get(i)===g?'selected':''}>Grupo ${g}</option>`;
     return `<div class="manual-row"><div><b>${htmlEsc(f.nome)}</b><small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)} • <b>⏰ ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}</b>${foraDom(f)?' • NÃO APTO DOMINGO':(ehLiderancaDomingo(f)?' • ⭐ LIDERANÇA':'')}</small></div><select data-func="${i}" ${disabled?'disabled':''}>${opts}</select></div>`;
