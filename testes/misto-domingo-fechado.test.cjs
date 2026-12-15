@@ -35,9 +35,9 @@ test('Setores: Misto não completa o domingo travado e guarda a escolha no hist�
     await p.evaluate(()=>{
       const anterior=window.previsaoDoDomingoSetor;
       const encIdx=equipe.findIndex(f=>f.matricula==='250');
-      window.previsaoDoDomingoSetor=d=>d===6?{operacionaisIdx:[3,4],lideres:{encIdx}}:anterior(d);
+      window.previsaoDoDomingoSetor=d=>d===6?{operacionaisIdx:[3,4,encIdx],lideres:{encIdx}}:anterior(d);
       liderancaManualDomingo={};renderLiderancaDomingo();
-      if(!lideresSelecionadosDomingo(6).includes(encIdx)) throw new Error('Não preparou liderança da previsão');
+      if(lideresSelecionadosDomingo(6).includes(encIdx)) throw new Error('Uma previsão não deve marcar automaticamente a seleção manual');
     });
     const flag=p.locator('#selecaoDomingosMista [data-v387-sem-complemento="6"]');
     assert.equal(await flag.count(),1,'o domingo 6 mostra a opção de não completar');
@@ -123,7 +123,8 @@ test('Setores: Misto não completa o domingo travado e guarda a escolha no hist�
       $('modoCobertura').value='50';
       return ['manual','mista','motor'].map(m=>{
         $('modoGeracao').value=m;
-        return validarEscalaSetores({6:ids},1).some(e=>/alvo total/.test(e));
+        alvosPorDomingo[6]=1;
+        return validarEscalaSetores({6:ids},1).some(e=>/meta de 1 pessoas/.test(e));
       });
     },primeiros);
     assert.deepEqual(regras,[false,false,true],'só o Automático mantém o limite');
