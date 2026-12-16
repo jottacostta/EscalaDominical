@@ -51,7 +51,8 @@ async function testarFolgasLider5x2(browser, app){
       const sem=plano?.pessoas[i]?.semanas.find(w=>w.inicio==='2027-10-04');
       const cfg=window.v147MontarProjeto();
       const cobre=plano&&Object.values(plano.equilibrioTurnos).some(x=>x.lideres&&x.lideres.total.ABERTURA>0&&x.lideres.total.FECHAMENTO>0);
-      return {autoAntes,sub,manualPermaneceu,status:$('validacao').innerText,escalado:trabalhoDomingo[d]?.includes(i),auditoria:plano?.auditoria,sem,cobre,config:cfg.config.folgasLider5x2Automaticas};
+      const sabadoFixoNoRodizio=domingosDoMes(2027,9).filter(dia=>dia!==balancoDoMes(2027,9)).flatMap(dia=>(trabalhoDomingo[dia]||[]).filter(j=>!equipe[j].folgaPendente&&Number(equipe[j].folgaFixa)===6));
+      return {sabadoFixoNoRodizio,autoAntes,sub,manualPermaneceu,status:$('validacao').innerText,escalado:trabalhoDomingo[d]?.includes(i),auditoria:plano?.auditoria,sem,cobre,config:cfg.config.folgasLider5x2Automaticas};
     });
     assert.equal(r.autoAntes,true);
     // V382: sem escolha à mão, a folga do subencarregado também fica com o motor (antes só o encarregado, com a opção ligada).
@@ -59,6 +60,7 @@ async function testarFolgasLider5x2(browser, app){
     assert.equal(r.manualPermaneceu,true);
     assert.equal(r.escalado,true,r.status);
     assert.equal(r.auditoria?.ok,true,r.status);
+    if(+app.match(/V(\d+)\.html$/)[1]>=406)assert.deepEqual(r.sabadoFixoNoRodizio,[],'O automático não cria uma sequência impossível após sábado fixo');
     assert.ok(r.sem.folgas.includes('2027-10-08'),'Mantém a sexta fixa do encarregado');
     assert.equal(r.sem.folgas.length,2,'Semana com domingo trabalhado tem duas folgas no plano');
     assert.equal(r.cobre,true);

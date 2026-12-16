@@ -6236,7 +6236,11 @@ function trabalharBaseNaData(i,dt,domOverride={}){
   return !folgaFixaAtivaNaData(i,dt);
 }
 function candidatoPodeDomingo5x2(i){
-  const f=equipe[i];return !!f&&!foraDom(f); // V374: sequência semanal será auditada pelo motor 5×2.
+  const f=equipe[i];
+  if(!f||foraDom(f))return false;
+  // Com sábado fixo, trabalhar domingo antes da próxima semana de domingo livre
+  // criaria 6 dias seguidos. A seleção manual continua possível, com auditoria.
+  return !((!f.folgaPendente&&diaFolgaExtra(f.folgaFixa)===6)||diaFolgaExtra(f.folgaFixaExtra)===6);
 }
 function diasDescansoProibidosBalance(f,dt){
   if(!f || dt.getDay()===0)return true;
@@ -9106,7 +9110,7 @@ function gerarSetoresCore(){
     else if(dividir){
       const r=dividirDomingo(ativosOperacionais,d,idx,{
         historico:estadoAnterior,espera:domingosDeFolga,
-        livre:(i,dia)=>!window.estaDeFeriasNaData?.(i,new Date(ano,mes,dia)),
+        livre:(i,dia)=>!window.estaDeFeriasNaData?.(i,new Date(ano,mes,dia))&&(candidatoPodeDomingo5x2(i,dia)||(modoGeracaoAtual==='mista'&&(selecaoManualDomingo[String(dia)]||[]).map(Number).includes(i))),
         datas:doms,balanco:bal,
         fixos:modoGeracaoAtual==='mista'?fixados:[],
         fixosNaData:dia=>modoGeracaoAtual==='mista'?(selecaoManualDomingo[String(dia)]||[]).map(Number):[]
@@ -9171,7 +9175,7 @@ function gerarSetoresCore(){
         esc=[...base,...escolhidosMotor];
         if(esc.length<alvoDia){
           const extras=ativos.filter(i=>!esc.includes(i))
-            .filter(i=>podeDomingo(i,idx))
+            .filter(i=>podeDomingo(i,idx)&&candidatoPodeDomingo5x2(i,d))
             .filter(i=>candidatoRespeitaDescanso(i,d))
             .filter(i=>descansosDoCandidato(i,d).every(dt=>candidatoPodeReceberDSRPorTurno(i,dt)))
             .slice(0,alvoDia-esc.length);
