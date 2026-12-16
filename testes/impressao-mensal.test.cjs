@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 
-test('Setores: imprimir só a tabela mensal, sem esconder avisos na tela', async () => {
+test('Setores: imprimir tabela limpa e totais de folgas em folha separada', async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   try {
     const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
@@ -26,7 +26,8 @@ test('Setores: imprimir só a tabela mensal, sem esconder avisos na tela', async
       byId('domingosArea').innerHTML = '<div class="sun-card">CARTAO SINTETICO</div>';
       byId('tabelaCard').insertAdjacentHTML('beforeend',
         '<div id="avisoTeste" class="v217-lembra falta">AVISO AMARELO <button>Baixar uma cópia</button></div>');
-      ultimaEscala = { mes: 0, ano: 2027 };
+      ultimaEscala = { mes: 0, ano: 2027, setor: byId('setorSelecionado').value };
+      folgasDaTabelaMensal = { mes: 0, ano: 2027, porDia: Array.from({ length: 32 }, (_, d) => d % 6) };
       window.print = () => { window.printSolicitado = true; };
       document.querySelector('[data-action="print"]').click();
     });
@@ -34,6 +35,9 @@ test('Setores: imprimir só a tabela mensal, sem esconder avisos na tela', async
     const aviso = page.locator('#avisoTeste');
     assert.equal(await aviso.isVisible(), true, 'o aviso continua na tela');
     assert.equal(await page.locator('#domingosCard').isVisible(), true);
+    const folha = page.locator('#v404FolgasPrint');
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    assert.equal(await folha.isVisible(), false, 'o relatório separado é só para impressão');
     await page.emulateMedia({ media: 'print' });
     for (const selector of ['#printHead','#tabelaCard .section-title','#tabelaCard .v384-legenda-pdf','#tabelaEscala th:last-child'])
       assert.equal(await page.locator(selector).isVisible(), true, selector);
@@ -41,8 +45,21 @@ test('Setores: imprimir só a tabela mensal, sem esconder avisos na tela', async
       assert.equal(await page.locator(selector).isVisible(), false, selector);
     assert.equal(await page.locator('#tabelaEscala th:last-child').textContent(), '31');
     assert.equal(await page.locator('#tabelaEscala thead').evaluate(el => getComputedStyle(el).display), 'table-header-group');
+    assert.equal(await folha.isVisible(), true);
+    assert.equal(await folha.evaluate(el => getComputedStyle(el).breakBefore), 'page');
+    assert.equal(await folha.locator('tbody tr').count(), 5);
+    assert.equal(await folha.locator('tbody tr').first().locator('td').first().textContent(), '—');
+    assert.equal(await folha.locator('[data-dia="6"] b').textContent(), '0');
+    assert.equal(await folha.locator('[data-dia="31"] b').textContent(), '1');
+    assert.deepEqual(await folha.locator('td[data-dia]').evaluateAll(els => els.map(el => +el.querySelector('b').textContent)),
+      Array.from({ length: 31 }, (_, i) => (i+1)%6));
     if (process.env.ESCALA_PDF_TESTE)
       await page.pdf({ path: process.env.ESCALA_PDF_TESTE, preferCSSPageSize: true, printBackground: true });
+    await page.evaluate(() => {
+      folgasDaTabelaMensal.mes=1;
+      window.dispatchEvent(new Event('beforeprint'));
+    });
+    assert.equal(await folha.isVisible(), false, 'não imprime totais de outro mês');
     await page.emulateMedia({ media: 'screen' });
     assert.equal(await aviso.isVisible(), true, 'o aviso volta a aparecer após a impressão');
   } finally {

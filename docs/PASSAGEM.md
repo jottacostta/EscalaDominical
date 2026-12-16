@@ -383,4 +383,5 @@ No Setores, a liderança passa a participar da mesma seleção e conta uma únic
 ### 2026-12-16 — V404 — Impressão da tabela mensal
 
 - PDF mantém a tabela, o cabeçalho e a legenda em A4 paisagem, sem cartões de domingos e feriados, controles ou avisos de salvamento.
+- Os totais de folgas de cada dia saem em uma folha separada, por semana, com a mesma contagem do Resumo.
 - A tela, a escala e o salvamento permanecem iguais.

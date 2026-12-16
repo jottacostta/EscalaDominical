@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V404 [ChatGPT] — IMPRESSÃO: só a tabela mensal, sem cartões nem avisos da tela.
+V404 [ChatGPT] — IMPRESSÃO: tabela mensal sem avisos e totais diários de folga em folha separada.
 V403 [ChatGPT] — BALANÇO MANUAL: apenas a equipe escolhida; férias aparecem na tabela mensal sem entrar na escala.
 V402 [ChatGPT] — LIDERANÇA NA EQUIPE: seleção e meta únicas, com revezamento dominical.
 V401 [ChatGPT] — NUVEM: abrir a tabela do mês salvo, sem recalcular as folgas.
@@ -1498,7 +1498,8 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
   .folga-sugestao-item{align-items:flex-start;flex-direction:column}
 }
 
-/* V404 — impressão / PDF: somente a tabela mensal e seu cabeçalho. */
+/* V404 — impressão / PDF: tabela mensal e folha separada de folgas. */
+#v404FolgasPrint{display:none}
 @media print{
   @page{size:A4 landscape;margin:8mm}
   html,body{background:#fff!important}
@@ -1512,9 +1513,15 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
   th,td{position:static!important}
   .sun-card,.sunday-grid>*{break-inside:avoid}
   .print-head{display:block!important}
-  #resultadoCard > :not(#tabelaCard):not(.print-head),
+  #resultadoCard > :not(#tabelaCard):not(.print-head):not(#v404FolgasPrint),
   #resultadoCard #tabelaCard > :not(.section-title):not(.v384-legenda-pdf):not(.table-wrap){display:none!important}
   #resultadoCard .section-title{font-size:12px!important;margin:6px 0 4px!important}
+  #resultadoCard #v404FolgasPrint:not([hidden]){display:block!important;break-before:page;color:#111;font:11pt/1.4 Arial,sans-serif}
+  #v404FolgasPrint table{table-layout:fixed;font:11pt/1.4 Arial,sans-serif!important}
+  #v404FolgasPrint :is(th,td){padding:2mm!important;text-align:center;color:#111;background:#fff}
+  #v404FolgasPrint thead th{background:#eef2f7}
+  #v404FolgasPrint th:first-child{width:27mm}
+  #v404FolgasPrint tr{break-inside:avoid}
   .hint{display:none!important}
   .sunday-grid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important}
   .sun-card{padding:5px!important;font-size:9px!important;border:1px solid #ccc!important;break-inside:avoid}
@@ -3595,6 +3602,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
       <button type="button" class="btn secondary" id="btnHistorico">☁️ Salvar na nuvem</button>
     </div>
   </div>
+  <section id="v404FolgasPrint" aria-label="Total de folgas por dia" hidden></section>
 
 </section>
 
@@ -9823,6 +9831,35 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       setTimeout(() => dispatchAction(action), 80);
     });
   });
+  // Lê a mesma contagem que alimenta o quadro semanal do Resumo.
+  function prepararFolgasParaImpressao(){
+    const folha=$('v404FolgasPrint'), leitura=folgasDaTabelaMensal, escala=window.ultimaEscala;
+    folha.hidden=true;
+    folha.replaceChildren();
+    if(document.body.classList.contains('imprimindo-ferias') || !leitura || !escala ||
+      leitura.mes!==escala.mes || leitura.ano!==escala.ano ||
+      norm(escala.setor)!==norm($('setorSelecionado')?.value||''))return;
+    const {mes,ano,porDia}=leitura, totalDias=porDia.length-1;
+    const fmt=d=>String(d).padStart(2,'0')+'/'+String(mes+1).padStart(2,'0');
+    const dias=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+    const deslocamento=(new Date(ano,mes,1).getDay()+6)%7;
+    const semanas=[];
+    for(let inicio=1-deslocamento;inicio<=totalDias;inicio+=7){
+      const periodo=fmt(Math.max(1,inicio))+' a '+fmt(Math.min(inicio+6,totalDias));
+      const numeros=dias.map((_,i)=>{
+        const d=inicio+i;
+        return d<1||d>totalDias?'<td>—</td>':'<td data-dia="'+d+'"><small>'+fmt(d)+'</small><br><b>'+porDia[d]+'</b></td>';
+      }).join('');
+      semanas.push('<tr><th scope="row">'+periodo+'</th>'+numeros+'</tr>');
+    }
+    folha.innerHTML='<h2 class="section-title">Total de folgas por dia</h2>'+
+      '<p>'+htmlEsc(escala.setor)+' · '+String(mes+1).padStart(2,'0')+'/'+ano+'</p>'+
+      '<table><thead><tr><th scope="col">Semana</th>'+dias.map(d=>'<th scope="col">'+d+'</th>').join('')+
+      '</tr></thead><tbody>'+semanas.join('')+'</tbody></table>'+
+      '<p>Conta folga semanal, folga de domingo e DSR, inclusive no feriado. Não conta férias, folga de feriado nem compensação de feriado.</p>';
+    folha.hidden=false;
+  }
+  window.addEventListener('beforeprint',prepararFolgasParaImpressao);
   function imprimirEscala(){
     if(!window.ultimaEscala){ showToast('Gere a escala antes de imprimir.','warn'); return; }
     let h=document.getElementById('printHead');
