@@ -1261,6 +1261,8 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .dom-func.checked{background:var(--brand-lt);border-color:#BFDBFE}
 .dom-func.danger{background:var(--danger-lt);border-color:#FCA5A5}
 .dom-func.disabled{opacity:.55;cursor:not-allowed}
+.dom-func.em-ferias,.dom-func.em-ferias:hover{background:var(--danger-lt);border-color:#FCA5A5;opacity:1}
+.dom-ferias-status{display:inline-block;margin-top:4px;color:var(--danger-ink);font-size:12px;font-weight:800}
 .dom-func input[type=checkbox]{width:20px;height:20px;accent-color:var(--brand);margin-top:2px}
 .dom-func-main{min-width:0}
 .dom-func-main b{display:block;font-size:13.5px;font-weight:800;color:var(--ink);text-transform:uppercase;line-height:1.2}
@@ -6096,9 +6098,10 @@ function podeDomingo(i,idx){
   return !(anteriores.length===2 && anteriores[0] && anteriores[1]);
 }
 /* V403 — apenas a equipe escolhida para o balanço entra no rodízio como âncora. */
+function feriasNoDomingo(d,i){ return !!window.estaDeFeriasNaData?.(i,new Date(+$("ano").value,+$("mes").value,Number(d))); }
 function vaiTrabalharNoBalanco(i){
   const f=equipe[i], ano=+$('ano').value, mes=+$('mes').value, d=balancoDoMes(ano,mes);
-  if(!d||!f||foraDom(f)||window.estaDeFeriasNaData?.(i,new Date(ano,mes,d)))return false;
+  if(!d||!f||foraDom(f)||feriasNoDomingo(d,i))return false;
   return (selecaoManualDomingo[String(d)]||[]).map(Number).includes(i);
 }
 function violaAncoraBalanco(i,idx){
@@ -7847,7 +7850,7 @@ function normalizarSelecoesDomingais(doms, ativos){
   const out={}, bal=balancoDoMes(+$('ano').value,+$('mes').value);
   doms.forEach(d=>{
     const base=[...new Set((selecaoManualDomingo[String(d)]||[]).map(Number))]
-      .filter(i=>ativos.includes(i)&&(d!==bal||vaiTrabalharNoBalanco(i)));
+      .filter(i=>ativos.includes(i)&&!feriasNoDomingo(d,i)&&(d!==bal||vaiTrabalharNoBalanco(i)));
     out[d]=[...new Set(base)];
   });
   return out;
@@ -9058,7 +9061,7 @@ function gerarSetoresCore(){
   doms.forEach((d,idx)=>{
     const alvoDia=Number(alvosPorDomingo[d]||alvo);
     let esc=[];
-    const fixados=(selecaoManualDomingo[String(d)]||[]).map(Number).filter(i=>ativos.includes(i));
+    const fixados=(selecaoManualDomingo[String(d)]||[]).map(Number).filter(i=>ativos.includes(i)&&!feriasNoDomingo(d,i));
     const ehBalanco=(d===bal), semComplemento=v387DomingoSemComplemento(d,bal);
     // V127: 1º domingo já previsto no fechamento do mês anterior (folga antecipada publicada).
     let prevOp=null;
@@ -9592,17 +9595,18 @@ function renderSelecaoDomingosGeracao(){
   const modo=$('modoGeracao')?.value||'motor';
   const bal=balancoDoMes(+$('ano').value,+$('mes').value);
   const build=(mostrarFlag=false)=>doms.filter(d=>modo!=='motor' || Number(d)===Number(bal)).map(d=>{
-    const chave=String(d), escolhidos=new Set((selecaoManualDomingo[chave]||[]).map(Number));
+    const chave=String(d), escolhidos=new Set((selecaoManualDomingo[chave]||[]).map(Number).filter(i=>equipe[i]&&!foraDom(equipe[i])&&!feriasNoDomingo(d,i)));
     const ehBalanco=Number(d)===Number(bal);
     const mes=+$('mes').value+1;
     const cards=equipe.map((f,i)=>({f,i})).filter(({f})=>String(f.situacao||'A').trim().toUpperCase()==='A').map(({f,i})=>{ // V402: liderança na lista de todos os ativos; folga fixa no domingo desabilita
-      const emFerias=ehBalanco&&window.estaDeFeriasNaData?.(i,new Date(+$('ano').value,mes-1,d));
+      const emFerias=feriasNoDomingo(d,i);
       const disabled=emFerias||foraDom(f), checked=ehBalanco?vaiTrabalharNoBalanco(i):escolhidos.has(i);
-      return `<label class="dom-func ${(disabled&&!(ehBalanco&&checked))?'disabled':''} ${checked?'checked':''}">
+      return `<label class="dom-func ${disabled?'disabled':''} ${checked?'checked':''} ${emFerias?'em-ferias':''}">
         <input type="checkbox" data-dom="${d}" data-func="${i}" ${checked?'checked':''} ${disabled?'disabled':''}>
         <span class="dom-func-main">
           <b>${htmlEsc(f.nome)}</b>
-          <small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)}${f.subsetor?` • ${htmlEsc(f.subsetor)}`:''}${emFerias?' • FÉRIAS':foraDom(f)?' • '+(String(f.situacao||'A').toUpperCase()!=='A'?'AFASTADO(A)'+(f.situacaoDetalhe?' — '+htmlEsc(String(f.situacaoDetalhe).toUpperCase()):''):Number(f.folgaFixa)===0?'FOLGA FIXA NO DOMINGO':'NÃO APTO'):(ehLiderancaDomingo(f)?' • ⭐ LIDERANÇA':'')} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}</small>
+          ${emFerias?'<span class="dom-ferias-status">FÉRIAS</span>':''}
+          <small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)}${f.subsetor?` • ${htmlEsc(f.subsetor)}`:''}${emFerias?'':foraDom(f)?' • '+(String(f.situacao||'A').toUpperCase()!=='A'?'AFASTADO(A)'+(f.situacaoDetalhe?' — '+htmlEsc(String(f.situacaoDetalhe).toUpperCase()):''):Number(f.folgaFixa)===0?'FOLGA FIXA NO DOMINGO':'NÃO APTO'):(ehLiderancaDomingo(f)?' • ⭐ LIDERANÇA':'')} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}</small>
           ${(modo==='manual' || ehBalanco) && checked ? `<div class="dom-hour"><span>⏰</span><select class="func-dom-hour" data-dom-hour-func="${d}" data-func="${i}">${opcoesHorarioManual(horarioManualSelecionado(d,i),d)}</select></div>${ehBalanco?'':`<div class="dom-hour"><span>🛌</span><small style="font-weight:700">Folga posterior:</small><select class="func-folga-pos" data-dom-folga="${d}" data-func="${i}">${opcoesAntecipacaoPosterior(i,d)}</select></div>`}` : ''}
         </span>
       </label>`;
@@ -9635,12 +9639,13 @@ function renderSelecaoDomingosGeracao(){
     ch.onchange=()=>{
       const d=String(ch.dataset.dom),i=Number(ch.dataset.func),row=ch.closest('.dom-func');
       if(!selecaoManualDomingo[d])selecaoManualDomingo[d]=[];
-      const arr=new Set(selecaoManualDomingo[d].map(Number));
+      if(ch.disabled||feriasNoDomingo(d,i)){ch.checked=false;return;}
+      const arr=new Set(selecaoManualDomingo[d].map(Number).filter(j=>equipe[j]&&!foraDom(equipe[j])&&!feriasNoDomingo(d,j)));
       if(ch.checked){
         arr.add(i);
         if(Number(d)!==bal && modoGeracao==='manual' && $('modoCobertura')?.value==='grupos'){
           const grupoDaPessoa=grupos.find(g=>g.some(x=>Number(x)===i));
-          if(grupoDaPessoa?.length)grupoDaPessoa.forEach(x=>arr.add(Number(x)));
+          if(grupoDaPessoa?.length)grupoDaPessoa.forEach(x=>{const j=Number(x);if(equipe[j]&&!foraDom(equipe[j])&&!feriasNoDomingo(d,j))arr.add(j);});
         }
       }else{
         arr.delete(i);
@@ -9650,7 +9655,7 @@ function renderSelecaoDomingosGeracao(){
       if(Number(d)===bal)window.v45Persist?.();
       renderLiderancaDomingo();
       document.querySelectorAll(`input[data-dom="${d}"]`).forEach(x=>{
-        x.checked=Number(d)===Number(bal)?vaiTrabalharNoBalanco(Number(x.dataset.func)):arr.has(Number(x.dataset.func));
+        x.checked=!x.disabled&&(Number(d)===Number(bal)?vaiTrabalharNoBalanco(Number(x.dataset.func)):arr.has(Number(x.dataset.func)));
         const r=x.closest('.dom-func');
         if(r){
           r.classList.toggle('checked',x.checked);
@@ -13062,7 +13067,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     ch.checked=valor; ch.dispatchEvent(new Event('change',{bubbles:true}));
     return true;
   }
-  function motivo(ch){ const s=ch?.closest('.dom-func')?.querySelector('small')?.textContent||''; return /N[ÃA]O APTO/i.test(s)?'não apto':(/LIDERAN/i.test(s)?'liderança: escolha em ③':'indisponível'); }
+  function motivo(ch){ if(ch?.closest('.dom-func.em-ferias'))return 'férias'; const s=ch?.closest('.dom-func')?.querySelector('small')?.textContent||''; return /N[ÃA]O APTO/i.test(s)?'não apto':(/LIDERAN/i.test(s)?'liderança: escolha em ③':'indisponível'); }
   function outrosDomingos(d,i){
     let sel={}; try{ sel=selecaoManualDomingo||{}; }catch(e){}
     return Object.entries(sel).filter(([k,a])=>String(k)!==String(d)&&(a||[]).map(Number).includes(Number(i))).map(([k])=>String(k).padStart(2,'0')).sort();

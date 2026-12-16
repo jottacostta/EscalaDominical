@@ -378,3 +378,4 @@ No Setores, a liderança passa a participar da mesma seleção e conta uma únic
 - A seleção é guardada com o mês. Férias programadas seguem fora da escala e aparecem como FÉRIAS na tabela mensal, inclusive no balanço.
 - As regras de elegibilidade e 5×2 continuam ativas; sem alterações no Encarregados ou Supabase.
 - O quadro separado de folgas da liderança não aparece mais em Domingos; a lista única e as regras de folga existentes foram mantidas.
+- Em Domingos, cartões das pessoas de férias ficam vermelhos, com o rótulo FÉRIAS e sem permitir seleção nas datas do período.

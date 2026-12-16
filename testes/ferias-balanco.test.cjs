@@ -31,10 +31,26 @@ test('Setores: férias no balanço não bloqueiam janeiro e aparecem na tabela m
   const bal=(area,i)=>p.locator('#'+area+' input[data-dom="24"][data-func="'+i+'"]');
   const manual='selecaoDomingosManual', mista='selecaoDomingosMista';
   assert.equal(await bal(manual,idsBal.ferias).isDisabled(),true);
+  const cardFerias=bal(manual,idsBal.ferias).locator('..');
+  assert.match(await cardFerias.getAttribute('class'),/\bem-ferias\b/);
+  assert.equal(await cardFerias.locator('.dom-ferias-status').textContent(),'FÉRIAS');
+  assert.equal(await bal(manual,idsBal.ferias).isChecked(),false);
+  assert.notEqual(await cardFerias.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+
   for(const i of idsBal.selecionados){assert.equal(await bal(manual,i).isChecked(),false); await bal(manual,i).check();}
   for(const modo of ['mista','manual','motor']){
    await p.evaluate(modo=>{const el=$('modoGeracao');el.value=modo;el.dispatchEvent(new Event('change',{bubbles:true}));},modo);
    for(const i of idsBal.selecionados)assert.equal(await bal(modo==='mista'?mista:manual,i).isChecked(),true);
+   if(modo!=='motor'){
+    const area=modo==='mista'?mista:manual;
+    const domingo=(dia,i)=>p.locator('#'+area+' input[data-dom="'+dia+'"][data-func="'+i+'"]');
+    assert.equal(await domingo(3,idsBal.ferias).isEnabled(),true);
+    assert.equal(await domingo(3,idsBal.ferias).locator('..').locator('.dom-ferias-status').count(),0);
+    assert.equal(await domingo(10,idsBal.ferias).isDisabled(),true);
+    assert.equal(await domingo(10,idsBal.ferias).isChecked(),false);
+    assert.equal(await domingo(10,idsBal.ferias).locator('..').locator('.dom-ferias-status').textContent(),'FÉRIAS');
+   }
+
   }
   const r=await p.evaluate(()=>{
    const alvo=equipe.findIndex(f=>f.matricula==='501');
