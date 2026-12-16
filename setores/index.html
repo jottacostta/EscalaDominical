@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V404</title>
+<title>Escala de Setores — V405</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V405 [ChatGPT] — SALVAMENTO: reserva do rascunho, recuperação local e envio direto se a fila do navegador encher.
 V404 [ChatGPT] — IMPRESSÃO: tabela mensal sem avisos e totais diários de folga em folha separada.
 V403 [ChatGPT] — BALANÇO MANUAL: apenas a equipe escolhida; férias aparecem na tabela mensal sem entrar na escala.
 V402 [ChatGPT] — LIDERANÇA NA EQUIPE: seleção e meta únicas, com revezamento dominical.
@@ -1504,7 +1505,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
   @page{size:A4 landscape;margin:8mm}
   html,body{background:#fff!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none!important;animation:none!important;transition:none!important}
-  .top-header,.stepper,.bottom-bar,.menu-sheet,.toast-stack,.progress-overlay,.load-check-notice,#resultadoCard .actions,#resultadoCard #regraCard .actions,.modal-backdrop{display:none!important}
+  #v405RecuperarRascunho,.top-header,.stepper,.bottom-bar,.menu-sheet,.toast-stack,.progress-overlay,.load-check-notice,#resultadoCard .actions,#resultadoCard #regraCard .actions,.modal-backdrop{display:none!important}
   .app{padding:0!important;max-width:none!important}
   .card.step-panel{display:none!important}
   #resultadoCard{display:block!important;border:0!important;padding:0!important}
@@ -3243,7 +3244,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V404 · Impressão da tabela mensal</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V405 · Proteção do rascunho</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -10392,11 +10393,11 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       <p><b>Planilha Excel:</b> segue o modelo da empresa (aba PERECÍVEIS, colunas B a AQ, 31 dias).</p>
     `).hidden = false;
   }
-  function resetAll(){
+  async function resetAll(){
     if(!confirm('Recomeçar do zero? O que você preencheu nesta tela será perdido.\n(O quadro de funcionários importado do ERP continua salvo neste aparelho.)')) return;
     try { sessionStorage.removeItem(STORAGE_KEY); } catch(e){}
     try { localStorage.removeItem(STORAGE_KEY); } catch(e){}          // V147: antes só limpava o sessionStorage
-    try { window.v147LimparRascunho?.(); } catch(e){}
+    try { await window.v147LimparRascunho?.(); } catch(e){}
     try { window.v183LimparSnapshots?.(); } catch(e){}
     location.reload();
   }
@@ -10590,7 +10591,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const planoValido=()=>!window.motor5x2?.mesTem5x2?.()||!!window.motor5x2.estado()?.auditoria?.ok;
     if(!planoValido()){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
     if(!origem){window.showToast?.('Importe a FPRE815 da filial antes de salvar na nuvem.','warn',true);return;}
-    if(!navigator.onLine){baixarCopiaEscalaLocal();return;}
+    if(!navigator.onLine){window.showToast?.('Sem conexão. Mantenha esta aba aberta e tente salvar quando a internet voltar. Nada foi enviado à nuvem.','warn',true);return;}
     const assinatura=p=>JSON.stringify([{...p.config,filialFPRE:null},p.equipe,p.planejamento,p.resultado]);
     const atual=()=>sync.importacaoFPRE()===origem&&ultimaEscala===gerada&&planoValido()&&assinatura(montarProjeto())===assinatura(antes);
     salvandoNuvem=true;
@@ -10618,8 +10619,12 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       const p=montarProjeto();
       completarProjetoParaHistorico(p);
       const item={setor:p.config.setor||null,ano:p.config.ano,mes:Number(p.config.mes)+1,payload:p,versao:p.appVersion};
-      if(sync.capturar(item))window.showToast?.('Histórico na fila. Aguarde a confirmação da nuvem.','info',true);
-      else window.showToast?.('Não enviado. Confira se todos os funcionários são da filial importada.','warn',true);
+      const envio=await sync.salvarOnlineFPRE(item,atual);
+      if(envio==='fila')window.showToast?.('Histórico na fila. Aguarde a confirmação da nuvem.','info',true);
+      else if(envio==='confirmado')window.showToast?.(atual()?'Histórico confirmado na nuvem.':'Uma versão anterior foi salva. Salve novamente para enviar a escala atual.','ok',true);
+      else if(envio==='matriculas')window.showToast?.('Não enviado. Confira se todos os funcionários são da filial importada.','warn',true);
+      else if(envio==='armazenamento')window.showToast?.('O navegador não conseguiu guardar a fila e o envio não foi confirmado. Mantenha esta aba aberta e tente novamente.','warn',true);
+      else window.showToast?.('A nuvem não confirmou o envio. Tente novamente sem fechar a escala.','warn',true);
     }catch(e){window.showToast?.('A nuvem não confirmou o envio. Tente novamente sem fechar a escala.','warn',true);}
     finally{salvandoNuvem=false;}
   }
@@ -10698,7 +10703,49 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
    ════════════════════════════════════════════════════════════════════ */
 (function(){
   const CHAVE='escalaSetores.v147.rascunho', PREFIXO='ESCALA_SET_RASCUNHO::';
-  let pronto=false, ultimo='', avisouFalha=false;
+  let pronto=false, ultimo='', emGravacao='', geracao=0;
+  const RESERVA='escalaSetores.v405.reservaRascunho', LIMITE_RESERVA=512*1024;
+  let dbRascunho;
+  function abrirRascunhos(){
+    if(dbRascunho)return dbRascunho;
+    dbRascunho=new Promise((resolve,reject)=>{
+      const req=indexedDB.open('escalaSetores.reservaRascunho',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('rascunhos');
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+      req.onblocked=()=>reject(new Error('Armazenamento local indisponível'));
+    }).catch(e=>{dbRascunho=null;throw e;});
+    return dbRascunho;
+  }
+  async function reservaIDB(operacao,env){
+    const db=await abrirRascunhos();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('rascunhos',operacao==='ler'?'readonly':'readwrite');
+      const os=tx.objectStore('rascunhos');
+      let atual;
+      if(operacao==='limpar')os.delete(CHAVE);
+      else{
+        const req=os.get(CHAVE);
+        req.onsuccess=()=>{
+          atual=req.result;
+          if(operacao==='gravar'&&(!atual||atual.t<=env.t))os.put(env,CHAVE);
+        };
+      }
+      tx.oncomplete=()=>resolve(atual);
+      tx.onerror=tx.onabort=()=>reject(tx.error);
+    });
+  }
+  // Só ocupa/libera a própria reserva. Nunca remove escalas, fila ou dados de outros apps.
+  function manterReserva(tamanho){
+    const n=Math.max(65536,Math.min(LIMITE_RESERVA,tamanho));
+    try{
+      if((localStorage.getItem(RESERVA)||'').length<n)localStorage.setItem(RESERVA,' '.repeat(n));
+    }catch(e){}
+  }
+  function liberarReserva(){
+    try{if(localStorage.getItem(RESERVA)==null)return false;localStorage.removeItem(RESERVA);return true;}
+    catch(e){return false;}
+  }
   const el=id=>document.getElementById(id);
   const clone=o=>{try{return JSON.parse(JSON.stringify(o??null));}catch(e){return null;}};
 
@@ -10730,26 +10777,32 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     try{ sincronizarHistoricoUI?.(); }catch(e){}
   }
   window.v184ColetarExtra=coletarExtra; window.v184AplicarExtra=aplicarExtra;
-  function gravar(env){
-    let ok=false, okLocal=false;
-    try{localStorage.setItem(CHAVE,env);ok=okLocal=true;}catch(e){
-      // V216/V160: espaço cheio → libera cópias antigas e tenta de novo
-      try{ if(window.v216LiberarEspaco?.()){ localStorage.setItem(CHAVE,env); ok=okLocal=true; } }catch(e2){}
+  async function gravar(env){
+    const bruto=JSON.stringify(env);
+    let persistente=false, temporario=false;
+    try{localStorage.setItem(CHAVE,bruto);persistente=true;}catch(e){
+      if(liberarReserva())try{localStorage.setItem(CHAVE,bruto);persistente=true;}catch(_){}
     }
-    try{sessionStorage.setItem(CHAVE,env);ok=true;}catch(e){}
-    try{window.name=PREFIXO+env;ok=true;}catch(e){}
-    try{ okLocal ? window.v216EspacoOk?.() : window.v216AvisarSemEspaco?.(); }catch(e){}
-    return ok;
+    if(persistente)manterReserva(bruto.length);
+    try{sessionStorage.setItem(CHAVE,bruto);temporario=true;}catch(e){}
+    try{window.name=PREFIXO+bruto;temporario=temporario||window.name===PREFIXO+bruto;}catch(e){}
+    if(!persistente){try{await reservaIDB('gravar',env);persistente=true;}catch(e){}}
+    return {persistente,temporario};
   }
-  function salvar(){
-    if(!pronto) return;
+  async function salvar(){
+    if(!pronto)return;
     try{
-      const d=coletar(); if(!d.temConteudo||!d.proj) return;
-      const json=JSON.stringify(d); if(json===ultimo) return;
-      const ok=gravar(JSON.stringify({t:Date.now(),d:d}));
-      ultimo=json;
-      if(!ok&&!avisouFalha){ avisouFalha=true; window.showToast?.('⚠️ Este navegador não deixa salvar sozinho. Use o menu ⋮ → “Guardar histórico do mês” de vez em quando.','warn',true); }
-    }catch(e){ console.warn('Rascunho não salvo:',e); }
+      const d=coletar(); if(!d.temConteudo||!d.proj)return;
+      const json=JSON.stringify(d); if(json===ultimo||json===emGravacao)return;
+      emGravacao=json;
+      const atual=++geracao;
+      const {persistente,temporario}=await gravar({t:Date.now(),d});
+      if(atual!==geracao||!pronto)return;
+      emGravacao='';
+      if(persistente)ultimo=json;
+      if(persistente)window.v216EspacoOk?.();
+      else window.v216AvisarSemEspaco?.(temporario);
+    }catch(e){emGravacao='';console.warn('Rascunho não salvo:',e);}
   }
   function lerMaisRecente(){
     const cand=[];
@@ -10760,11 +10813,12 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     cand.sort((a,b)=>(b.t||0)-(a.t||0));
     return cand[0]||null;
   }
-  function limparRascunho(){
-    pronto=false;
+  async function limparRascunho(){
+    pronto=false;geracao++;
     try{localStorage.removeItem(CHAVE);}catch(e){}
     try{sessionStorage.removeItem(CHAVE);}catch(e){}
     try{ if(String(window.name).startsWith(PREFIXO)) window.name=''; }catch(e){}
+    try{await reservaIDB('limpar');}catch(e){}
   }
   window.v147LimparRascunho=limparRascunho;
 
@@ -10777,18 +10831,18 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       +'<button type="button" class="btn success sm" data-r="ir">Continuar</button>';
     const g=el('homeGrid'); if(g&&g.parentNode) g.parentNode.insertBefore(b,g); else document.body.prepend(b);
     b.querySelector('[data-r="ir"]').onclick=()=>{ try{ fecharHomeSetores(); }catch(e){} document.querySelector('.step[data-step="'+passo+'"]')?.click(); b.remove(); };
-    b.querySelector('[data-r="zero"]').onclick=()=>{ if(confirm('Apagar o que foi recuperado e começar do zero?')){ try{ localStorage.removeItem('escalaSetores.v64.state'); sessionStorage.removeItem('escalaSetores.v64.state'); }catch(e){} limparRascunho(); location.reload(); } };
+    b.querySelector('[data-r="zero"]').onclick=async()=>{ if(confirm('Apagar o que foi recuperado e começar do zero?')){ try{ localStorage.removeItem('escalaSetores.v64.state'); sessionStorage.removeItem('escalaSetores.v64.state'); }catch(e){} await limparRascunho(); location.reload(); } };
   }
 
-  function restaurar(){
-    const env=lerMaisRecente(); if(!env) return false;
+  function restaurar(env=lerMaisRecente(), exato=false){
+    if(!env)return false;
     const d=env.d; if(!d||!d.temConteudo||!d.proj) return false;
     // V181: se o projeto salvo é de um setor diferente do atual, NÃO restaura
     // a escala (domingos, tabela, painel, descansos). Só restaura
     // equipe/quadro/configurações.
     const setorAtual=(document.getElementById('setorSelecionado')?.value||'').trim();
     const setorSalvo=(d.proj.config?.setor||'').trim();
-    const trocouSetor = setorAtual && setorSalvo && setorAtual!==setorSalvo;
+    const trocouSetor = !exato && setorAtual && setorSalvo && setorAtual!==setorSalvo;
     if(trocouSetor){
       try{
         // Preserva apenas os dados cadastrais e de configuração; zera o resto.
@@ -10847,16 +10901,43 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       try{ renderHomeSetores?.(); }catch(e){}
     }catch(e){ console.error('Falha ao recuperar rascunho:',e); window.showToast=toastOrig; return false; }
     finally{ window.showToast=toastOrig; }
-    faixa(env.t,(d.extra&&d.extra.passo)||0);
+    if(exato){
+      try{fecharHomeSetores(); window.v45GotoStep?.(ultimaEscala?5:Number(d.extra?.passo||0),false);}catch(e){}
+    }else faixa(env.t,(d.extra&&d.extra.passo)||0);
     return true;
   }
 
-  // restaura depois que o app terminou de abrir (equipe da sessão, home de áreas)
+  // Uma cópia de reserva mais recente nunca substitui a escala aberta sem confirmação.
+  function oferecerReserva(env){
+    const c=env?.d?.proj?.config;
+    if(!c?.setor||!env?.d?.temConteudo)return;
+    const barra=document.createElement('div');barra.id='v405RecuperarRascunho';barra.className='alert info';
+    const texto=document.createElement('span');
+    texto.textContent='Rascunho recuperável neste navegador: '+c.setor+' · '+String(Number(c.mes)+1).padStart(2,'0')+'/'+c.ano+'. ';
+    const botao=document.createElement('button');botao.className='btn secondary sm';botao.textContent='Retomar rascunho';
+    botao.onclick=()=>{
+      if(!confirm('Retomar esse rascunho vai substituir a escala aberta nesta aba. Continuar?'))return;
+      if(restaurar(structuredClone(env),true)){barra.remove();ultimo='';salvar();}
+      else window.showToast?.('Não foi possível retomar o rascunho. A cópia de reserva foi mantida.','warn',true);
+    };
+    barra.append(texto,botao);
+    barra.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:12000;width:min(94vw,580px);margin:0';
+    const fechar=document.createElement('button');fechar.type='button';fechar.className='btn secondary sm';
+    fechar.textContent='Dispensar por agora';fechar.onclick=()=>barra.remove();
+    barra.append(' ',fechar);
+    document.body.append(barra);
+  }
   window.addEventListener('load',()=>setTimeout(()=>{
-    try{
-      if(!window.__V183_SETOR_PERSISTENCIA) restaurar();
-    }catch(e){ console.error(e); }
-    pronto=true; ultimo=''; salvar();
+    const local=lerMaisRecente();
+    try{if(!window.__V183_SETOR_PERSISTENCIA)restaurar(local);}catch(e){console.error(e);}
+    pronto=true;ultimo='';
+    reservaIDB('ler').then(env=>{
+      if(env?.t>(local?.t||0))setTimeout(()=>{
+        // Não deixe a cópia antiga restaurada pelo V183 substituir a reserva nova sem edição.
+        if(!geracao)ultimo=JSON.stringify(coletar());
+        oferecerReserva(env);
+      },400);
+    }).catch(()=>{});
   },1400));
   let t=null; const agendar=()=>{ clearTimeout(t); t=setTimeout(salvar,300); };
   document.addEventListener('input',agendar,true);
@@ -12063,18 +12144,22 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   };
 
   function lerMapa(){
-    try{ const raw=localStorage.getItem(KEY)||sessionStorage.getItem(KEY); const o=raw?JSON.parse(raw):{}; return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }catch(e){ return {}; }
+    const mapa={};
+    for(const meio of ['localStorage','sessionStorage']){
+      try{const o=JSON.parse(window[meio].getItem(KEY)||'{}');
+        for(const [k,v] of Object.entries(o||{}))if(v?.ts>=(mapa[k]?.ts||0))mapa[k]=v;
+      }catch(e){}
+    }
+    return mapa;
   }
   function podar(map,max){
     const agora=Date.now();
     return Object.fromEntries(Object.entries(map).filter(([k,v])=>v&&v.ts&&agora-v.ts<=MAX_IDADE&&Number(v.version)>=VERSAO).sort((a,b)=>b[1].ts-a[1].ts).slice(0,max));
   }
   function gravarMapa(map){
-    for(const max of [MAX_SNAPS,8,4,2]){
-      const raw=JSON.stringify(podar(map,max));
-      try{ localStorage.setItem(KEY,raw); return true; }catch(e){}
-    }
-    try{ sessionStorage.setItem(KEY,JSON.stringify(podar(map,2))); return true; }catch(e){}
+    const raw=JSON.stringify(podar(map,MAX_SNAPS));
+    try{ localStorage.setItem(KEY,raw); return true; }catch(e){}
+    try{ sessionStorage.setItem(KEY,raw); return true; }catch(e){}
     return false;
   }
   const lerUltimoSetor=()=>{ try{ return String(localStorage.getItem(LAST_KEY)||'').trim(); }catch(e){ return ''; } };
@@ -13329,27 +13414,19 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
 })();
 </script>
 <script>
-/* ═════ V216 (Setores) / V160 (Encarregados) — espaço do aparelho: libera cópias antigas e avisa quando não dá para salvar ═════ */
+/* V405 — informa o nível real de proteção do rascunho. */
 (function(){
-  const K='escalaSetores.v183.setores';   // cópias da escala por setor e mês (as maiores); os dois apps dividem o espaço quando abertos do computador
-  window.v216LiberarEspaco=function(){
-    try{ const raw=localStorage.getItem(K); if(!raw) return false; const m=JSON.parse(raw)||{}; const ent=Object.entries(m); if(ent.length<=1) return false;
-      const porSetor={}; ent.forEach(([k,v])=>{ const s=String(k).split('|')[0]; (porSetor[s]=porSetor[s]||[]).push([k,v]); });
-      const novo={}; Object.values(porSetor).forEach(l=>l.sort((a,b)=>(b[1]?.ts||0)-(a[1]?.ts||0)).slice(0,2).forEach(([k,v])=>novo[k]=v));
-      if(Object.keys(novo).length<ent.length){ localStorage.setItem(K,JSON.stringify(novo)); return true; }
-      // ainda não coube: fica só a mais recente de cada setor
-      const um={}; Object.values(porSetor).forEach(l=>{ const [k,v]=l.sort((a,b)=>(b[1]?.ts||0)-(a[1]?.ts||0))[0]; um[k]=v; });
-      if(Object.keys(um).length<ent.length){ localStorage.setItem(K,JSON.stringify(um)); return true; }
-    }catch(e){}
-    return false;
+  let aviso=null,tipo='';
+  window.v216AvisarSemEspaco=function(temporario){
+    const atual=temporario?'aba':'nenhum';
+    if(tipo===atual&&aviso?.isConnected)return;
+    aviso?.remove();
+    tipo=atual;
+    const texto=temporario?'O rascunho só está protegido nesta aba. Mantenha-a aberta e use Resumo → Salvar na nuvem.':
+      'O navegador não guardou o rascunho. Não feche nem atualize esta aba. Use Resumo → Salvar na nuvem.';
+    aviso=window.showToast?.(texto,'danger',true);
   };
-  let avisado=false;
-  window.v216AvisarSemEspaco=function(){
-    if(avisado) return; avisado=true;
-    const msg='⚠️ A escala NÃO ficou guardada neste aparelho (o espaço acabou ou o navegador não guarda dados). Para não perder o trabalho, toque agora em ⋮ → “Guardar histórico do mês”.';
-    window.showToast?.(msg,'danger',true);
-  };
-  window.v216EspacoOk=function(){ avisado=false; };
+  window.v216EspacoOk=function(){aviso?.remove();aviso=null;tipo='';};
 })();
 </script>
 <script>
@@ -19765,9 +19842,8 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   function toast(msg, tipo){ try{ (window.showToast||function(){})(msg, tipo||'ok', true); }catch(e){} }
 
   // ---- gravar: o app chama isto no "Guardar histórico do mês", com o payload exato ----
-  function capturar(item){
-    try{
-      if(!item || !item.payload || !item.ano || !item.mes) return;
+  function prepararEnvio(item){
+      if(!item || !item.payload || !item.ano || !item.mes) return null;
       var setor = item.setor ? String(item.setor) : '';
       const fpre=ST.fpre;
       if(item.payload?.system==='SETORES'){
@@ -19778,10 +19854,42 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
         if(!pessoas.length||pessoas.some(p=>!permitidas.has(norm(p.matricula))))return false;
       }
       var localKey = APP + '|' + (fpre?fpre.loja+'|':'') + setor + '|' + item.ano + '-' + item.mes;
-      filaAdd({ localKey:localKey, setor:(setor||null), ano:Number(item.ano), mes:Number(item.mes),
-                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:Date.now(), loja:fpre?.loja, usuario:fpre?.usuario });
-      flush({ silencioso:true }); return true;                 // tenta já, se der (logado + online)
+      return { localKey:localKey, setor:(setor||null), ano:Number(item.ano), mes:Number(item.mes),
+                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:Date.now(), loja:fpre?.loja, usuario:fpre?.usuario };
+  }
+  function capturar(item){
+    try{
+      const it=prepararEnvio(item);
+      if(!it)return it;
+      filaAdd(it);
+      flush({ silencioso:true }); return true;
     }catch(e){}
+  }
+  async function salvarOnlineFPRE(item,continua){
+    const fpre=ST.fpre;
+    if(!fpre||!navigator.onLine||!continua())return 'nao-confirmado';
+    const it=prepararEnvio(item);
+    if(!it)return it===false?'matriculas':'nao-confirmado';
+    try{ filaAdd(it); }
+    catch(e){
+      return serializarEnvio(async()=>{
+        try{
+          if(ST.fpre!==fpre||!navigator.onLine||!continua())return 'nao-confirmado';
+          const c=await carregarSupa(), u=await c.auth.getUser();
+          if(u?.data?.user?.id!==fpre.usuario||ST.fpre!==fpre||!continua())return 'nao-confirmado';
+          // Uma fila antiga do mesmo setor/mês pode sobrescrever o envio mais novo.
+          // Sem acesso à fila ou com item nesse endereço, não enviar por fora dela.
+          const fila=JSON.parse(localStorage.getItem(LSK_FILA)||'{}');
+          if(!fila||typeof fila!=='object'||fila[it.localKey])return 'armazenamento';
+          const r=await enviarItem(c,fpre,it);
+          if(r.error||r.data?.id!==it.localKey||!['criado','atualizado','sem-mudanca'].includes(r.data?.status))return 'nao-confirmado';
+          if(ST.fpre===fpre&&continua())window.v217MarcarGuardado?.(it.payload);
+          return 'confirmado';
+        }catch(e){return 'armazenamento';}
+      });
+    }
+    flush({silencioso:true});
+    return 'fila';
   }
 
   // ---- carregar supabase-js sob demanda ----
@@ -19813,10 +19921,19 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   }
 
   // ---- enviar a fila (idempotente no servidor via RPC salvar_escala) ----
-  function flush(opts){
+  function serializarEnvio(executar){
     const anterior=filaEmEnvio||Promise.resolve();
-    const atual=anterior.catch(()=>{}).then(()=>enviarFila(opts));
-    filaEmEnvio=atual; atual.finally(()=>{if(filaEmEnvio===atual)filaEmEnvio=null;}); return atual;
+    const atual=anterior.catch(()=>{}).then(executar);
+    filaEmEnvio=atual;
+    const limpar=()=>{if(filaEmEnvio===atual)filaEmEnvio=null;};
+    atual.then(limpar,limpar);
+    return atual;
+  }
+  function flush(opts){ return serializarEnvio(()=>enviarFila(opts)); }
+  function enviarItem(c,fpre,it){
+    const id=APP+'|'+fpre.loja+'|'+(it.setor||'')+'|'+it.ano+'-'+it.mes;
+    return c.rpc('salvar_escala_setores', {p_id:id,p_loja_id:fpre.loja,p_app:APP,p_setor:it.setor,
+              p_ano:it.ano,p_mes:it.mes,p_payload:it.payload,p_versao:it.versao,p_device:it.device});
   }
   function enviarFila(opts){
     opts = opts || {};
@@ -19831,9 +19948,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
           if(i >= chaves.length){ if(!opts.silencioso) toast('☁️ Histórico sincronizado na nuvem ('+enviados+').'); atualizarBadge(); return { enviados:enviados }; }
           var k = chaves[i++], it = itens[k];
           if(ST.fpre!==fpre)return {enviados:enviados,motivo:'mudou-filial'};
-          var id = APP + '|' + fpre.loja + '|' + (it.setor||'') + '|' + it.ano + '-' + it.mes;
-          return c.rpc('salvar_escala_setores', { p_id:id, p_loja_id:fpre.loja, p_app:APP, p_setor:it.setor,
-                    p_ano:it.ano, p_mes:it.mes, p_payload:it.payload, p_versao:it.versao, p_device:it.device })
+          return enviarItem(c,fpre,it)
             .then(function(r){
               if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
               if(filaLer()[k]?.at===it.at)filaDel(k);
@@ -20091,7 +20206,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(!navigator.onLine||!lsGet('escala-setores-codigo-auth'))return null;
     try{const c=await carregarSupa(),{data}=await c.auth.getSession();return data?.session?.access_token||null;}catch(e){return null;}
   }
-  window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, salvarPendenciaFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
+  window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, salvarPendenciaFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, salvarOnlineFPRE, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
   window.escalaSync.tokenGabriel = tokenGabriel;   // V381
 })();
