@@ -1,0 +1,105 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {chromium}=require('playwright');
+
+test('Setores: janeiro válido com fila indisponível: envio direto e confirmação real',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage({viewport:{width:390,height:844}}),erros=[];
+  p.on('pageerror',e=>erros.push(e.message));
+  p.setDefaultTimeout(7500);
+  await p.route('https://**',r=>r.abort());
+  await p.addInitScript(()=>{
+   const usuario={id:'usuario-teste',is_anonymous:true};
+   window.pedidosTeste=[]; window.avisosTeste=[];
+   addEventListener('DOMContentLoaded',()=>{window.showToast=(msg)=>window.avisosTeste.push(msg);});
+   window.supabase={createClient:()=>({
+    auth:{getUser:async()=>({data:{user:usuario}}),getSession:async()=>({data:{session:{user:usuario}}})},
+    rpc:(nome,parametros)=>new Promise(resolver=>window.pedidosTeste.push({nome,parametros,resolver}))
+   })};
+   const append=HTMLHeadElement.prototype.appendChild;
+   HTMLHeadElement.prototype.appendChild=function(no){
+    if(no.tagName==='SCRIPT'&&no.src.includes('/supabase-js@')){queueMicrotask(()=>no.onload?.());return no;}
+    return append.call(this,no);
+   };
+  });
+  await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+  await p.waitForTimeout(1700);
+  await p.locator('#comeceFechar:visible').click({timeout:1600}).catch(()=>{});
+  await p.locator('[data-home-setor="Padaria"]').evaluate(el=>el.click());
+  await p.locator('.is-abrir:visible').first().evaluate(el=>el.click());
+  const ids=Array.from({length:14},(_,i)=>String(501+i));
+  const texto=['Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo;SetorEmprestimo;SegundaFolgaFixa',
+   ...ids.map((id,i)=>[id,'Fictício '+i,i%2?'06:00-14:20':'14:00-22:20','Padeiro',i%2?'Abertura':'Fechamento','Padaria','','','A','','','','1','',''].join(';'))].join('\n');
+  await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Padaria.txt',mimeType:'text/plain',buffer:Buffer.from(texto)});
+  await p.waitForFunction(()=>equipe.length===14);
+  const gerou=await p.evaluate(ids=>{
+   escalaSync.registrarImportacaoFPRE('05',ids);
+   $('mes').value='0';$('ano').value='2027';gerarSetoresCore(); v266Horarios.confirmar();
+   return motor5x2.plano()?.auditoria?.ok;
+  },ids);
+  assert.equal(gerou,true);
+
+  const clicar=()=>p.locator('#btnHistorico').evaluate(el=>el.click());
+  const responder=async(pg,nome,data,error)=>{
+   await pg.waitForFunction(nome=>window.pedidosTeste?.[0]?.nome===nome,nome);
+   await pg.evaluate(({data,error})=>window.pedidosTeste.shift().resolver({data,error}),{data,error});
+  };
+  const validar=async(pg,status)=>{
+   await responder(pg,'estado_fpre815_setores',{status:'base-existente'});
+   await responder(pg,'validar_fpre815_setores',status);
+  };
+  const fila='escalaSync.fila.setores';
+  const modo=async()=>p.evaluate(()=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){
+      if(window.storageCheio&&k==='escalaSync.fila.setores')throw new DOMException('Teste de quota','QuotaExceededError');
+      return set.call(this,k,v);
+    };
+    window.storageCheio=true;
+  });
+  await modo();
+  const status={status:'valido',loja_id:'loja-ficticia-05'};
+  await clicar();
+  await validar(p,status);
+  await p.waitForFunction(()=>pedidosTeste[0]?.nome==='salvar_escala_setores');
+  const primeiro=await p.evaluate(()=>pedidosTeste[0].parametros);
+  assert.equal(primeiro.p_loja_id,'loja-ficticia-05');
+  assert.equal(primeiro.p_ano,2027);
+  assert.equal(primeiro.p_mes,1);
+  assert.equal(primeiro.p_payload.equipe.atual.length,14);
+  assert.equal(await p.evaluate(()=>escalaSync.filaCount()),0);
+  assert.equal(await p.evaluate(()=>avisosTeste.some(t=>t.includes('confirmado na nuvem'))),false);
+  await responder(p,'salvar_escala_setores',{id:primeiro.p_id,status:'criado'},null);
+  await p.waitForFunction(()=>avisosTeste.some(t=>t.includes('Histórico confirmado na nuvem')));
+  assert.equal(await p.evaluate(()=>avisosTeste.some(t=>t.includes('todos os funcionários'))),false);
+  await clicar();
+  await validar(p,status);
+  await p.waitForFunction(()=>pedidosTeste[0]?.nome==='salvar_escala_setores');
+  await responder(p,'salvar_escala_setores',null,{message:'falha simulada'});
+  await p.waitForFunction(()=>avisosTeste.some(t=>t.includes('A nuvem não confirmou')));
+  assert.equal(await p.evaluate(()=>avisosTeste.filter(t=>t.includes('Histórico confirmado na nuvem')).length),1);
+  // A tentativa direta não ultrapassa uma versão anterior ainda presente na fila.
+  await p.evaluate(({fila,id})=>{
+    window.storageCheio=false;
+    localStorage.setItem(fila,JSON.stringify({[id]:{localKey:id,loja:'loja-ficticia-05',usuario:'usuario-teste'}}));
+    window.storageCheio=true;
+  },{fila,id:primeiro.p_id});
+  await clicar();
+  await validar(p,status);
+  await p.waitForFunction(()=>avisosTeste.some(t=>t.includes('não conseguiu guardar a fila')));
+  assert.equal(await p.evaluate(()=>pedidosTeste.length),0);
+  const baixou=await p.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.downloadTeste=false;window.baixarCopiaEscalaLocal=()=>window.downloadTeste=true;return downloadTeste;});
+  assert.equal(baixou,false);
+  let downloads=0;p.on('download',()=>downloads++);
+  await clicar();
+  await p.waitForFunction(()=>avisosTeste.some(t=>t.includes('Sem conexão')));
+  assert.equal(downloads,0);
+  assert.equal(await p.evaluate(()=>pedidosTeste.length),0);
+  assert.equal(await p.evaluate(()=>motor5x2.plano()?.auditoria?.ok),true);
+  assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});
