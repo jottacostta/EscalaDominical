@@ -18814,6 +18814,9 @@ function domingosQuantidadeForaDoSugerido(){
       const d=new Date(m.ano,m.mes,1,12);if(d.getDay()!==0)return true;
       const fixas=[f.folgaPendente?null:diaFolgaExtra(f.folgaFixa),diaFolgaExtra(f.folgaFixaExtra)].filter(x=>x!==null&&x>0);
       const fixa=Math.min(...fixas);if(!Number.isFinite(fixa)||fixa<4)return true;
+      const anteriores=semanaSalva(funcionarioChave(f,i),dataKey(segundaDaSemana(d)));
+      // Não trate um mês sem histórico importado como prova de sequência incompatível.
+      if(!anteriores.some(k=>k<dataKey(d)))return true;
       const corte=new Date(d);corte.setDate(d.getDate()+fixa-6);
       while(corte<d){if(descansoExistente(i,corte))return true;corte.setDate(corte.getDate()+1);}
       return false;
