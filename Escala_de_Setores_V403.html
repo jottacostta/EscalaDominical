@@ -9061,8 +9061,14 @@ function gerarSetoresCore(){
   doms.forEach((d,idx)=>{
     const alvoDia=Number(alvosPorDomingo[d]||alvo);
     let esc=[];
-    const fixados=(selecaoManualDomingo[String(d)]||[]).map(Number).filter(i=>ativos.includes(i)&&!feriasNoDomingo(d,i));
+    const escolhidos=[...new Set((selecaoManualDomingo[String(d)]||[]).map(Number))].filter(i=>ativos.includes(i));
+    const fixados=escolhidos.filter(i=>!feriasNoDomingo(d,i));
     const ehBalanco=(d===bal), semComplemento=v387DomingoSemComplemento(d,bal);
+    // Uma marcação anterior pode ter virado indisponível com férias cadastradas depois.
+    if((ehBalanco||comEdicao)&&escolhidos.length>fixados.length){
+      const ausentes=escolhidos.filter(i=>!fixados.includes(i)).map(i=>equipe[i].nome);
+      avisos.push(`${formatarDataDomingo(d)}: não deu para manter a escolha manual de ${ausentes.join(', ')}. Motivo: férias programadas.`);
+    }
     // V127: 1º domingo já previsto no fechamento do mês anterior (folga antecipada publicada).
     let prevOp=null;
     if(idx===0 && !semComplemento && !dividir && !ehBalanco && modoGeracaoAtual!=='manual' && !(modo==='funcao' && (fixosPorIdx[0]||[]).length)){
