@@ -38,7 +38,7 @@ jobs:
         run: node --test codigo-janela.test.cjs gabriel-investigacao.test.cjs gabriel-ia-v381.test.cjs folgas-separadas-v382.test.cjs
       - name: Validar salvamento e reabertura com novas matrículas
         working-directory: testes
-        run: node --test nuvem-pendencia.test.cjs nuvem-pendencia-db.test.cjs restaurar-validacao-local.test.cjs lideranca-na-equipe.test.cjs ferias-balanco.test.cjs impressao-mensal.test.cjs folga-semanal-exata.test.cjs
+        run: node --test nuvem-pendencia.test.cjs nuvem-pendencia-db.test.cjs restaurar-validacao-local.test.cjs lideranca-na-equipe.test.cjs ferias-balanco.test.cjs impressao-mensal.test.cjs folga-semanal-exata.test.cjs virada-folgas.test.cjs
       - name: Validar proteção do rascunho com pouco espaço
         working-directory: testes
         run: node --test --test-concurrency=1 rascunho-reserva.test.cjs nuvem-fila.test.cjs
