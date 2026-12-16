@@ -42,6 +42,14 @@ test('Setores V402 integra liderança, preserva escolhas e reveza dois líderes'
     assert.deepEqual(agrupar,{enc:false,fixo:true});
     await ch(enc).check();
     await ch(oper).check();
+    // Mesmo com uma liderança escolhida, seus controles antigos não formam outra seção.
+    if(/V403/.test(await p.title())){
+      assert.equal(await p.locator('#liderancaDomingoArea').count(),1);
+      assert.equal(await p.locator('#liderancaDomingoArea').isVisible(),false);
+      assert.equal(await ch(enc).isVisible(),true);
+      assert.equal(await ch(enc).isChecked(),true);
+    }
+
     assert.match(await p.locator('#selecaoDomingosMista [data-geracao-dom="6"] .dom-count').textContent(),/2 escolhidos · meta 7/);
     await p.locator('#selecaoDomingosMista [data-v387-sem-complemento="6"]').check();
     const misto=await p.evaluate(()=>{gerarSetoresCore();return trabalhoDomingo[6]});

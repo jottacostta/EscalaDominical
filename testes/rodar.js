@@ -767,6 +767,15 @@ async function testarBalancos(browser, app, nome, v, chave){
   else await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt'));
   await p.waitForTimeout(2500);
   await mudarMes(p, 2, ano); await p.waitForTimeout(900);
+  const balManual=setores && Number(app.match(/V(\d+)\.html$/)?.[1])>=403;
+  let selecionada=null;
+  if(balManual){
+    selecionada=await p.evaluate(d=>{
+      const i=equipe.findIndex(f=>!foraDom(f));
+      selecaoManualDomingo[d]=[i]; renderSelecaoDomingosGeracao?.();
+      return i;
+    },dMar[1]);
+  }
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800);
@@ -774,7 +783,12 @@ async function testarBalancos(browser, app, nome, v, chave){
   const arq = path.join(require('os').tmpdir(), `teste_bal_${v}_` + dl.suggestedFilename()); await dl.saveAs(arq);
   const j = JSON.parse(fs.readFileSync(arq, 'utf8')), dbJ = j?.planejamento?.datasBalanco;
   ok(Array.isArray(dbJ) && dbJ.some(b => b.d === dMar[1] && b.m === 2 && b.a === ano) && dbJ.some(b => b.d === dSet[1] && b.m === 8) && !dbJ.some(b => b.m === 5), `o histórico guardado (${dl.suggestedFilename()}) leva as datas de balanço: março ${dMar[1]} e setembro ${dSet[1]}, junho não`);
+  if(balManual){
+    ok(selecionada>=0 && JSON.stringify(j?.resultado?.trabalhoDomingo?.[dMar[1]])===JSON.stringify([selecionada]) &&
+      JSON.stringify(j?.planejamento?.selecaoManualDomingo?.[dMar[1]])===JSON.stringify([selecionada]), 'a escala de março guardada conserva apenas a pessoa escolhida para o balanço');
+  }else{
   ok(Object.values(j?.resultado?.trabalhoDomingo || {}).some(a => a && a.length > 3) || !!j?.resultado?.trabalhoDomingo?.[dMar[1]], 'a escala de março guardada tem o domingo de balanço com a equipe');
+  }
   await ctx.close();
   // (4) aparelho novo: abrir o histórico traz as datas e grava no aparelho
   { const { p, erros: er2, ctx } = await novaPagina(browser); await abrir(p);
@@ -1939,10 +1953,13 @@ async function testarMesPassadoGuardado(browser, app, nome, abrir){
 }
 
 /* V314 — 2×1 no Por cargo: quem começa a dupla trabalha o domingo seguinte (nenhum domingo isolado), sem passar do número pedido */
-async function testarDuplaPorCargo(browser, app, nome){
+// O Gerar sorteia um cenário novo no Por cargo. Cubra as duas sequências
+// reproduzíveis: meta completa e falta avisada, já observada na V402.
+async function testarDuplaPorCargo(browser, app, nome, { semente = 42, faltaAvisada = false } = {}){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 314) return;
   console.log('\n▶ ' + nome + ' — 🔁 2×1 no Por cargo: quem começa a dupla trabalha o domingo seguinte');
-  const { p, erros } = await novaPagina(browser);
+  const { p, erros, ctx } = await novaPagina(browser);
+  await p.addInitScript(n => { Math.random = () => (n - 0.5) / 1e9; }, semente);
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
   await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
@@ -1961,13 +1978,20 @@ async function testarDuplaPorCargo(browser, app, nome){
       let run = 0; s.forEach(v => { run = v ? 0 : run + 1; if(run > maxFolga) maxFolga = run; }); trabMin = Math.min(trabMin, s.slice(2).reduce((a, b) => a + b, 0));
       for(let k = 2; k < s.length; k++){ if(s[k - 2] && s[k - 1] && s[k]) tres++; if(!s[k - 2] && s[k - 1] && !s[k] && !(k === 3 && !s[0] && !s[1])) isolado++; } });   // sem mês passado: trabalhar o 1º e folgar o 2º é permitido
     const balc = equipe.map((f, i) => i).filter(i => /BALCONISTA/.test(equipe[i].cargo)).map(i => doms.filter(d => (trabalhoDomingo[d] || []).includes(i)).length);
-    return { balc, maxFolga, trabMin, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => integrada || ops.includes(i)).length), isolado, tres, ultSo, ultSoNo1, bloq: /bloqueada/i.test($('validacao').innerText), total: funcoesDoSetor().reduce((n,fn)=>n+qtdFuncaoBase(fn.chave),0) }; }, +app.match(/V(\d+)\.html$/)[1]>=402);
+    return { balc, maxFolga, trabMin, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => integrada || ops.includes(i)).length), isolado, tres, ultSo, ultSoNo1, aviso: $('validacao').innerText, bloq: /bloqueada/i.test($('validacao').innerText), total: funcoesDoSetor().reduce((n,fn)=>n+qtdFuncaoBase(fn.chave),0) }; }, +app.match(/V(\d+)\.html$/)[1]>=402);
   ok(r.isolado === 0 && r.tres === 0, nome + ': quem começa a dupla trabalha o domingo seguinte — nenhum domingo isolado (' + r.isolado + ') e ninguém com 3 seguidos (' + r.tres + ')');
-  ok(r.porDom.every(n => n === r.total) && !r.bloq, nome + ': o número do Por cargo continua valendo (' + r.porDom.join(', ') + ' pessoas; meta ' + r.total + ')');
+  if(faltaAvisada){
+    const ultimo = r.porDom.at(-1);
+    ok(!r.bloq && r.porDom.slice(0, -1).every(n => n === r.total) &&
+      (ultimo === r.total || (ultimo === r.total - 1 && /29\/11\/2026: OPERADOR DE CAMARA FRIA 4\/5/.test(r.aviso))),
+      nome + ': o último domingo não pode ficar abaixo da meta sem aviso específico (' + r.porDom.join(', ') + '; meta ' + r.total + ')');
+  }else{
+    ok(r.porDom.every(n => n === r.total) && !r.bloq, nome + ': o número do Por cargo continua valendo (' + r.porDom.join(', ') + ' pessoas; meta ' + r.total + ')');
+  }
   ok(r.ultSoNo1 === r.ultSo, nome + ': quem trabalhou só o último domingo do mês passado trabalha o 1º (' + r.ultSoNo1 + ' de ' + r.ultSo + ')');
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] >= 315) ok(r.trabMin >= 1 && r.maxFolga <= 4, nome + ': com o Por cargo como teto, ninguém disponível fica esperando demais — todos trabalham ao menos 1 domingo (mín. ' + r.trabMin + ') e a maior espera é ' + r.maxFolga + ' domingos (V315: entra primeiro quem está há mais tempo sem domingo)');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
-  await p.close();
+  await ctx.close();
 }
 
 /* V200 — Encarregados: motor 5×2 acrescenta 1 folga quando a folga fixa + feriado no fim da semana deixariam 6 dias seguidos */
@@ -4639,7 +4663,7 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 294) await testarSugestao5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 295) await testarTabelaMensal5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 296) await testarDomingos2x1(browser, APP_SETORES, 'Setores', abrirSetoresFL);
-       if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 297) await testarFeriados(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarFeriadoDomingo5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDomingoPorFuncao5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarRodizio2x1Automatico(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaio2x1MesPassado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarLiderancaDuplas5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaioUsaEscolhas6x1(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarAcougueSemFixo(browser, APP_SETORES, 'Setores'); await testarConfirmadosPorCargo(browser, APP_SETORES, 'Setores'); await testarMesPassadoGuardado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDuplaPorCargo(browser, APP_SETORES, 'Setores'); await testarVagaUnicaSemTurno(browser, APP_SETORES, 'Setores'); await testarAvisoTetoPorCargo(browser, APP_SETORES, 'Setores'); await testarConcordoCenarioLimpar(browser, APP_SETORES, 'Setores'); await testarDomingosEquilibrados2x1(browser, APP_SETORES, 'Setores');
+       if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 297) await testarFeriados(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarFeriadoDomingo5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDomingoPorFuncao5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarRodizio2x1Automatico(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaio2x1MesPassado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarLiderancaDuplas5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaioUsaEscolhas6x1(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarAcougueSemFixo(browser, APP_SETORES, 'Setores'); await testarConfirmadosPorCargo(browser, APP_SETORES, 'Setores'); await testarMesPassadoGuardado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDuplaPorCargo(browser, APP_SETORES, 'Setores'); if(LIDER_NA_EQUIPE(APP_SETORES)) await testarDuplaPorCargo(browser, APP_SETORES, 'Setores (cenário de falta)', { semente: 999999, faltaAvisada: true }); await testarVagaUnicaSemTurno(browser, APP_SETORES, 'Setores'); await testarAvisoTetoPorCargo(browser, APP_SETORES, 'Setores'); await testarConcordoCenarioLimpar(browser, APP_SETORES, 'Setores'); await testarDomingosEquilibrados2x1(browser, APP_SETORES, 'Setores');
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 297) await testarImprimirMensal(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 298) await testarCenariosVariados(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 365) await testarFolgaMoavi(browser, APP_SETORES, 'Setores', abrirSetoresFL);
