@@ -24,11 +24,18 @@ async function testarFolgasLider5x2(browser, app){
       liderancaManualDomingo={__ref:refLideranca(),[dom]:{enc,dsr:{[enc]:{ant:'2027-10-07'}}}};
       renderLiderancaDomingo();
     });
-    const auto=p.getByRole('checkbox',{name:'Escolher folgas 5×2 do encarregado automaticamente'});
-    await auto.waitFor();
+    const quadroOculto=+app.match(/V(\d+)\.html$/)[1]>=403;
+    const auto=p.locator('#v373FolgasLiderAuto');
+    await auto.waitFor({state:quadroOculto?'attached':'visible'});
+    if(quadroOculto) assert.equal(await auto.isVisible(),false,'O ajuste legado fica oculto na tela Domingos');
+    const marcar=async ligado=>{
+      if(!quadroOculto)return auto.setChecked(ligado);
+      // Simula a opção legada sem reabrir a seção na interface atual.
+      return auto.evaluate((el,checked)=>{el.checked=checked;el.dispatchEvent(new Event('change',{bubbles:true}));},ligado);
+    };
     assert.equal(await auto.isChecked(),false);
     assert.ok(await p.locator('.lider-dsr').count()>0);
-    await auto.check();
+    await marcar(true);
     assert.equal(await p.locator('.lider-dsr').count(),0);
     assert.equal(await p.locator('[data-folga-lider-auto]').count(),2);
     assert.equal(await p.evaluate(()=>window.motor5x2.estado().geracaoPendente),true);
@@ -64,12 +71,12 @@ async function testarFolgasLider5x2(browser, app){
       v45GotoStep(3,false);
     });
     assert.equal(await auto.isChecked(),true,'A recuperação do histórico devolve a opção');
-    await auto.uncheck();
+    await marcar(false);
     assert.ok(await p.locator('.lider-dsr').count()>0,'Desligada, volta a escolha manual');
     assert.equal(await p.evaluate(()=>Object.values(liderancaManualDomingo).some(r=>Object.values(r?.dsr||{}).some(d=>d.ant==='2027-10-07'))),true);
     await p.evaluate(()=>{$('ano').value='2026';$('mes').value='9';renderLiderancaDomingo();});
     const so5x2=+app.match(/V(\d+)\.html$/)[1]>=374;
-    assert.equal(await auto.isVisible(),so5x2,so5x2?'A opção funciona em qualquer mês novo':'No mês 6×1 a opção não aparece');
+    assert.equal(await auto.isVisible(),so5x2&&!quadroOculto,quadroOculto?'A seção segue oculta em outro mês':so5x2?'A opção funciona em qualquer mês novo':'No mês 6×1 a opção não aparece');
     assert.deepEqual(erros,[]);
   }finally{await ctx.close();}
 }
