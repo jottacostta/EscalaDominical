@@ -244,7 +244,8 @@ test('6+3 escolhe a próxima semana de segunda a domingo, sem mexer no domingo',
 test('6+3 oficial depende da marcação no mês, filial e setor; histórico preserva a confirmação',()=>{
   const exec=()=> {
     const ls=new Map(), campos={mes:{value:0},ano:{value:2027},setorSelecionado:{value:'TESTE'}};
-    const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2027-01-28','2026-12-31','2027-02-02','2027-02-05'];
+    // A semana de 25–31 tem só uma folga de seg–sáb, pois o domingo 31 já conta.
+    const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2026-12-31','2027-02-02','2027-02-05'];
     const c={console,Date,document:{readyState:'loading',getElementById:k=>campos[k]?{...campos[k],addEventListener(){}}:null,addEventListener(){}},
       localStorage:{getItem:k=>ls.get(k),setItem:(k,v)=>ls.set(k,v)},equipe:[{matricula:'ficticia',nome:'Pessoa A',folgaPendente:true,turno:'ABERTURA'}],
       trabalhoDomingo:{3:[],10:[0],17:[0],24:[0],31:[]},trabalhoFeriado:{},folgasCompensatorias:{},feriados:()=>({}),estadoFinalMes:{},
