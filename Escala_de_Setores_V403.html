@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V403 [ChatGPT] — FÉRIAS NO BALANÇO: quem está de férias não entra na meta obrigatória e aparece como FÉRIAS na tabela mensal.
+V403 [ChatGPT] — BALANÇO MANUAL: apenas a equipe escolhida; férias aparecem na tabela mensal sem entrar na escala.
 V402 [ChatGPT] — LIDERANÇA NA EQUIPE: seleção e meta únicas, com revezamento dominical.
 V401 [ChatGPT] — NUVEM: abrir a tabela do mês salvo, sem recalcular as folgas.
 V400 [ChatGPT] — RASCUNHO LOCAL: revalida o plano 5×2 restaurado sem redistribuir folgas.
@@ -3232,7 +3232,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V403 · Férias no balanço</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V403 · Balanço manual</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3347,7 +3347,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
           </label>
           <label class="check-row" style="display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);font-size:12.5px;font-weight:700;cursor:pointer">
             <input type="checkbox" id="flagDomingoBalanco" disabled style="width:18px;height:18px;accent-color:var(--warn)">
-            <span>☑️ Domingo de balanço — identificado automaticamente; usa horários de feriado e exige escalação manual</span>
+            <span>☑️ Domingo de balanço — identificado automaticamente; usa horários de feriado; só entram as pessoas escolhidas</span>
           </label>
         </div>
         <div id="domingoPerfilResumo" class="horarios-config-resumo" style="margin-bottom:8px"></div>
@@ -5781,7 +5781,7 @@ function renderPreviaFolgasFeriado(force){
   /* V263: antes de gerar, o domingo mostra a escolha do passo Domingos (escala à mão/mista + lideranças).
      Na escala à mão, quem não foi escolhido folga; no automático/mista, “—” = o app escolhe ao gerar. */
   const geradoPv=Object.keys(trabalhoDomingo||{}).some(k=>(trabalhoDomingo[k]||[]).length);
-  const domPv=d=>geradoPv?(trabalhoDomingo[d]||[]):(modoPv==='motor'?[]:[...new Set((selecaoManualDomingo[d]||[]).map(Number))]);
+  const domPv=d=>geradoPv?(trabalhoDomingo[d]||[]):(d===bal?equipe.map((_,i)=>i).filter(i=>vaiTrabalharNoBalanco(i)):modoPv==='motor'?[]:[...new Set((selecaoManualDomingo[d]||[]).map(Number))]);
   const abertoPv=i=>!geradoPv && modoPv!=='manual' && !foraDom(equipe[i]);
 
   let h='<thead><tr><th>FUNCIONÁRIO</th><th>CARGO</th><th>SETOR</th>';
@@ -5798,7 +5798,7 @@ function renderPreviaFolgasFeriado(force){
       const d=dt.getDate(), ds=dt.getDay(), ck=chaveData(dt), fer=ferDe(dt);
       let status='', cl='t', dataAttr='';
       if(noMes(dt)){
-        if(ds===0){ const w=domPv(d).includes(i), aberto=abertoPv(i)&&!v387DomingoSemComplemento(d,bal); status=w?(horarioDomingoSelecionado(d,i)||(d===bal?'BALANÇO':'DOM')):(aberto?'—':'FOLGA DOM'); cl=w?(d===bal?'bal':'dom'):(aberto?'t':'f');
+        if(ds===0){ const w=domPv(d).includes(i), aberto=d!==bal&&abertoPv(i)&&!v387DomingoSemComplemento(d,bal); status=w?(horarioDomingoSelecionado(d,i)||(d===bal?'BALANÇO':'DOM')):(aberto?'—':'FOLGA DOM'); cl=w?(d===bal?'bal':'dom'):(aberto?'t':'f');
           if((modoPv==='manual' || geradoPv) && d!==bal && !foraDom(equipe[i])){ dataAttr=` data-pv-dom="${d}" data-pv-func="${i}"`; cl+=' pv-click'; } }   // V263: domPv/abertoPv · V330: domingo clicável (tira/coloca) no À mão · V333: também depois de gerar em qualquer modo (vira À mão ao tocar)
         else if(fer[d]){ const w=(trabalhoFeriado[d]||[]).includes(i), dsr=!w&&ehDescansoAssociado(i,dt); status=w?'TRAB. FER.':(dsr?'DSR':'FOLGA FER.'); cl=w?'fertrab':(dsr?'f':'folgafer'); // V386: a sigla é a mesma em toda a escala
           // V342: feriado clicável (tira/coloca). Só mostra o ✎ onde o toque faz algo: quem já trabalha (pode tirar) ou quem pode entrar
@@ -6095,21 +6095,18 @@ function podeDomingo(i,idx){
   else{ anteriores=[(trabalhoDomingo[ds[idx-2]]||[]).includes(i),(trabalhoDomingo[ds[idx-1]]||[]).includes(i)]; }
   return !(anteriores.length===2 && anteriores[0] && anteriores[1]);
 }
-/* V195 — o balanço é ÂNCORA: todos os aptos trabalham nele. Quem trabalhou o domingo anterior ao
-   "domingo de véspera" do balanço não pode trabalhar a véspera (seriam 3 domingos seguidos com o balanço). */
+/* V403 — apenas a equipe escolhida para o balanço entra no rodízio como âncora. */
 function vaiTrabalharNoBalanco(i){
   const f=equipe[i], ano=+$('ano').value, mes=+$('mes').value, d=balancoDoMes(ano,mes);
   if(!d||!f||foraDom(f)||window.estaDeFeriasNaData?.(i,new Date(ano,mes,d)))return false;
-  return !ehLiderancaDomingo(f)||(selecaoManualDomingo[String(d)]||[]).map(Number).includes(i);
+  return (selecaoManualDomingo[String(d)]||[]).map(Number).includes(i);
 }
 function violaAncoraBalanco(i,idx){
   const ano=+$('ano').value,mes=+$('mes').value,ds=domingosDoMes(ano,mes),bal=balancoDoMes(ano,mes);
   if(!bal) return false;
   const balIdx=ds.indexOf(bal);
   if(balIdx<0 || idx!==balIdx-1) return false;
-  const lider=ehLiderancaDomingo(equipe[i]);
-  if(!lider && !vaiTrabalharNoBalanco(i)) return false;
-  if(lider && !vaiTrabalharNoBalanco(i)) return false;
+  if(!vaiTrabalharNoBalanco(i)) return false;
   const antes = idx===0 ? !!historicoTrabalhou(i,1) : (trabalhoDomingo[ds[idx-1]]||[]).includes(i);
   return antes;
 }
@@ -6380,18 +6377,12 @@ function validarEscalaSetores(dom,alvo){
       if(naoAptoDomingoFeriado(equipe[i])) erros.push(`${k}: ${equipe[i].nome} está fora do revezamento dominical (${motivoForaRevezamento(equipe[i])}) e não pode trabalhar no domingo.`);
       else if(foraDom(equipe[i]) && Number(k)!==bal) erros.push(`${k}: ${equipe[i].nome} tem folga fixa no domingo.`);
     });
-    // Balanço é exceção de cobertura: todo o quadro elegível trabalha.
-    if(Number(k)===bal){
-      const ativos=equipe.map((f,i)=>i).filter(i=>vaiTrabalharNoBalanco(i));   // V195: liderança é opcional
-      const faltam=ativos.filter(i=>!a.includes(i));
-      if(faltam.length)erros.push(`Domingo de balanço (${k}): todos os funcionários aptos precisam trabalhar e ${faltam.length===1?'falta 1':'faltam '+faltam.length} (${faltam.slice(0,4).map(i=>equipe[i].nome).join(', ')}${faltam.length>4?'…':''}).`);
-    }else{
+    // No balanço não existe meta obrigatória nem complemento automático.
+    if(Number(k)!==bal){
       const alvoDia=Number(alvosPorDomingo[k]??alvo);
       if($('modoCobertura')?.value!=='dividir'&&a.length>alvoDia&&($('modoGeracao')?.value||'motor')==='motor')erros.push(`${k}: ${a.length} escalados; meta de ${alvoDia} pessoas.`);
     }
   });
-  // Domingo de balanço deve existir como âncora somente quando informado.
-  if(bal && !(dom[bal]||[]).length && equipe.some((_,i)=>vaiTrabalharNoBalanco(i)))erros.push(`${bal}: domingo de balanço sem escalação.`);
   equipe.forEach((f,i)=>{
     for(let j=0;j<ds.length;j++){
       let a=j===0?historicoManual(i).penultimo:j===1?historicoManual(i).ultimo:(dom[ds[j-2]]||[]).includes(i);
@@ -7853,10 +7844,10 @@ $('btnWhats').onclick=async (ev)=>{
    ═══════════════════════════════════════════════════════════════ */
 function normalizarSelecoesDomingais(doms, ativos){
   integrarLiderancaSalva();
-  const out={};
+  const out={}, bal=balancoDoMes(+$('ano').value,+$('mes').value);
   doms.forEach(d=>{
     const base=[...new Set((selecaoManualDomingo[String(d)]||[]).map(Number))]
-      .filter(i=>ativos.includes(i));
+      .filter(i=>ativos.includes(i)&&(d!==bal||vaiTrabalharNoBalanco(i)));
     out[d]=[...new Set(base)];
   });
   return out;
@@ -7961,7 +7952,7 @@ function auditarSelecaoAntesDaGeracao(modoAtual,{adiarHorario=false}={}){
   if(modoAtual==='manual'&&!adiarHorario){
     doms.forEach(d=>{
       const arr=sel[d]||[];
-      if(d===bal) return;   // V195: o balanço é montado automaticamente (todos os aptos)
+      if(d===bal) return;   // O balanço usa horários próprios e não tem meta.
       // V329: no modo Manual, a QUANTIDADE de pessoas por domingo não bloqueia mais a geração — quem decide é a gerência.
       //       Marcar a menos (ex.: só liderança, ou poucos operacionais) ou a mais que o sugerido vira apenas um aviso
       //       amarelo depois de gerar (ver window.v329Quantidade); V385 também avisa se faltar horário.
@@ -8569,7 +8560,7 @@ function renderConfigFuncao(){
       <p class="hint" style="margin:6px 0">Em branco = usa a quantidade padrão acima.</p>
       <div style="overflow-x:auto"><table class="fn-dom-tab"><tr><th>Domingo</th>${fns.map(fn=>`<th>${htmlEsc(fn.rotulo)}</th>`).join('')}</tr>
       ${doms.map(d=>{ const iso=isoDomingo(ano,mes,d), o=coberturaFuncao.dom?.[iso]||{};
-        return `<tr><td>${String(d).padStart(2,'0')}/${String(mes+1).padStart(2,'0')}${d===bal?' 📦':''}</td>${d===bal?`<td colspan="${fns.length}" class="hint">Balanço: todos trabalham</td>`:fns.map(fn=>`<td><input type="number" inputmode="numeric" min="0" max="${fn.ids.length}" placeholder="${qtdFuncaoBase(fn.chave)}" value="${o[fn.chave]??''}" data-fn-dom="${iso}" data-fn-chave="${htmlEsc(fn.chave)}"></td>`).join('')}</tr>`; }).join('')}
+        return `<tr><td>${String(d).padStart(2,'0')}/${String(mes+1).padStart(2,'0')}${d===bal?' 📦':''}</td>${d===bal?`<td colspan="${fns.length}" class="hint">Balanço: equipe escolhida no passo Domingos</td>`:fns.map(fn=>`<td><input type="number" inputmode="numeric" min="0" max="${fn.ids.length}" placeholder="${qtdFuncaoBase(fn.chave)}" value="${o[fn.chave]??''}" data-fn-dom="${iso}" data-fn-chave="${htmlEsc(fn.chave)}"></td>`).join('')}</tr>`; }).join('')}
       </table></div></details></div>`;
   const setBase=(k,v)=>{ const fn=fns.find(x=>x.chave===k); v=Math.max(0,Math.min(fn?fn.ids.length:99,parseInt(v,10)||0)); coberturaFuncao.base[k]=v; salvarCfgFuncao(); renderConfigFuncao(); };
   el.querySelectorAll('[data-fn-base]').forEach(inp=>inp.onchange=()=>setBase(inp.dataset.fnBase,inp.value));
@@ -9088,7 +9079,7 @@ function gerarSetoresCore(){
         if(gi>=0){ ultimoGrupo=gi; consecutivosDoGrupo=1; grupoAtual=gi; }
       }
     }else if(ehBalanco){
-      // Mantém a exceção do balanço; a liderança opcional é escolhida na mesma lista.
+      // Balanço: a seleção manual é soberana em todos os modos.
       esc=ativos.filter(i=>vaiTrabalharNoBalanco(i));
       atribuirHorariosBalanco(d,esc);
     }else if(modoGeracaoAtual==='manual'||semComplemento){ esc=[...new Set(fixados)]; }
@@ -9225,10 +9216,10 @@ function gerarSetoresCore(){
     }
     trabalhoDomingo[d]=esc;
     esc.forEach(i=>registrarDescansosDoDomingo(d,i));
-    if(!semComplemento&&!dividir&&esc.length<alvoDia && modo!=='funcao' && modoGeracaoAtual!=='manual'){   // V235: na escala à mão a quantidade já foi conferida antes (a do cartão); o alvo variável do motor não vale aqui
+    if(!ehBalanco&&!semComplemento&&!dividir&&esc.length<alvoDia && modo!=='funcao' && modoGeracaoAtual!=='manual'){   // V235: na escala à mão a quantidade já foi conferida antes (a do cartão); o alvo variável do motor não vale aqui
       const bi=bal?doms.indexOf(bal):-1;
       const pertoBal=bi>=0&&Math.abs(idx-bi)===1;   // V195: explica a falta causada pelo balanço
-      if(pertoBal) observacoes.push(`${formatarDataDomingo(d)}: ${esc.length} de ${alvoDia} pessoas — como todos trabalham no balanço (${formatarDataDomingo(bal)}), quem trabalha neste domingo não pode trabalhar no outro domingo ao lado do balanço (seriam 3 domingos seguidos). É normal ter menos gente aqui`);
+      if(pertoBal) observacoes.push(`${formatarDataDomingo(d)}: ${esc.length} de ${alvoDia} pessoas — a equipe escolhida no balanço (${formatarDataDomingo(bal)}) pode reduzir a disponibilidade nos domingos vizinhos, para evitar 3 domingos seguidos`);
       else { const nOps=equipe.filter(f=>!foraDom(f)).length, nd=doms.length, cap=nOps*(nd-Math.floor(nd/3));   // V217: explica quando falta gente apta
         avisos.push(`${formatarDataDomingo(d)}: ${esc.length} de ${alvoDia} pessoas.`+(cap<alvoDia*nd?` Motivo: só ${nOps} pessoa${nOps===1?'':'s'} ${nOps===1?'pode':'podem'} trabalhar no domingo, e ninguém faz 3 domingos em sequência; não dá para ter ${alvoDia} em todos os ${nd} domingos. ${equipe.some(f=>!foraDom(f)&&ehLiderancaDomingo(f))?'Revise a seleção e a meta do domingo.':'Diminua a quantidade (passo 3, ②) ou confira em Equipe quem pode trabalhar no domingo.'}`:'')); }
     }
@@ -9606,7 +9597,7 @@ function renderSelecaoDomingosGeracao(){
     const mes=+$('mes').value+1;
     const cards=equipe.map((f,i)=>({f,i})).filter(({f})=>String(f.situacao||'A').trim().toUpperCase()==='A').map(({f,i})=>{ // V402: liderança na lista de todos os ativos; folga fixa no domingo desabilita
       const emFerias=ehBalanco&&window.estaDeFeriasNaData?.(i,new Date(+$('ano').value,mes-1,d));
-      const disabled=emFerias||foraDom(f)||(ehBalanco&&!ehLiderancaDomingo(f)), checked=ehBalanco?vaiTrabalharNoBalanco(i):escolhidos.has(i);   // V195: no balanço todos os aptos entram sozinhos
+      const disabled=emFerias||foraDom(f), checked=ehBalanco?vaiTrabalharNoBalanco(i):escolhidos.has(i);
       return `<label class="dom-func ${(disabled&&!(ehBalanco&&checked))?'disabled':''} ${checked?'checked':''}">
         <input type="checkbox" data-dom="${d}" data-func="${i}" ${checked?'checked':''} ${disabled?'disabled':''}>
         <span class="dom-func-main">
@@ -9619,15 +9610,15 @@ function renderSelecaoDomingosGeracao(){
     return `<div class="dom-card" data-geracao-dom="${d}">
       <div class="dom-head">
         <h3>${ehBalanco?'🟡 Domingo de balanço':'Domingo'} ${String(d).padStart(2,'0')}/${String(mes).padStart(2,'0')}</h3>
-        <span class="dom-count">${ehBalanco ? equipe.filter((f,i)=>vaiTrabalharNoBalanco(i)).length+' funcionários (todos os aptos)' : escolhidos.size+' escolhidos · meta '+alvo}</span>
+        <span class="dom-count">${ehBalanco ? equipe.filter((f,i)=>vaiTrabalharNoBalanco(i)).length+' pessoas selecionadas' : escolhidos.size+' escolhidos · meta '+alvo}</span>
       </div>
-      ${ehBalanco?'<div class="alert info" style="margin:8px 0">📦 <b>No balanço os funcionários operacionais aptos trabalham.</b> Marque a liderança que vai participar. O app já coloca a equipe operacional, escolhe o horário de cada um (perto do horário de sempre) e marca duas folgas: uma na semana antes e outra na semana depois, no mesmo dia da semana. Se quiser, troque o horário de alguém abaixo. A liderança também conta nesta equipe.</div>':''}
+      ${ehBalanco?'<div class="alert info" style="margin:8px 0">📦 <b>Escolha quem vai trabalhar neste balanço.</b> Só entram as pessoas que você marcar, incluindo líderes se quiser. Não há quantidade mínima nem preenchimento automático.</div>':''}
       ${mostrarFlag&&modo==='mista'&&!ehBalanco?`<label class="dom-func" style="margin:4px 0 8px;background:var(--surface-2);min-height:44px">
         <input type="checkbox" data-v387-sem-complemento="${d}" aria-label="Não completar domingo ${String(d).padStart(2,'0')}/${String(mes).padStart(2,'0')}" ${v387DomingoSemComplemento(d,bal)?'checked':''}>
         <span class="dom-func-main"><b>Não completar este domingo</b><small>Só entram as pessoas escolhidas para este dia.</small></span>
       </label>`:''}
       <div class="dom-funcs">${cards}</div>
-      <div class="dom-actions"><button type="button" class="mini-btn" data-clear-dom="${d}">${ehBalanco?'Voltar aos horários automáticos':'Limpar domingo'}</button></div>
+      <div class="dom-actions"><button type="button" class="mini-btn" data-clear-dom="${d}">${ehBalanco?'Limpar seleção do balanço':'Limpar domingo'}</button></div>
     </div>`;
   }).join('');
   if(areaManual)areaManual.innerHTML=`<div class="dom-list">${build()}</div>`;
@@ -9647,7 +9638,7 @@ function renderSelecaoDomingosGeracao(){
       const arr=new Set(selecaoManualDomingo[d].map(Number));
       if(ch.checked){
         arr.add(i);
-        if(modoGeracao==='manual' && $('modoCobertura')?.value==='grupos'){
+        if(Number(d)!==bal && modoGeracao==='manual' && $('modoCobertura')?.value==='grupos'){
           const grupoDaPessoa=grupos.find(g=>g.some(x=>Number(x)===i));
           if(grupoDaPessoa?.length)grupoDaPessoa.forEach(x=>arr.add(Number(x)));
         }
@@ -9656,6 +9647,7 @@ function renderSelecaoDomingosGeracao(){
         if(horariosManuaisDomingo?.[d])delete horariosManuaisDomingo[d][String(i)];
       }
       selecaoManualDomingo[d]=[...arr];
+      if(Number(d)===bal)window.v45Persist?.();
       renderLiderancaDomingo();
       document.querySelectorAll(`input[data-dom="${d}"]`).forEach(x=>{
         x.checked=Number(d)===Number(bal)?vaiTrabalharNoBalanco(Number(x.dataset.func)):arr.has(Number(x.dataset.func));
@@ -9679,7 +9671,7 @@ function renderSelecaoDomingosGeracao(){
       });
       document.querySelectorAll(`[data-geracao-dom="${d}"] .dom-count`).forEach(pill=>{
         pill.textContent=Number(d)===Number(bal)?equipe.filter((_,i)=>vaiTrabalharNoBalanco(i)).length+' pessoas selecionadas':`${arr.size} escolhidos · meta ${alvo}`;
-        pill.className='dom-count '+(arr.size===alvo?'ok':arr.size>alvo?'bad':'warn');
+        pill.className=Number(d)===bal?'dom-count':'dom-count '+(arr.size===alvo?'ok':arr.size>alvo?'bad':'warn');
       });
     };
   });
@@ -9689,7 +9681,7 @@ function renderSelecaoDomingosGeracao(){
   document.querySelectorAll('.func-folga-pos').forEach(sel=>{
     sel.onchange=()=>aplicarAntecipacaoManual(Number(sel.dataset.domFolga),Number(sel.dataset.func),sel.value);
   });
-  document.querySelectorAll('[data-clear-dom]').forEach(btn=>btn.onclick=()=>{delete selecaoManualDomingo[String(btn.dataset.clearDom)];delete horariosManuaisDomingo[String(btn.dataset.clearDom)];renderSelecaoDomingosGeracao();});
+  document.querySelectorAll('[data-clear-dom]').forEach(btn=>btn.onclick=()=>{delete selecaoManualDomingo[String(btn.dataset.clearDom)];delete horariosManuaisDomingo[String(btn.dataset.clearDom)];if(Number(btn.dataset.clearDom)===bal)window.v45Persist?.();renderSelecaoDomingosGeracao();});
 }
 function atualizarModoGeracao(){
   modoGeracao=$('modoGeracao')?.value||'motor';
@@ -9701,14 +9693,14 @@ function atualizarModoGeracao(){
       :'🤖 Motor: o motor assume as decisões de montagem.';
   }
   const existeBalanco=!!balancoDoMes(+$('ano').value,+$('mes').value);
-  if(ma)ma.style.display=(modoGeracao==='manual' || existeBalanco)?'block':'none';
+  if(ma)ma.style.display=(modoGeracao==='manual' || (modoGeracao==='motor'&&existeBalanco))?'block':'none';
   if(mi)mi.style.display=modoGeracao==='mista'?'block':'none';
   // V331: no À mão, "Como dividir o setor nos domingos" some (quem monta é o usuário) e a cobertura fica no modo simples (metade).
   const cc=$('coberturaCard'); if(cc) cc.classList.toggle('v331-amao', modoGeracao==='manual');
   if(modoGeracao==='manual' && $('modoCobertura') && $('modoCobertura').value!=='50'){ $('modoCobertura').value='50'; try{ atualizarModoCobertura(); }catch(e){} }
   if(modoGeracao!=='motor' || existeBalanco){renderSelecaoDomingosGeracao(); if(equipe.length)montarEscalaFeriados();}
 }
-$('modoGeracao')?.addEventListener('change',()=>{selecaoManualDomingo={};horariosManuaisDomingo={};horariosManuaisFeriado={};antecipacoesFolgaManual={};atualizarModoGeracao();try{if(($('modoCobertura')?.value||'50')==='50')atualizarModoCobertura();}catch(e){}});   // V306: no “Metade”, o resumo muda entre automático (2×1) e à mão (só o texto; os outros modos não são recarregados)
+$('modoGeracao')?.addEventListener('change',()=>{const b=balancoDoMes(+$('ano').value,+$('mes').value); selecaoManualDomingo=b&&selecaoManualDomingo[b]?{[b]:selecaoManualDomingo[b]}:{};horariosManuaisDomingo=b&&horariosManuaisDomingo[b]?{[b]:horariosManuaisDomingo[b]}:{};horariosManuaisFeriado={};antecipacoesFolgaManual={};atualizarModoGeracao();try{if(($('modoCobertura')?.value||'50')==='50')atualizarModoCobertura();}catch(e){}});   // V306: no “Metade”, o resumo muda entre automático (2×1) e à mão (só o texto; os outros modos não são recarregados)
 $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnGerar')?.click(); });
 </script>
 
@@ -13080,7 +13072,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   /* ── busca no topo do domingo ── */
   function enriquecer(card){
     if(card.querySelector('.v207-ferr')) return;
-    if(!card.querySelector('input[type=checkbox]:not(:disabled)')) return;   // balanço: todos entram sozinhos
+    if(!card.querySelector('input[type=checkbox]:not(:disabled)')) return;
     const head=card.querySelector('.dom-head'); if(!head) return;
     const d=card.dataset.geracaoDom;
     const box=document.createElement('div'); box.className='v207-ferr';
@@ -13251,7 +13243,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   window.v213CopiarDomingo=copiar;
   function enriquecer(card){
     const ferr=card.querySelector('.v207-ferr'); if(!ferr||ferr.querySelector('.v213-copiar')) return;
-    const d=Number(card.dataset.geracaoDom); const {idx,origem}=contexto(d); if(idx<0) return;
+    const d=Number(card.dataset.geracaoDom); const {idx,origem,bal}=contexto(d); if(idx<0||d===bal) return;
     const b=document.createElement('button'); b.type='button'; b.className='v213-copiar';
     b.textContent=origem!==null?'↻ Copiar o domingo anterior':'↻ Copiar do mês passado';
     b.title=origem!==null?`Repete as pessoas${($('modoGeracao')?.value==='manual')?' e os horários':''} do domingo ${dd(origem)}`:'Repete quem trabalhou no último domingo do mês passado (passo 2)';
@@ -15347,7 +15339,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     {k:['folga fixa','folgas fixas','dia fixo de folga','dia de folga fixo','dia de folga fixa','descanso fixo','dia de descanso fixo'],r:'💤 <b>Folga fixa:</b> é um dia de descanso escolhido no cadastro. Você pode indicar até dois dias diferentes. Para consultar ou alterar, use o passo <b>1 Equipe → ✏️ Editar equipe</b> e confira o campo <b>Folga fixa</b>; depois gere a escala novamente.'},
     {k:['dsr','folga da semana','descanso semanal','descanso'],r:'💤 <b>Folga da semana (DSR):</b> quem trabalha no domingo ganha uma folga durante a semana. O app calcula sozinho quando você toca em <b>Gerar</b>, e ela aparece como <b>FOLGA</b> na escala e na prévia.'},
     {k:['feriado','feriados','compensa*','folga do feriado','folga de feriado'],r:'🎉 <b>Feriado:</b> no passo <b>4 Feriados</b>, marque quem vai trabalhar. Quem trabalha ganha <b>uma folga em outro dia</b>: o app sugere a data, e você toca em <b>✅ Aceitar</b> ou <b>🔄 Outra data</b>. A folga nunca cai no dia da folga fixa.'+(APP==='enc'?' O prazo para tirar a folga é de 20 dias (ou 30 dias, pela CLT), em 📅 Mês e opções.':'')+' Para ver o mês inteiro, abra a <b>📅 Prévia das folgas</b>.'},
-    {k:['balanco'],r:APP==='setores'?'📦 <b>Domingo de balanço:</b> acontece em janeiro, março, junho e setembro. Escolha o domingo em <b>⚙️ Configurações → 📦 Domingos de balanço</b>. Ele é exceção na regra dos domingos seguidos.':'📦 <b>Domingo de balanço:</b> acontece em janeiro, março, junho e setembro. Escolha o domingo em <b>📅 Mês e opções → Mais opções → 📦 Domingos de balanço</b>. No balanço, <b>todos trabalham</b>.'},
+    {k:['balanco'],r:APP==='setores'?'📦 <b>Domingo de balanço:</b> acontece em janeiro, março, junho e setembro. Escolha o domingo em <b>⚙️ Configurações → 📦 Domingos de balanço</b>. Em <b>Domingos</b>, marque quem trabalha no balanço: ninguém entra automaticamente.':'📦 <b>Domingo de balanço:</b> acontece em janeiro, março, junho e setembro. Escolha o domingo em <b>📅 Mês e opções → Mais opções → 📦 Domingos de balanço</b>. No balanço, <b>todos trabalham</b>.'},
     {k:['passo','passos','comecar','como usar','como faco','como montar','montar a escala','fazer a escala','ordem'],r:`🧭 <b>Passo a passo:</b> ${AP.passos}. Em cada passo, siga a caixa azul do topo. No fim, toque em <b>Gerar</b>, confira e guarde o histórico do mês.`},
     {k:['gerar','gera','gerei'],r:'▶️ <b>Gerar a escala:</b> vá ao passo <b>5 Gerar</b> e toque em <b>Gerar</b>. Se faltar alguma coisa, o app avisa o que é e onde arrumar. Pergunte aqui “<i>o que falta?</i>” para eu conferir.'},
     {k:['a mao','manual','automatico','mista','misto','modo','modos'],r:`🧩 <b>Jeitos de montar os domingos</b> (passo 3 Domingos): <b>Automático</b> — o app escolhe quem trabalha; <b>À mão</b> — você escolhe todo mundo; <b>${APP==='setores'?'Mista':'Misto'}</b> — você escolhe alguns e o app completa. Na escala à mão, a <b>💡 Sugestão</b> mostra quem pode entrar.`},
@@ -15681,7 +15673,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const ativos=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
     const sel=normalizarSelecoesDomingais(doms,ativos), alvo=alvoCoberturaAtual(), folga=window.v258Folga?.()||0;
     const pm=new Date(ano,mes,1); pm.setDate(0); const ult=domingosDoMes(pm.getFullYear(),pm.getMonth()).slice(-1)[0];
-    const trab=(i,j)=>{ if(j>=0){ const d=doms[j]; return d===bal?true:(sel[d]||[]).includes(i); } const h=historicoManual(i)||{}; return j===-1?!!h.ultimo:!!h.penultimo; };
+    const trab=(i,j)=>{ if(j>=0){ const d=doms[j]; return (sel[d]||[]).includes(i); } const h=historicoManual(i)||{}; return j===-1?!!h.ultimo:!!h.penultimo; };
     const out=[];
     doms.forEach((d,j)=>{
       if(d===bal||(j>0&&doms[j-1]===bal)) return;
@@ -15993,7 +15985,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function nomesLista(ids,max){ max=max||15; const n=ids.map(i=>`<b>${es(I.curto(i))}</b>`); return n.length>max?n.slice(0,max).join(', ')+` e mais ${n.length-max}`:I.lista(n); }
   function quemEscala(d){
     const b=I.bal();
-    if(d===b&&typeof vaiTrabalharNoBalanco==='function'){ const l=equipe.map((f,i)=>i).filter(i=>seguro(()=>vaiTrabalharNoBalanco(i))); return {l,f:'domingo de balanço: todos os aptos trabalham',aberto:false}; }
+    if(d===b&&typeof vaiTrabalharNoBalanco==='function'){ const l=equipe.map((f,i)=>i).filter(i=>seguro(()=>vaiTrabalharNoBalanco(i))); return {l,f:'domingo de balanço: seleção feita pelo usuário',aberto:false}; }
     const r=AP.quem(d)||{l:[],f:''}; return {l:(r.l||[]).map(Number).filter(i=>equipe[i]),f:String(r.f||''),aberto:!!r.aberto};
   }
   /* tipo: 'escalados' (planejado) | 'trabalhou' (presença efetiva) | 'folgou' */
@@ -17427,7 +17419,11 @@ function domingosQuantidadeForaDoSugerido(){
       const doms=domingosDoMes(ano,mes), domDate=d=>new Date(ano,mes,d);
       const sel={}, hor={}, lid={};
       doms.forEach(d=>{
-        if(Number(d)===Number(bal)) return;   // o balanço é sempre automático
+        if(Number(d)===Number(bal)){
+          sel[String(d)]=(selecaoManualDomingo[d]||[]).slice();
+          if(horariosManuaisDomingo[d])hor[String(d)]={...horariosManuaisDomingo[d]};
+          return;
+        }
         const workers=[...new Set((trabalhoDomingo[String(d)]||trabalhoDomingo[d]||[]).map(Number))].filter(i=>equipe[i]&&!foraDom(equipe[i]));
         sel[String(d)]=workers;
         workers.forEach(i=>{ let h=''; try{ const ger=String(horarioDomingoSelecionado(d,i)||''), ini=ger.split('-')[0].trim(), lista=listaHorariosDomingoParaData(d)||[]; h=lista.some(x=>x[0]===ini)?ini:((lista[0]||[])[0]||''); }catch(e){} if(h){ hor[String(d)]=hor[String(d)]||{}; hor[String(d)][String(i)]=h; } });   // V333: grava o INÍCIO (o manual valida pelo começo; o gerado vem como faixa "06:00-14:40")
@@ -17453,9 +17449,9 @@ function domingosQuantidadeForaDoSugerido(){
   function toggle(d,i,hEscolhido){   // V337: hEscolhido = horário escolhido na janela "⏰ Que horário…"
     const f=equipe[i]; if(!f || foraDom(f)) return;
     try{ if(typeof estaDeFeriasNaData==='function'){ const _dt=new Date(+$i('ano').value,+$i('mes').value,+d); if(estaDeFeriasNaData(i,_dt)){ window.showToast?.(`${String(f.nome||'').split(' ')[0]} está de férias neste dia — não pode ser escalado.`,'warn',true); return; } } }catch(e){}   // V350: trava de férias no clique manual
-    if(!manual()){ congelarComoManual(); window.showToast?.('✍️ A escala virou “à mão” para você ajustar: copiei o que estava na tela e mudei só este domingo.','info',true); }
     const ano=+$i('ano').value, mes=+$i('mes').value, bal=balancoDoMes(ano,mes);
-    if(Number(d)===Number(bal)){ window.showToast?.('O domingo de balanço é obrigatório para todos — não dá para tirar aqui.','info',true); return; }
+    if(Number(d)===Number(bal)){ window.showToast?.('Para mudar a equipe deste balanço, use a seleção do dia no passo Domingos.','info',true); return; }
+    if(!manual()){ congelarComoManual(); window.showToast?.('✍️ A escala virou “à mão” para você ajustar: copiei o que estava na tela e mudei só este domingo.','info',true); }
     const dkey=String(d), nome=String(f.nome||'').split(' ')[0];
     {
       selecaoManualDomingo[dkey]=selecaoManualDomingo[dkey]||[];

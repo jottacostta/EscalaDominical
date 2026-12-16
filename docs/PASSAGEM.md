@@ -372,8 +372,8 @@ O histórico abre diretamente no Resumo e mostra a tabela do mês salvo, sem ger
 
 No Setores, a liderança passa a participar da mesma seleção e conta uma única vez na meta do domingo, sem mudar o cargo do cadastro. A geração tenta revezar a liderança sem substituir escolhas manuais, violar folgas ou perder a cobertura. Escolhas antigas de liderança são incorporadas à seleção ao abrir a escala e os resultados já salvos não são regenerados. Encarregados e o banco não mudam.
 
-### 2026-12-16 — V403 — Férias no balanço
+### 2026-12-16 — V403 — Seleção manual no balanço e férias
 
-- Férias na data do balanço excluem a pessoa da seleção obrigatória e da auditoria de presença.
-- A tabela mensal mostra FÉRIAS durante o período, incluindo domingos e feriados, sem contar essas células como folga semanal.
-- A auditoria continua exigindo a presença de quem está apto. Sem alterações no Encarregados ou no Supabase.
+- Em Domingos, o usuário escolhe a equipe de cada balanço, em qualquer modo. Não há preenchimento automático, mínimo de pessoas ou exigência de incluir todos.
+- A seleção é guardada com o mês. Férias programadas seguem fora da escala e aparecem como FÉRIAS na tabela mensal, inclusive no balanço.
+- As regras de elegibilidade e 5×2 continuam ativas; sem alterações no Encarregados ou Supabase.

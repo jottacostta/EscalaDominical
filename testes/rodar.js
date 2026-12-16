@@ -767,6 +767,15 @@ async function testarBalancos(browser, app, nome, v, chave){
   else await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt'));
   await p.waitForTimeout(2500);
   await mudarMes(p, 2, ano); await p.waitForTimeout(900);
+  const balManual=setores && Number(app.match(/V(\d+)\.html$/)?.[1])>=403;
+  let selecionada=null;
+  if(balManual){
+    selecionada=await p.evaluate(d=>{
+      const i=equipe.findIndex(f=>!foraDom(f));
+      selecaoManualDomingo[d]=[i]; renderSelecaoDomingosGeracao?.();
+      return i;
+    },dMar[1]);
+  }
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800);
@@ -774,7 +783,12 @@ async function testarBalancos(browser, app, nome, v, chave){
   const arq = path.join(require('os').tmpdir(), `teste_bal_${v}_` + dl.suggestedFilename()); await dl.saveAs(arq);
   const j = JSON.parse(fs.readFileSync(arq, 'utf8')), dbJ = j?.planejamento?.datasBalanco;
   ok(Array.isArray(dbJ) && dbJ.some(b => b.d === dMar[1] && b.m === 2 && b.a === ano) && dbJ.some(b => b.d === dSet[1] && b.m === 8) && !dbJ.some(b => b.m === 5), `o histórico guardado (${dl.suggestedFilename()}) leva as datas de balanço: março ${dMar[1]} e setembro ${dSet[1]}, junho não`);
+  if(balManual){
+    ok(selecionada>=0 && JSON.stringify(j?.resultado?.trabalhoDomingo?.[dMar[1]])===JSON.stringify([selecionada]) &&
+      JSON.stringify(j?.planejamento?.selecaoManualDomingo?.[dMar[1]])===JSON.stringify([selecionada]), 'a escala de março guardada conserva apenas a pessoa escolhida para o balanço');
+  }else{
   ok(Object.values(j?.resultado?.trabalhoDomingo || {}).some(a => a && a.length > 3) || !!j?.resultado?.trabalhoDomingo?.[dMar[1]], 'a escala de março guardada tem o domingo de balanço com a equipe');
+  }
   await ctx.close();
   // (4) aparelho novo: abrir o histórico traz as datas e grava no aparelho
   { const { p, erros: er2, ctx } = await novaPagina(browser); await abrir(p);
