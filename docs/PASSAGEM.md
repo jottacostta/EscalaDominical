@@ -377,3 +377,4 @@ No Setores, a liderança passa a participar da mesma seleção e conta uma únic
 - Em Domingos, o usuário escolhe a equipe de cada balanço, em qualquer modo. Não há preenchimento automático, mínimo de pessoas ou exigência de incluir todos.
 - A seleção é guardada com o mês. Férias programadas seguem fora da escala e aparecem como FÉRIAS na tabela mensal, inclusive no balanço.
 - As regras de elegibilidade e 5×2 continuam ativas; sem alterações no Encarregados ou Supabase.
+- O quadro separado de folgas da liderança não aparece mais em Domingos; a lista única e as regras de folga existentes foram mantidas.

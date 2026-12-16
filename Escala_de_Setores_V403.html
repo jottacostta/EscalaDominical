@@ -3436,7 +3436,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
 </section>
 <section class="card step-panel" id="coberturaCard" data-panel-id="cobertura">
   <h2 class="section-title"><span class="st-num">3</span> Domingos: seleção e meta da equipe</h2>
-<div class="guia"><span class="passo">Passo 3 de 5</span><b>O que fazer:</b> <b>① Quem monta a escala:</b> deixe em <b>🤖 Automático</b> para o app escolher os nomes, ou toque em <b>✋ Manual</b> para você marcar quem trabalha em cada domingo (ou <b>🤝 Misto</b>: você marca alguns e o app completa). <b>② Quantas pessoas</b> trabalham em cada domingo. <b>③ Folgas da liderança:</b> ajuste se precisar. <b>④ No Manual ou Misto</b>, os domingos aparecem no fim desta tela: marque os nomes e o horário de cada um (digite a <b>matrícula ou o nome</b> na busca do domingo, use <b>☑️ Escolher na lista</b> ou <b>↻ Copiar o domingo anterior</b>). Ao marcar, cada pessoa mostra quantos domingos já tem no mês, e o app avisa em vermelho quem ficaria com <b>3 domingos seguidos</b>. <b>Na dúvida, deixe no Automático e toque em Próximo.</b></div>
+<div class="guia"><span class="passo">Passo 3 de 5</span><b>O que fazer:</b> <b>① Quem monta a escala:</b> deixe em <b>🤖 Automático</b> para o app escolher os nomes, ou toque em <b>✋ Manual</b> para você marcar quem trabalha em cada domingo (ou <b>🤝 Misto</b>: você marca alguns e o app completa). <b>② Quantas pessoas</b> trabalham em cada domingo. <b>③ No Manual ou Misto</b>, os domingos aparecem no fim desta tela: marque os nomes e o horário de cada um (digite a <b>matrícula ou o nome</b> na busca do domingo, use <b>☑️ Escolher na lista</b> ou <b>↻ Copiar o domingo anterior</b>). Ao marcar, cada pessoa mostra quantos domingos já tem no mês, e o app avisa em vermelho quem ficaria com <b>3 domingos seguidos</b>. <b>A liderança faz parte da mesma equipe. No balanço, marque quem trabalha mesmo no Automático.</b></div>
   <div id="geracaoConfigWrap" class="card" style="margin:14px 0 0;background:var(--surface-2,#f8fafc);border:1px solid var(--border)">
     <h3 style="margin:0 0 4px;font-size:16px">① Quem monta a escala?</h3>
     <p class="hint" style="margin:0 0 6px">Escolha uma opção. No <b>Manual</b> e no <b>Misto</b>, os domingos aparecem no fim desta tela para você marcar os nomes.</p>
@@ -3479,7 +3479,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
       </select>
       <div id="coberturaResumo" class="alert info" style="margin-top:8px">50% do quadro elegível será escalado a cada domingo.</div>
       </div>
-      <div id="liderancaDomingoArea" class="card" style="margin-top:10px;background:var(--surface-2,#f8fafc);border:1px solid var(--border)">
+      <div id="liderancaDomingoArea" class="card" hidden style="display:none;margin-top:10px;background:var(--surface-2,#f8fafc);border:1px solid var(--border)">
         <h3 style="margin:0 0 4px;font-size:16px">③ Folgas da liderança (opcional)</h3>
         <p class="hint" style="margin:0 0 8px">Encarregados, subencarregados e líderes entram na mesma lista da equipe e contam na meta. Gabriel alterna a liderança quando monta os domingos. Use esta área só se quiser ajustar as folgas da liderança.</p>
         <div id="v373FolgasLiderArea" hidden style="margin:8px 0">
@@ -7195,7 +7195,7 @@ function destinoConformidade(x){
   const t=String(x?.t||'');
   if(/feriados trabalhados/i.test(t)) return {ir:4,alvo:['#aceitarTodasFeriadoBar','#feriadosArea'],rot:'Ir para os feriados (passo 4)'};
   if(/domingos seguidos|a cada 3 semanas/i.test(t)) return {ir:2,alvo:['#historicoLista'],rot:'Conferir o mês passado (passo 2)'};
-  if(/Lideran/i.test(t)) return {ir:3,alvo:['#liderancaDomingoArea','#liderancaDomingoLista'],rot:'Revisar a liderança do domingo (passo 3: Domingos)'};
+  if(/Lideran/i.test(t)) return {ir:3,alvo:['#selecaoDomingosManual','#selecaoDomingosMista','#modoGeracao'],rot:'Revisar a liderança do domingo (passo 3: Domingos)'};
   if(/Cobertura/i.test(t)) return {ir:3,alvo:['#coberturaResumo','#modoCobertura','#configFuncao'],rot:'Ajustar a cobertura (passo 3: Domingos)'};
   if(/Folga semanal/i.test(t)) return {ir:1,alvo:['#dsrCard','#dsrDiasConfig'],rot:'Conferir os dias permitidos para DSR (⚙️ Configurações)'};
   if(/dias seguidos/i.test(t)) return {ir:0,alvo:['#equipeLista'],rot:'Conferir a equipe e as folgas fixas (passo 1)'};
