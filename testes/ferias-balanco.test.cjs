@@ -73,6 +73,14 @@ test('Setores: férias no balanço não bloqueiam janeiro e aparecem na tabela m
   for(let d=4;d<=31;d++)assert.equal(await linha.locator('td').nth(2+d).textContent(),'FÉRIAS','Dia '+d);
   for(let d=1;d<=3;d++)assert.notEqual(await linha.locator('td').nth(2+d).textContent(),'FÉRIAS','Dia '+d);
   assert.equal(await p.evaluate(()=>_excelStatus(equipe.findIndex(f=>f.matricula==='501'),new Date(2027,1,2),1,2027)),'FÉRIAS');
+  const totais=await p.evaluate(()=>{
+    window.dispatchEvent(new Event('beforeprint'));
+    const linhas=[...document.querySelectorAll('#tabelaEscala tbody tr')];
+    const impresso=[...document.querySelectorAll('#v404FolgasPrint [data-dia] b')].map(el=>+el.textContent);
+    const tabela=Array.from({length:31},(_,i)=>linhas.filter(l=>l.cells[3+i].classList.contains('f')).length);
+    return {impresso,tabela};
+  });
+  assert.deepEqual(totais.impresso,totais.tabela,'folha separada usa as folgas da escala gerada');
   const falta=await p.evaluate(()=>auditarResultadoFinal({...trabalhoDomingo,24:[]},6));
   assert.equal(falta.some(x=>x.includes('Domingo de balanço (24)')||x.includes('domingo de balanço sem')),false,JSON.stringify(falta));
   await p.evaluate(()=>v45GotoStep(3,false));
