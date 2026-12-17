@@ -20,6 +20,31 @@ const { chromium } = carregarPlaywright();
 
 const RAIZ = path.resolve(__dirname, '..');
 const DADOS = path.join(__dirname, 'dados');
+
+// V406: testar rodízio/cobertura integral só com uma equipe compatível com 5×2.
+// Com sábado fixo e domingo seguinte de folga, trabalhar o domingo anterior
+// gera seis jornadas (dom–sex). A fixture original continua nos testes de
+// virada de mês e de cobertura insuficiente. Não altere as folgas de um app real.
+function fixtureRodizioViavel(arquivo){
+  const original=fs.readFileSync(path.join(DADOS,arquivo),'utf8');
+  // As fixtures Equipe.txt usam a coluna Folga, delimitada por ponto e vírgula.
+  const linhas=original.split(/\r?\n/);
+  const cabecalho=linhas.findIndex(l=>l.split(';').includes('Folga'));
+  if(cabecalho<0)throw new Error('Fixture sem coluna Folga: '+arquivo);
+  const coluna=linhas[cabecalho].split(';').indexOf('Folga');
+  let trocadas=0;
+  const conteudo=linhas.map((l,n)=>{
+    if(n<=cabecalho||!l)return l;
+    const campos=l.split(';');
+    if(/^s[áa]bado$/i.test(campos[coluna]||'')){
+      campos[coluna]=['Terça','Quarta','Quinta'][trocadas++%3];
+    }
+    return campos.join(';');
+  }).join('\n');
+  if(!trocadas)throw new Error('Fixture já sem sábado fixo: '+arquivo);
+  return {name:arquivo,mimeType:'text/plain',buffer:Buffer.from(conteudo,'utf8')};
+}
+
 const so5x2 = app => /Escala_de_Setores_V(\d+)\.html$/.test(app) && Number(app.match(/V(\d+)\.html$/)[1])>=374;
 const LIDER_NA_EQUIPE = app => /Escala_de_Setores_V(\d+)\.html$/.test(app) && +app.match(/V(\d+)\.html$/)[1] >= 402;
 const COMPLETO = process.argv.includes('--completo');
@@ -1274,7 +1299,7 @@ async function testarAssistenteEstresse(browser, app, nome, abrir){
     ok(igual && pessoas2 >= pessoas1 && !er2.length, `ARH-22: ida e volta pelo 📦 histórico — o arquivo leva o aprendizado (${!!z1}); aberto num aparelho limpo e guardado de novo, a pessoa de teste volta igual (${igual}) e ninguém some (${pessoas1} → ${pessoas2} pessoas)`);
     await ctx2.close(); fs.unlinkSync(arq1); fs.unlinkSync(arq2); }
 }
-const abrirSetoresFL = async p => { await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500); };
+const abrirSetoresFL = async (p, arquivo=path.join(DADOS, 'setores_frente_de_loja_50.txt')) => { await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', arquivo); await p.waitForTimeout(2500); };
 const abrirEnc15 = async p => { await p.click('.hero-cta').catch(() => {}); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt')); await p.waitForTimeout(1800); };
 /* V265/V178 — 💬 Pergunte ao Assistente RH: mini chat sem internet nos dois apps */
 async function testarChatAssistente(browser, app, nome, abrir){
@@ -1751,7 +1776,7 @@ async function testarRodizio2x1Automatico(browser, app, nome, abrir){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 306) return;
   console.log('\n▶ ' + nome + ' — 🤖 automático no rodízio 2×1 dos domingos');
   const { p, erros } = await novaPagina(browser);
-  await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(400);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p, fixtureRodizioViavel('setores_frente_de_loja_50.txt')); await p.waitForTimeout(400);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   // mês passado: 1/3 trabalhou os 2 últimos domingos, 1/3 só o último, 1/3 nenhum
   const grupos = await p.evaluate(integrada => {
@@ -1886,7 +1911,7 @@ async function testarEnsaioUsaEscolhas6x1(browser, app, nome, abrir){   // V310:
 async function testarAcougueSemFixo(browser, app, nome){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 311) return;
   console.log('\n▶ ' + nome + ' — 🥩 Açougue sem número fixo (11 + 1): vale o Por cargo');
-  const abrirAco = async p => { await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_24.txt')); await p.waitForTimeout(2500); };
+  const abrirAco = async p => { await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300); await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_acougue_24.txt')); await p.waitForTimeout(2500); };
   const gerar = async (p, modo, prep) => {
     await p.evaluate(([modo, prep]) => { const c = $('modoCobertura'); c.value = modo; c.dispatchEvent(new Event('change', { bubbles: true })); try{ sugerirLiderancaDomingo(); }catch(e){}
       if(prep){ coberturaFuncao.base = coberturaFuncao.base || {}; funcoesDoSetor().forEach(fn => { coberturaFuncao.base[fn.chave] = Math.floor(fn.ids.length * 2 / 3); }); salvarCfgFuncao(); } }, [modo, prep]);
@@ -1915,7 +1940,7 @@ async function testarConfirmadosPorCargo(browser, app, nome){
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
-  await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
+  await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   await p.evaluate(() => { const c = $('modoCobertura'); c.value = 'funcao'; c.dispatchEvent(new Event('change', { bubbles: true }));
     coberturaFuncao.base = {}; funcoesDoSetor().forEach(fn => { coberturaFuncao.base[fn.chave] = /acougueiro/.test(fn.chave) ? 5 : /camara/.test(fn.chave) ? 5 : 1; });
@@ -1962,7 +1987,7 @@ async function testarDuplaPorCargo(browser, app, nome, { semente = 42, faltaAvis
   await p.addInitScript(n => { Math.random = () => (n - 0.5) / 1e9; }, semente);
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
-  await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
+  await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   await p.evaluate(() => { const c = $('modoCobertura'); c.value = 'funcao'; c.dispatchEvent(new Event('change', { bubbles: true }));
     coberturaFuncao.base = {}; aceitosFuncao = {}; funcoesDoSetor().forEach(fn => { coberturaFuncao.base[fn.chave] = /acougueiro/.test(fn.chave) ? 5 : /camara/.test(fn.chave) ? 5 : 1; }); salvarCfgFuncao();
@@ -2024,7 +2049,7 @@ async function testarVagaUnicaSemTurno(browser, app, nome){
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
-  await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_balcao_26.txt')); await p.waitForTimeout(2500);
+  await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_acougue_balcao_26.txt')); await p.waitForTimeout(2500);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   await p.evaluate(() => { const c = $('modoCobertura'); c.value = 'funcao'; c.dispatchEvent(new Event('change', { bubbles: true }));
     coberturaFuncao.base = {}; aceitosFuncao = {}; funcoesDoSetor().forEach(fn => { coberturaFuncao.base[fn.chave] = /acougueiro/.test(fn.chave) ? 5 : /camara/.test(fn.chave) ? 5 : 1; }); salvarCfgFuncao();
@@ -2065,7 +2090,7 @@ async function testarConcordoCenarioLimpar(browser, app, nome){   // V318: conco
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   await p.evaluate(() => { window.__v318Manual = true; });
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
-  await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
+  await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   await p.evaluate(() => { const c = $('modoCobertura'); c.value = 'funcao'; c.dispatchEvent(new Event('change', { bubbles: true }));
     coberturaFuncao.base = {}; aceitosFuncao = {}; funcoesDoSetor().forEach(fn => { coberturaFuncao.base[fn.chave] = /acougueiro/.test(fn.chave) ? 5 : /camara/.test(fn.chave) ? 5 : 1; }); salvarCfgFuncao();
@@ -2112,7 +2137,7 @@ async function testarDomingosEquilibrados2x1(browser, app, nome){   // V320: no 
     const { p, erros } = await novaPagina(browser);
     await p.goto('file://' + app); await p.waitForTimeout(1200);
     await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Padaria"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
-    await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_padaria_singletons_27.txt')); await p.waitForTimeout(2500);
+    await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_padaria_singletons_27.txt')); await p.waitForTimeout(2500);
     await mudarMes(p, mes, 2026); await p.waitForTimeout(600);
     const r = await p.evaluate(([modo, mes, integrada]) => { const g = $('modoGeracao'); g.value = 'motor'; g.dispatchEvent(new Event('change', { bubbles: true }));
       const c = $('modoCobertura'); c.value = modo; c.dispatchEvent(new Event('change', { bubbles: true })); try{ sugerirLiderancaDomingo(); }catch(e){}
@@ -2945,7 +2970,7 @@ async function testarTabelaFeriadoClicavel(browser, app, nome){   // V342: feria
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   ok(await p.evaluate(() => !!window.v342FeriadoTabela), nome + ': a camada de feriado clicável (window.v342FeriadoTabela) existe');
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
-  await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
+  await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(900);   // novembro/2026: feriados 02 (seg), 15 (dom), 20 (sex)
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); window.v45GotoStep?.([...document.querySelectorAll('.stepper .step')].findIndex(b => b.dataset.panel === 'coberturaCard'), false); }); await p.waitForTimeout(250);
   await p.evaluate(() => { try{ if(liderVarias()) definirLiderVarias(true, 2); sugerirLiderancaDomingo(); }catch(e){} }); await p.waitForTimeout(250);
@@ -2957,11 +2982,31 @@ async function testarTabelaFeriadoClicavel(browser, app, nome){   // V342: feria
   await p.evaluate(() => { window.__v247PreviaSempre = true; try{ renderPreviaFolgasFeriado(true); }catch(e){} }); await p.waitForTimeout(400);
   ok(await p.evaluate(() => document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]').length > 0), nome + ': a tabela de prévia tem feriados clicáveis');
   // colocar no feriado
-  const add = await p.evaluate(() => { const td = [...document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]')].find(t => t.textContent.includes('FOLGA')); if(!td) return null; const d = +td.dataset.pvFer, i = +td.dataset.pvFunc; const antes = (trabalhoFeriado[d] || []).includes(i); td.click(); return { d, i, antes, depois: (trabalhoFeriado[d] || []).includes(i) }; });
-  ok(add && add.antes === false && add.depois === true, nome + ': tocar num feriado (FOLGA) coloca a pessoa para trabalhar' + (add ? ` (dia ${add.d})` : ''));
+  const add = await p.evaluate(() => {
+    const candidatos=[...document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]')].filter(t=>t.textContent.includes('FOLGA'));
+    for(const td of candidatos){
+      const d=+td.dataset.pvFer,i=+td.dataset.pvFunc,dt=new Date(2026,10,d);
+      if(dt.getDay()===0||naoAptoDomingoFeriado(equipe[i])||feriadoFixaBloqueiaOFeriado(i,dt)||
+         (ehDescansoAssociado(i,dt)&&!dsrDoMotorNoFeriado(i,dt))||window.estaDeFeriasNaData?.(i,dt))continue;
+      // O plano 5×2 pode recusar o trabalho num feriado que é a única pausa viável.
+      // Escolha uma edição cuja semana realmente continue viável, sem simular
+      // o clique nem retirar nenhuma validação do app.
+      const anterior=trabalhoFeriado[d], antes=(anterior||[]).includes(i);
+      if(antes)continue;
+      trabalhoFeriado[d]=[...(anterior||[]),i];
+      let viavel;
+      try{viavel=motor5x2.construir().auditoria.ok;}
+      finally{if(anterior===undefined)delete trabalhoFeriado[d];else trabalhoFeriado[d]=anterior;}
+      if(!viavel)continue;
+      td.click();
+      return {d,i,antes,depois:(trabalhoFeriado[d]||[]).includes(i),planoOk:motor5x2.plano()?.auditoria?.ok===true};
+    }
+    return null;
+  });
+  ok(add && add.antes === false && add.depois === true && add.planoOk, nome + ': tocar num feriado (FOLGA) coloca a pessoa para trabalhar' + (add ? ` (dia ${add.d})` : ''));
   await p.waitForTimeout(300);
   // tirar do feriado (a mesma pessoa, agora TRAB)
-  const rem = await p.evaluate(a => { const td = [...document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]')].find(t => +t.dataset.pvFer === a.d && +t.dataset.pvFunc === a.i); if(!td) return null; td.click(); return { depois: (trabalhoFeriado[a.d] || []).includes(a.i) }; }, add);
+  const rem = add && await p.evaluate(a => { const td = [...document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]')].find(t => +t.dataset.pvFer === a.d && +t.dataset.pvFunc === a.i); if(!td) return null; td.click(); return { depois: (trabalhoFeriado[a.d] || []).includes(a.i) }; }, add);
   ok(rem && rem.depois === false, nome + ': tocar de novo tira a pessoa do feriado');
   await p.waitForTimeout(300);
   // aceitar uma sugestão de folga de feriado (na V343 o toque abre uma janela; aceita no botão da janela)
@@ -3022,7 +3067,7 @@ async function testarFeriadoFolgaEvitaMesmoTurno(browser, app, nome){   // V344:
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
-  await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
+  await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(900);
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); window.v45GotoStep?.([...document.querySelectorAll('.stepper .step')].findIndex(b => b.dataset.panel === 'coberturaCard'), false); }); await p.waitForTimeout(250);
   await p.evaluate(() => { try{ if(liderVarias()) definirLiderVarias(true, 2); sugerirLiderancaDomingo(); }catch(e){} }); await p.waitForTimeout(250);
@@ -3033,18 +3078,46 @@ async function testarFeriadoFolgaEvitaMesmoTurno(browser, app, nome){   // V344:
   await p.waitForTimeout(600);
   const r = await p.evaluate(() => {
     const ano = +$('ano').value, mes = +$('mes').value, fer = feriados(ano, mes);
-    const dUtil = Object.keys(fer).map(Number).find(d => new Date(ano, mes, d).getDay() !== 0);
-    if(dUtil === undefined) return { skip: 'sem feriado de dia útil' };
-    const i = equipe.findIndex((f, i) => String(f.turno || '').toUpperCase() === 'ABERTURA' && !naoAptoDomingoFeriado(f) && !feriadoFixaBloqueiaOFeriado(i, new Date(ano, mes, dUtil)) && !ehDescansoAssociado(i, new Date(ano, mes, dUtil)));
-    if(i < 0) return { skip: 'sem pessoa de abertura apta' };
-    trabalhoFeriado[dUtil] = [...new Set([...(trabalhoFeriado[dUtil] || []), i])];
-    montarEscalaFeriados(); gerarSugestoesFolgasFeriado();
-    const chave = dUtil + '_' + i, sug = sugestoesFolgasFeriado[chave], turno = String(equipe[i].turno || '').toUpperCase();
-    const conta = ck => { const dt = new Date(ck + 'T12:00:00'); let n = 0; equipe.forEach((g, j) => { if(j === i || !g) return; if(String(g.turno || '').toUpperCase() !== turno) return; if(['AF', 'EP'].includes(String(g.situacao || 'A').trim().toUpperCase())) return; if(ehDescansoAssociado(j, dt) || temFolgaNormalNoDia(j, dt)) n++; }); return n; };
-    const cands = candidatosFolgaFeriado(i, dUtil).map(c => conta(c.chave));
+    const contaMesmoTurno=(i,ck)=>{const dt=new Date(ck+'T12:00:00'),turno=String(equipe[i].turno||'').toUpperCase();let n=0;
+      equipe.forEach((g,j)=>{if(j===i||!g||String(g.turno||'').toUpperCase()!==turno||['AF','EP'].includes(String(g.situacao||'A').trim().toUpperCase()))return;
+        if(ehDescansoAssociado(j,dt)||temFolgaNormalNoDia(j,dt))n++;});return n;};
+    const datas=Object.keys(fer).map(Number).filter(d=>new Date(ano,mes,d).getDay()!==0);
+    let i=-1,dUtil, cands=[];
+    // Não insira uma pessoa à força num feriado em que a auditoria recusaria.
+    // Procure a primeira situação viável e com datas de compensação distintas.
+    for(const d of datas){
+      const dt=new Date(ano,mes,d);
+      for(let j=0;j<equipe.length;j++){
+        const f=equipe[j];
+        if(String(f.turno||'').toUpperCase()!=='ABERTURA'||naoAptoDomingoFeriado(f)||feriadoFixaBloqueiaOFeriado(j,dt)||
+           ehDescansoAssociado(j,dt)||window.estaDeFeriasNaData?.(j,dt))continue;
+        const anterior=trabalhoFeriado[d],jaTrabalha=(anterior||[]).includes(j);
+        if(!jaTrabalha){
+          trabalhoFeriado[d]=[...(anterior||[]),j];
+          let viavel;
+          try{viavel=motor5x2.construir().auditoria.ok;}
+          finally{if(anterior===undefined)delete trabalhoFeriado[d];else trabalhoFeriado[d]=anterior;}
+          if(!viavel)continue;
+        }
+        // O teste isola a escolha da data, mas mantém as regras e demais pessoas.
+        const opcoes=candidatosFolgaFeriado(j,d).map(c=>contaMesmoTurno(j,c.chave));
+        if(new Set(opcoes).size<2)continue;
+        if(!jaTrabalha)window.v342FeriadoTabela.toggleFeriado(d,j);
+        if(!(trabalhoFeriado[d]||[]).includes(j))continue;
+        i=j;dUtil=d;cands=candidatosFolgaFeriado(i,d).map(c=>contaMesmoTurno(i,c.chave));
+        if(new Set(cands).size>=2)break;
+        i=-1;
+      }
+      if(i>=0)break;
+    }
+    if(i<0)return {semCenario:true};
+    const chave=dUtil+'_'+i;
+    delete sugestoesFolgasFeriado[chave];
+    gerarSugestoesFolgasFeriado();
+    const sug=sugestoesFolgasFeriado[chave],conta=ck=>contaMesmoTurno(i,ck);
     return { nome: equipe[i].nome, sug, sugMt: sug ? conta(sug) : null, minMt: Math.min(...cands), nCands: cands.length, varia: new Set(cands).size > 1 };
   });
-  if(r.skip){ ok(true, nome + ': (' + r.skip + ' — ok)'); ok(!erros.length, nome + ': sem erro de JavaScript'); await p.close(); return; }
+  if(r.semCenario){ ok(false, nome + ': fixture precisa ter um feriado editável e datas de compensação distintas'); await p.close(); return; }
   ok(r.sug && r.sugMt === r.minMt, nome + `: a folga de feriado de ${r.nome} cai no dia de MENOR coincidência com o mesmo turno (sugerida=${r.sugMt}, mínimo possível=${r.minMt}, entre ${r.nCands} datas)`);
   ok(r.varia, nome + ': há datas com coincidências diferentes (a regra teve o que escolher)');
   ok(!erros.length, nome + ': folga de feriado/mesmo turno sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
@@ -3276,7 +3349,7 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     await p.goto('file://' + app); await p.waitForTimeout(1200);
     ok(await p.evaluate(() => !!window.v341Regime), nome + ': o regime de domingo (window.v341Regime) existe');
     await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
-    await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
+    await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
     const sel = await p.evaluate(() => { window.v341Regime.definir('2x2', 0); return { n: window.v341Regime.set2x2().size, ops: window.v341Regime.operacionais().length }; });
     ok(sel.n === sel.ops, nome + ': 2×2 põe todos os operacionais no ciclo de 4 (' + sel.n + '/' + sel.ops + ')');
     await gerarMes(p, 9, 2027); await gerarMes(p, 10, 2027);
@@ -3290,7 +3363,7 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
   { const { p, erros } = await novaPagina(browser);
     await p.goto('file://' + app); await p.waitForTimeout(1200);
     await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
-    await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
+    await p.setInputFiles('#arquivoTxt', fixtureRodizioViavel('setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
     const sel = await p.evaluate(() => { window.v341Regime.definir('misto', 16); return { n: window.v341Regime.set2x2().size, ops: window.v341Regime.operacionais().length }; });
     ok(sel.n === Math.min(16, sel.ops), nome + ': Misto coloca a quantidade pedida no 2×2 (' + sel.n + ' de ' + sel.ops + ')');
     await gerarMes(p, 9, 2027); await gerarMes(p, 10, 2027);

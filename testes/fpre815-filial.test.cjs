@@ -167,6 +167,32 @@ function escalaTesteCobertura(setor,cargo,ajustar=()=>{}){
   ajustar(c);
   return c.motor5x2.construir();
 }
+// V406 — o rodízio dominical deve ser avaliado com a jornada semanal real.
+test('5×2: sábado fixo + domingo de folga não comportam domingo trabalhado anterior sem outra pausa',()=>{
+  const construir=(fixa,escalaDomingo)=>escalaTesteCobertura('PADARIA','Padeiro',c=>{
+    c.equipe=[{matricula:'teste-01',nome:'Pessoa fictícia',folgaFixa:fixa,folgaPendente:false,turno:'ABERTURA',cargo:'Padeiro',situacao:'A'}];
+    c.trabalhoDomingo={3:[],10:escalaDomingo?[0]:[],17:[],24:[],31:[]};
+    c.$=id=>({value:id==='ano'?2027:0});
+    c.foraDom=()=>false;
+    vm.runInContext(select('function candidatoPodeDomingo5x2(', 'function diasDescansoProibidosBalance('),c);
+    assert.equal(c.candidatoPodeDomingo5x2(0,10),fixa!==6);
+  });
+  const impossivel=construir(6,true);
+  assert.equal(impossivel.auditoria.ok,false);
+  assert.ok(impossivel.auditoria.erros.some(e=>/6 dias seguidos/.test(e)),
+    JSON.stringify(impossivel.auditoria.erros));
+  const protegido=construir(6,false);
+  assert.ok(protegido.auditoria.ok,JSON.stringify(protegido.auditoria.erros));
+  const compativel=construir(3,true);
+  assert.ok(compativel.auditoria.ok,JSON.stringify(compativel.auditoria.erros));
+  for(const [plano,fixa] of [[protegido,6],[compativel,3]]){
+    for(const w of plano.pessoas[0].semanas.filter(w=>w.inicio.startsWith('2027-01')&&w.fim.startsWith('2027-01'))){
+      assert.equal(w.folgas.length+Number(w.domingoFolga),2);
+      assert.ok(w.folgas.some(k=>new Date(k+'T12:00:00').getDay()===fixa),'não deslocar a folga fixa');
+    }
+  }
+});
+
 test('5×2 protege o mesmo cargo e horário na Padaria e nos demais setores',()=>{
   for(const [setor,cargo] of [['PADARIA','Padeiro'],['AÇOUGUE','Açougueiro']]){
     const plano=escalaTesteCobertura(setor,cargo);
