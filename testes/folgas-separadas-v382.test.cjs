@@ -185,3 +185,5 @@ test('V382: feriado como DSR desempata só quando evita desequilibrar abertura e
 // O workflow do GitHub só lista este arquivo; os testes do calendário de domingos e do gráfico de folgas (V382) rodam junto daqui.
 require('./domingos-mais-tarde-v382.test.cjs');
 require('./folgas-gabriel-grafico-v382.test.cjs');
+// V383 [Claude]: o teste do botão "Me ensine" do Gabriel também roda junto daqui (o workflow não lista o arquivo dele).
+require('./gabriel-ensinar-v383.test.cjs');
