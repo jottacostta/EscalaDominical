@@ -18262,13 +18262,13 @@ function domingosQuantidadeForaDoSugerido(){
   function escolherFolgas(i,sem,selecionadas,alvo,pessoaDesignadas,carga){
     const base=[...selecionadas];let falta=alvo-base.length;
     const f=equipeAtual()[i];
-    const fixa=!semFolgaFixa5x2(f,sem[0])&&diaFolgaExtra(f?.folgaFixa);
-    const fixaUnica=SETORES&&fixa>=1&&fixa<=6&&
+    const fixa=f?.folgaFixa!=null&&f.folgaFixa!==''&&!f.folgaPendente&&diaFolgaExtra(f.folgaFixa);
+    const fixaUnica=fixa>=1&&fixa<=6&&SETORES&&
       (diaFolgaExtra(f?.folgaFixaExtra)===null||diaFolgaExtra(f?.folgaFixaExtra)===0);
     const apenasFixa=fixaUnica&&domingoDeFolga(i,sem)&&base.length===1&&
       base.some(k=>dataDe(k)?.getDay()===fixa);
     // Domingo já é descanso. Com um dia fixo, a auditoria acusa um conflito
-    // real em vez de a geração mascará-lo com uma terceira folga.
+    // real separadamente, sem a geração incluir uma terceira folga.
     if(!apenasFixa&&falta<=0&&base.length<3&&sequencia(i,sem,selecionadas,pessoaDesignadas).excesso)falta=1;
     const depois=sem.map(d=>{const n=new Date(d);n.setDate(n.getDate()+7);return n;});
     const antecipar=fixaUnica&&!domingoDeFolga(i,sem)&&domingoDeFolga(i,depois);
@@ -18628,7 +18628,25 @@ function domingosQuantidadeForaDoSugerido(){
         const k=dataKey(dt),trabalha=trabalhandoNoPlano(plano,i,dt)&&!window.estaDeFeriasNaData?.(i,dt);
         const lim=x&&k===x.fim?6:parametros(baseRegime(k)).maxSeguidos; // V303
         // Os dias anteriores dão continuidade à contagem, mas não fazem parte deste plano.
-        if(trabalha){seq++;if(dt>=primeiro&&seq>lim)add(`${f?.nome||'Pessoa '+(i+1)}: ${seq} dias seguidos na fronteira ${dataKey(dt)} (máximo ${lim}).`);}else seq=0;
+        if(trabalha){
+          seq++;
+          if(dt>=primeiro&&seq>lim){
+            const nome=f?.nome||'Pessoa '+(i+1);
+            const sabado=new Date(dt);sabado.setDate(dt.getDate()+1);
+            const sem=dt.getDay()===5&&SETORES&&seq===6&&lim===5&&
+              esperadas.find(dias=>dataKey(dias[5])===dataKey(sabado));
+            const wk=sem&&plano.pessoas[String(i)]?.semanas?.find(w=>w.inicio===dataKey(sem[0]));
+            const anterior=sem&&new Date(sem[0]);if(anterior)anterior.setDate(anterior.getDate()-7);
+            const prev=anterior&&plano.pessoas[String(i)]?.semanas?.find(w=>w.inicio===dataKey(anterior));
+            const sabadoFixo=(!f?.folgaPendente&&diaFolgaExtra(f?.folgaFixa)===6)||diaFolgaExtra(f?.folgaFixaExtra)===6;
+            // A sequência cruza a semana civil, mas sábado fixo e domingo
+            // já completam os dois descansos da semana que começa na segunda.
+            if(wk&&domingoDeFolga(i,sem)&&sabadoFixo&&wk.folgas?.length===1&&wk.folgas.includes(dataKey(sabado))&&
+               (!prev||prev.folgas?.length===2)&&!trabalhandoNoPlano(plano,i,sabado))
+              avisos.push(`${nome}: 6 dias consecutivos na virada da semana até ${k}. Sábado e domingo são as duas folgas; confira a jornada.`);
+            else add(`${nome}: ${seq} dias seguidos na fronteira ${k} (máximo ${lim}).`);
+          }
+        }else seq=0;
       }
     });
     for(const [data,dia] of Object.entries(plano.equilibrioTurnos||{})){

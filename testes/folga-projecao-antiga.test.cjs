@@ -55,7 +55,7 @@ test('Setores: domingo de folga conta como descanso, preservando a fixa sem acre
     const aplicado=motor5x2.aplicar(plano);
     renderTabela(0,2027,null);
     const dias=[...$('tabelaEscala').querySelector('tbody tr').children].slice(3);
-    return {domingo:w.domingoFolga,folgas:w.folgas,aplicado,erros:plano.auditoria.erros,
+    return {domingo:w.domingoFolga,folgas:w.folgas,aplicado,erros:plano.auditoria.erros,avisos:plano.auditoria.avisos,
       domingo24:dias[23].className,tabela:dias.slice(24,31).flatMap((c,n)=>c.classList.contains('f')?[25+n]:[])};
    });
   });
@@ -67,7 +67,8 @@ test('Setores: domingo de folga conta como descanso, preservando a fixa sem acre
   assert.deepEqual(resultados[1].folgas,['2027-01-28']);
   assert.deepEqual(resultados[2].folgas,['2027-01-29']);
   assert.deepEqual(resultados[3].folgas,['2027-01-30']);
-  assert.equal(resultados[3].aplicado,false);
-  assert.ok(resultados[3].erros.some(s=>s.includes('6 dias seguidos')));
+  assert.equal(resultados[3].aplicado,true,JSON.stringify(resultados[3].erros));
+  assert.deepEqual(resultados[3].tabela,[30,31]);
+  assert.ok(resultados[3].avisos.some(s=>s.includes('6 dias consecutivos')));
  }finally{await b.close();}
 });
