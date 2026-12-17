@@ -13,17 +13,26 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V390</title>
+<title>Escala de Setores — V406</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V390 [Claude / ChatGPT] — GABRIEL APRENDE COM VOCÊ: reúne “Não era isso? Me ensine” com os ajustes da V388.
+V406 [Claude] — GABRIEL APRENDE COM VOCÊ: embaixo de cada resposta do Gabriel aparece “🙋 Não era isso? Me ensine” (só em aparelho que entrou com o código do setor).
+       A pessoa pode escrever o que queria saber (opcional). Antes de sair do aparelho, nomes da equipe viram [pessoa] e matrículas viram [matrícula].
+       Vai para private.gabriel_ensino pela função gabriel_ensinar (20 por dia, guarda 180 dias). Sem internet, fica na fila e vai depois. Reaplicado em cima da V405. — Claude
+V405 [ChatGPT] — SALVAMENTO: reserva do rascunho, recuperação local e envio direto se a fila do navegador encher.
+V404 [ChatGPT] — IMPRESSÃO: tabela mensal sem avisos e totais diários de folga em folha separada.
+V403 [ChatGPT] — BALANÇO MANUAL: apenas a equipe escolhida; férias aparecem na tabela mensal sem entrar na escala.
+V402 [ChatGPT] — LIDERANÇA NA EQUIPE: seleção e meta únicas, com revezamento dominical.
+V401 [ChatGPT] — NUVEM: abrir a tabela do mês salvo, sem recalcular as folgas.
+V400 [ChatGPT] — RASCUNHO LOCAL: revalida o plano 5×2 restaurado sem redistribuir folgas.
+V399 [ChatGPT] — NUVEM: escala com matrículas divergentes pode ser salva e reaberta como pendência.
+V398 [ChatGPT] — FOLGAS NO RESUMO: o quadro semanal usa as mesmas folgas e DSR da Tabela mensal, sem reler o cadastro de folgas fixas.
+V396 [ChatGPT] — NOMES POR CARGO NA TABELA MENSAL: no Resumo e na impressão, agrupa por cargo e mostra nomes de A a Z em cada grupo, sem trocar horários ou folgas.
+V391 [ChatGPT] — OTIMIZAR FOLGAS: refaz apenas as folgas automáticas quando melhora a cobertura, mantém domingos e feriados e retira a tabela desatualizada ao salvar mudanças nas folgas fixas.
 V388 [ChatGPT] — AJUSTES DO SETORES: PDF ocupa a largura do A4, DSR fica explícito no feriado e Manual/Misto geram com avisos sem teto de quantidade. No Misto, escolha os domingos sem complemento. Horário ausente usa a opção mais próxima permitida para o domingo.
 V387 [ChatGPT] — MISTO SEM COMPLEMENTO POR DOMINGO: a opção “Não completar este domingo” mantém só as pessoas escolhidas nesse dia e vai para o histórico. No Manual e no Misto, a quantidade é meta, não teto para a seleção. O balanço não muda.
 V385 [ChatGPT] — MANUAL E MISTA SEM TRAVA: a escala abre para revisão com os avisos. Sem horário escolhido, o app usa o mais próximo do turno, entre as opções configuradas para aquele domingo. O Automático continua com as validações de geração.
-V383 [Claude] (rascunho original) — GABRIEL APRENDE COM VOCÊ: embaixo de cada resposta do Gabriel aparece “🙋 Não era isso? Me ensine” (só em aparelho que entrou com o código do setor).
-       A pessoa pode escrever o que queria saber (opcional). Antes de sair do aparelho, nomes da equipe viram [pessoa] e matrículas viram [matrícula].
-       Vai para private.gabriel_ensino pela função gabriel_ensinar (20 por dia, guarda 180 dias). Sem internet, fica na fila e vai depois. — Claude
 V382 [Claude] — FOLGA CASADA SÓ EM ÚLTIMO CASO (pedido do dono, 09/12/2026): o motor 5×2 tinha uma regra para não pôr as duas folgas da semana em dias seguidos,
        mas ela não funcionava (custoCombinacao recebia as datas novas como Date e dataDe() as descartava, então 16+17 passava por "separada"). Agora conta certo
        e também evita colar a folga nova no domingo de folga ou no feriado de folga (inclusive na segunda passada, redistribuirTurnos). A operação continua
@@ -1257,6 +1266,8 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .dom-func.checked{background:var(--brand-lt);border-color:#BFDBFE}
 .dom-func.danger{background:var(--danger-lt);border-color:#FCA5A5}
 .dom-func.disabled{opacity:.55;cursor:not-allowed}
+.dom-func.em-ferias,.dom-func.em-ferias:hover{background:var(--danger-lt);border-color:#FCA5A5;opacity:1}
+.dom-ferias-status{display:inline-block;margin-top:4px;color:var(--danger-ink);font-size:12px;font-weight:800}
 .dom-func input[type=checkbox]{width:20px;height:20px;accent-color:var(--brand);margin-top:2px}
 .dom-func-main{min-width:0}
 .dom-func-main b{display:block;font-size:13.5px;font-weight:800;color:var(--ink);text-transform:uppercase;line-height:1.2}
@@ -1371,6 +1382,11 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .summary-dsr-legend .legend-total{background:#E5E7EB}
 .summary-dsr-list{display:grid;gap:9px}
 .summary-dsr-row{display:grid;grid-template-columns:minmax(105px,.9fr) repeat(5,minmax(42px,1fr));gap:6px;align-items:stretch;padding:9px 8px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.78)}
+.summary-dsr-row.summary-dsr-semana{grid-template-columns:minmax(132px,1fr) repeat(7,minmax(0,1fr))}
+@media(max-width:650px){
+  .summary-dsr-row.summary-dsr-semana{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .summary-dsr-semana .summary-dsr-main{grid-column:1/-1}
+}
 .summary-dsr-main{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:0 3px}
 .summary-dsr-date{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--ink);font-weight:900;white-space:nowrap}
 .summary-dsr-date .cal{font-size:17px}
@@ -1486,12 +1502,13 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
   .folga-sugestao-item{align-items:flex-start;flex-direction:column}
 }
 
-/* V87/V127 — impressão / salvar em PDF: somente o resultado */
+/* V404 — impressão / PDF: tabela mensal e folha separada de folgas. */
+#v404FolgasPrint{display:none}
 @media print{
   @page{size:A4 landscape;margin:8mm}
   html,body{background:#fff!important}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-shadow:none!important;animation:none!important;transition:none!important}
-  .top-header,.stepper,.bottom-bar,.menu-sheet,.toast-stack,.progress-overlay,.load-check-notice,#resultadoCard .actions,#resultadoCard #regraCard .actions,.modal-backdrop{display:none!important}
+  #v405RecuperarRascunho,.top-header,.stepper,.bottom-bar,.menu-sheet,.toast-stack,.progress-overlay,.load-check-notice,#resultadoCard .actions,#resultadoCard #regraCard .actions,.modal-backdrop{display:none!important}
   .app{padding:0!important;max-width:none!important}
   .card.step-panel{display:none!important}
   #resultadoCard{display:block!important;border:0!important;padding:0!important}
@@ -1500,8 +1517,15 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
   th,td{position:static!important}
   .sun-card,.sunday-grid>*{break-inside:avoid}
   .print-head{display:block!important}
-  #resultadoCard > *:not(#domingosCard):not(#tabelaCard):not(.print-head){display:none!important}
+  #resultadoCard > :not(#tabelaCard):not(.print-head):not(#v404FolgasPrint),
+  #resultadoCard #tabelaCard > :not(.section-title):not(.v384-legenda-pdf):not(.table-wrap){display:none!important}
   #resultadoCard .section-title{font-size:12px!important;margin:6px 0 4px!important}
+  #resultadoCard #v404FolgasPrint:not([hidden]){display:block!important;break-before:page;color:#111;font:11pt/1.4 Arial,sans-serif}
+  #v404FolgasPrint table{table-layout:fixed;font:11pt/1.4 Arial,sans-serif!important}
+  #v404FolgasPrint :is(th,td){padding:2mm!important;text-align:center;color:#111;background:#fff}
+  #v404FolgasPrint thead th{background:#eef2f7}
+  #v404FolgasPrint th:first-child{width:27mm}
+  #v404FolgasPrint tr{break-inside:avoid}
   .hint{display:none!important}
   .sunday-grid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important}
   .sun-card{padding:5px!important;font-size:9px!important;border:1px solid #ccc!important;break-inside:avoid}
@@ -3223,7 +3247,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V390 · Gabriel: Me ensine</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V406 · Gabriel aprende com você</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3338,7 +3362,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
           </label>
           <label class="check-row" style="display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface);font-size:12.5px;font-weight:700;cursor:pointer">
             <input type="checkbox" id="flagDomingoBalanco" disabled style="width:18px;height:18px;accent-color:var(--warn)">
-            <span>☑️ Domingo de balanço — identificado automaticamente; usa horários de feriado e exige escalação manual</span>
+            <span>☑️ Domingo de balanço — identificado automaticamente; usa horários de feriado; só entram as pessoas escolhidas</span>
           </label>
         </div>
         <div id="domingoPerfilResumo" class="horarios-config-resumo" style="margin-bottom:8px"></div>
@@ -3426,8 +3450,8 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <div id="historicoLista" class="manual-list"></div>
 </section>
 <section class="card step-panel" id="coberturaCard" data-panel-id="cobertura">
-  <h2 class="section-title"><span class="st-num">3</span> Domingos: quantas pessoas e quem lidera</h2>
-<div class="guia"><span class="passo">Passo 3 de 5</span><b>O que fazer:</b> <b>① Quem monta a escala:</b> deixe em <b>🤖 Automático</b> para o app escolher os nomes, ou toque em <b>✋ Manual</b> para você marcar quem trabalha em cada domingo (ou <b>🤝 Misto</b>: você marca alguns e o app completa). <b>② Quantas pessoas</b> trabalham em cada domingo. <b>③ Quem lidera</b> (opcional): escolha se é <b>uma só</b>, <b>1 Encarregado + 1 Sub</b> ou <b>várias</b> lideranças, os nomes de cada domingo e a <b>folga (DSR)</b> de cada liderança. <b>④ No Manual ou Misto</b>, os domingos aparecem no fim desta tela: marque os nomes e o horário de cada um (digite a <b>matrícula ou o nome</b> na busca do domingo, use <b>☑️ Escolher na lista</b> ou <b>↻ Copiar o domingo anterior</b>). Ao marcar, cada pessoa mostra quantos domingos já tem no mês, e o app avisa em vermelho quem ficaria com <b>3 domingos seguidos</b>. <b>Na dúvida, deixe no Automático e toque em Próximo.</b></div>
+  <h2 class="section-title"><span class="st-num">3</span> Domingos: seleção e meta da equipe</h2>
+<div class="guia"><span class="passo">Passo 3 de 5</span><b>O que fazer:</b> <b>① Quem monta a escala:</b> deixe em <b>🤖 Automático</b> para o app escolher os nomes, ou toque em <b>✋ Manual</b> para você marcar quem trabalha em cada domingo (ou <b>🤝 Misto</b>: você marca alguns e o app completa). <b>② Quantas pessoas</b> trabalham em cada domingo. <b>③ No Manual ou Misto</b>, os domingos aparecem no fim desta tela: marque os nomes e o horário de cada um (digite a <b>matrícula ou o nome</b> na busca do domingo, use <b>☑️ Escolher na lista</b> ou <b>↻ Copiar o domingo anterior</b>). Ao marcar, cada pessoa mostra quantos domingos já tem no mês, e o app avisa em vermelho quem ficaria com <b>3 domingos seguidos</b>. <b>A liderança faz parte da mesma equipe. No balanço, marque quem trabalha mesmo no Automático.</b></div>
   <div id="geracaoConfigWrap" class="card" style="margin:14px 0 0;background:var(--surface-2,#f8fafc);border:1px solid var(--border)">
     <h3 style="margin:0 0 4px;font-size:16px">① Quem monta a escala?</h3>
     <p class="hint" style="margin:0 0 6px">Escolha uma opção. No <b>Manual</b> e no <b>Misto</b>, os domingos aparecem no fim desta tela para você marcar os nomes.</p>
@@ -3470,15 +3494,15 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
       </select>
       <div id="coberturaResumo" class="alert info" style="margin-top:8px">50% do quadro elegível será escalado a cada domingo.</div>
       </div>
-      <div id="liderancaDomingoArea" class="card" style="margin-top:10px;background:var(--surface-2,#f8fafc);border:1px solid var(--border)">
-        <h3 style="margin:0 0 4px;font-size:16px">③ Quem lidera no domingo? (opcional)</h3>
-        <p class="hint" style="margin:0 0 8px">A liderança é <b>opcional</b>. Primeiro escolha <b>quantas lideranças</b> trabalham por domingo (uma só, um Encarregado + um Sub, <b>por turno</b> — abertura e fechamento — ou <b>várias</b>). Depois escolha os nomes em cada domingo, ou toque em <b>🤖 Sugerir liderança</b>. Escolha a folga de cada liderança ou use a opção automática do encarregado no 5×2.</p>
+      <div id="liderancaDomingoArea" class="card" hidden style="display:none;margin-top:10px;background:var(--surface-2,#f8fafc);border:1px solid var(--border)">
+        <h3 style="margin:0 0 4px;font-size:16px">③ Folgas da liderança (opcional)</h3>
+        <p class="hint" style="margin:0 0 8px">Encarregados, subencarregados e líderes entram na mesma lista da equipe e contam na meta. Gabriel alterna a liderança quando monta os domingos. Use esta área só se quiser ajustar as folgas da liderança.</p>
         <div id="v373FolgasLiderArea" hidden style="margin:8px 0">
           <label style="display:flex;gap:8px;align-items:center;min-height:44px;font-weight:700">
             <input type="checkbox" id="v373FolgasLiderAuto" aria-describedby="v373FolgasLiderAjuda">
             Escolher folgas 5×2 do encarregado automaticamente
           </label>
-          <p class="hint" id="v373FolgasLiderAjuda">O motor escolhe as datas junto com as folgas da equipe. Se houver folga fixa, ela é mantida. No 6×1, você ainda escolhe as datas.</p>
+          <p class="hint" id="v373FolgasLiderAjuda">O motor escolhe as datas junto com as folgas da equipe. Se houver folga fixa, ela é mantida.</p>
         </div>
         <div id="liderancaDomingoLista"></div>
       </div>
@@ -3569,6 +3593,10 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   </div>
   <div id="tabelaCard" style="display:none;margin-top:10px">
     <h2 class="section-title">Tabela mensal</h2>
+    <div id="otimizarFolgasArea" class="so-tela" style="margin-bottom:8px">
+      <button type="button" class="btn secondary" id="btnOtimizarFolgas">Otimizar folgas</button>
+      <p class="hint" id="otimizarFolgasAviso" role="status">Gabriel recalcula as folgas de quem não tem dia fixo, sem alterar domingos nem feriados.</p>
+    </div>
     <p class="v384-legenda-pdf">F: folga · F DOM: folga de domingo · F FER: folga de feriado · F + dia: compensação de feriado · TRAB. FER.: trabalho no feriado · BAL.: balanço</p>
     <p class="hint">No celular, deslize para o lado para ver todos os dias. A coluna do nome fica fixa.</p>
     <div class="table-wrap"><table id="tabelaEscala"></table></div>
@@ -3578,6 +3606,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
       <button type="button" class="btn secondary" id="btnHistorico">☁️ Salvar na nuvem</button>
     </div>
   </div>
+  <section id="v404FolgasPrint" aria-label="Total de folgas por dia" hidden></section>
 
 </section>
 
@@ -3852,7 +3881,7 @@ function parseEquipe(txt){
    const aptoFinal = aptoPorSituacao && aptoDomingo!==false;
    const aptidaoNovoId=`func-${todasEquipes.length}`;
    if(aptoPorSituacao && aptoDomingo===false) naoAptosDomingo.add(aptidaoNovoId);   // V184: “não apto a domingo” explícito (campo 13) entra na lista que o motor consulta
-   todasEquipes.push({matricula,nome,horario,cargo,setor:setorCanonico||'Outros',setorEmprestimo,subsetor:subsetorCanonico,turno:turnoCalculado||turn,folgaFixa:normalizarFolgaFixa(fol,2),folgaPendente:fol==='auto',folgaFixaExtra:diaFolgaExtra(p[14]),situacao:situacaoCanonica,statusErp,situacaoDetalhe,admissao,aptoDomingo:aptoFinal,aptidaoId:aptidaoNovoId,tipo:tipo(cargo)});
+   todasEquipes.push({matricula,nome,horario,cargo,setor:setorCanonico||'Outros',setorEmprestimo,subsetor:subsetorCanonico,turno:turnoCalculado||turn,folgaFixa:normalizarFolgaFixa(fol,2),folgaPendente:normalizarFolgaFixa(fol,null)===null,folgaFixaExtra:diaFolgaExtra(p[14]),situacao:situacaoCanonica,statusErp,situacaoDetalhe,admissao,aptoDomingo:aptoFinal,aptidaoId:aptidaoNovoId,tipo:tipo(cargo)});
  });
  equipe.forEach(f=>{f.folgaFixa=normalizarFolgaFixa(f.folgaFixa,2);});
  todasEquipes.forEach(f=>{f.folgaFixa=normalizarFolgaFixa(f.folgaFixa,2);});
@@ -4470,7 +4499,7 @@ function renderSugestaoFolgasEditor(){
     `<div style=\"font-size:.82rem;opacity:.72;margin:6px 0 0\">${sugestaoFolgasEditorAplicada?'O gráfico agora mostra as DSR da equipe após a aplicação.':'O gráfico mostra a simulação da sugestão antes de aplicar. Clique em “Aplicar todas” para gravar as folgas nos campos.'}</div>`+
     `<div class=\"folga-graf-cols\">${grafico}</div>`+
     `</div>`;
-  resumo.innerHTML=`<b>${elegiveis.filter(x=>!ehLiderancaDomingo({cargo:x.cargo})).length} funcionário(s) operacionais</b> entram na otimização; a liderança é definida manualmente pela gerência. Situação AF/EP fica fora do revezamento de domingos e feriados; folga fixa DOMINGO fica fora apenas do revezamento dominical.<br>`+
+  resumo.innerHTML=`<b>${elegiveis.length} pessoa(s) aptas</b> entram na otimização, incluindo a liderança. Situação AF/EP fica fora do revezamento de domingos e feriados; folga fixa DOMINGO fica fora apenas do revezamento dominical.<br>`+
     `Modo: <b>${modoTxt}</b>. A folga sugerida é <b>fixa durante todo o mês</b>: escolhendo TER para João, todas as DSR antecipadas e posteriores dele serão na TERÇA.<br>`+
     `DSR permitido: <b>${diasPermitidosEditor.length?diasPermitidosEditor.map(d=>nomes[d]).join(' • '):'nenhum'}</b>`+
     (bloqueados.length?` • Bloqueados: ${bloqueados.map(d=>nomes[d]).join(', ')}`:'')+`<br>`+
@@ -4667,6 +4696,17 @@ function salvarEquipePersistente(txt){
   $('equipeEditorStatus').textContent='Alteração aplicada. Use “Gerar novo Equipe.txt” para criar o arquivo atualizado.';
   return true;
 }
+function invalidarResultadoAposEditarFolgas(){
+  window.motor5x2?.configurar({});
+  if(!ultimaEscala)return;
+  ultimaEscala=null; estadoFinalMes={}; descansosDomingo={};
+  $('v45SummaryCard')?.remove();
+  for(const id of ['tabelaCard','domingosCard']){
+    const el=$(id);if(el)el.style.display='none';
+  }
+  $('validacao').className='alert warn';
+  $('validacao').textContent='As folgas fixas mudaram. Gere a escala novamente para ver a nova distribuição.';
+}
 function salvarEquipeEditor(){
   sugestaoFolgasEditorAplicada=false;
   const {dados,erros}=coletarEquipeEditor();
@@ -4695,7 +4735,7 @@ function salvarEquipeEditor(){
     const removidos=antes-todasEquipes.length;
     todasEquipes.forEach(f=>{ f.folgaFixa=normalizarFolgaFixa(f.folgaFixa,2); f.tipo=tipo(f.cargo); { const d=dados.find(x=>String(x.matricula)===String(f.matricula)); if(d){ f.folgaPendente=!!d.pendente; if(!d.pendente) f.folgaDefinida=true; else delete f.folgaDefinida; window.v222DomManual?.marcar(f,!d.pendente&&Number(d.folga)===0); } } });   // V222: domingo escolhido à mão fica guardado   // V221: “a definir” continua a definir
     equipe=equipeDoSetor(area);
-    if(mudouFolga)window.motor5x2?.configurar({});
+    if(mudouFolga)invalidarResultadoAposEditarFolgas();
     sugestaoFolgasEditorAplicada=false;
     atualizarTituloEscala(); renderEquipe(); montarHistoricoManual(); montarEscalaFeriados(); renderLiderancaDomingo();
     $('statusBadge').textContent=equipe.filter(f=>String(f.situacao||'A').toUpperCase()!=='EP').length+' funcionário(s) disponíveis no setor';
@@ -4707,7 +4747,7 @@ function salvarEquipeEditor(){
   }
   const ok=salvarEquipePersistente(equipeTextoDosDados(dados));
   if(ok){
-    if(mudouFolga)window.motor5x2?.configurar({});
+    if(mudouFolga)invalidarResultadoAposEditarFolgas();
     equipe=equipeDoSetor($('setorSelecionado')?.value||'');
     renderEquipe();
     $('equipeEditor').style.display='block';
@@ -5756,8 +5796,7 @@ function renderPreviaFolgasFeriado(force){
   /* V263: antes de gerar, o domingo mostra a escolha do passo Domingos (escala à mão/mista + lideranças).
      Na escala à mão, quem não foi escolhido folga; no automático/mista, “—” = o app escolhe ao gerar. */
   const geradoPv=Object.keys(trabalhoDomingo||{}).some(k=>(trabalhoDomingo[k]||[]).length);
-  const escolhaPv={};
-  const domPv=d=>{ if(geradoPv) return trabalhoDomingo[d]||[]; if(!escolhaPv[d]){ let l=[]; try{ l=v387DomingoSemComplemento(d,bal)?lideresSelecionadosDomingo(d):lideresDoRegistro(liderancaManualDomingo?.[String(d)]); }catch(e){} escolhaPv[d]=[...new Set([...(modoPv==='motor'?[]:(selecaoManualDomingo?.[String(d)]||[]).map(Number)),...l])]; } return escolhaPv[d]; };
+  const domPv=d=>geradoPv?(trabalhoDomingo[d]||[]):(d===bal?equipe.map((_,i)=>i).filter(i=>vaiTrabalharNoBalanco(i)):modoPv==='motor'?[]:[...new Set((selecaoManualDomingo[d]||[]).map(Number))]);
   const abertoPv=i=>!geradoPv && modoPv!=='manual' && !foraDom(equipe[i]);
 
   let h='<thead><tr><th>FUNCIONÁRIO</th><th>CARGO</th><th>SETOR</th>';
@@ -5774,7 +5813,7 @@ function renderPreviaFolgasFeriado(force){
       const d=dt.getDate(), ds=dt.getDay(), ck=chaveData(dt), fer=ferDe(dt);
       let status='', cl='t', dataAttr='';
       if(noMes(dt)){
-        if(ds===0){ const w=domPv(d).includes(i), aberto=abertoPv(i)&&!v387DomingoSemComplemento(d,bal); status=w?(horarioDomingoSelecionado(d,i)||(d===bal?'BALANÇO':'DOM')):(aberto?'—':'FOLGA DOM'); cl=w?(d===bal?'bal':'dom'):(aberto?'t':'f');
+        if(ds===0){ const w=domPv(d).includes(i), aberto=d!==bal&&abertoPv(i)&&!v387DomingoSemComplemento(d,bal); status=w?(horarioDomingoSelecionado(d,i)||(d===bal?'BALANÇO':'DOM')):(aberto?'—':'FOLGA DOM'); cl=w?(d===bal?'bal':'dom'):(aberto?'t':'f');
           if((modoPv==='manual' || geradoPv) && d!==bal && !foraDom(equipe[i])){ dataAttr=` data-pv-dom="${d}" data-pv-func="${i}"`; cl+=' pv-click'; } }   // V263: domPv/abertoPv · V330: domingo clicável (tira/coloca) no À mão · V333: também depois de gerar em qualquer modo (vira À mão ao tocar)
         else if(fer[d]){ const w=(trabalhoFeriado[d]||[]).includes(i), dsr=!w&&ehDescansoAssociado(i,dt); status=w?'TRAB. FER.':(dsr?'DSR':'FOLGA FER.'); cl=w?'fertrab':(dsr?'f':'folgafer'); // V386: a sigla é a mesma em toda a escala
           // V342: feriado clicável (tira/coloca). Só mostra o ✎ onde o toque faz algo: quem já trabalha (pode tirar) ou quem pode entrar
@@ -6071,17 +6110,19 @@ function podeDomingo(i,idx){
   else{ anteriores=[(trabalhoDomingo[ds[idx-2]]||[]).includes(i),(trabalhoDomingo[ds[idx-1]]||[]).includes(i)]; }
   return !(anteriores.length===2 && anteriores[0] && anteriores[1]);
 }
-/* V195 — o balanço é ÂNCORA: todos os aptos trabalham nele. Quem trabalhou o domingo anterior ao
-   "domingo de véspera" do balanço não pode trabalhar a véspera (seriam 3 domingos seguidos com o balanço). */
-function vaiTrabalharNoBalanco(i){ const f=equipe[i]; return !!f && !foraDom(f) && !ehLiderancaDomingo(f); }
+/* V403 — apenas a equipe escolhida para o balanço entra no rodízio como âncora. */
+function feriasNoDomingo(d,i){ return !!window.estaDeFeriasNaData?.(i,new Date(+$("ano").value,+$("mes").value,Number(d))); }
+function vaiTrabalharNoBalanco(i){
+  const f=equipe[i], ano=+$('ano').value, mes=+$('mes').value, d=balancoDoMes(ano,mes);
+  if(!d||!f||foraDom(f)||feriasNoDomingo(d,i))return false;
+  return (selecaoManualDomingo[String(d)]||[]).map(Number).includes(i);
+}
 function violaAncoraBalanco(i,idx){
   const ano=+$('ano').value,mes=+$('mes').value,ds=domingosDoMes(ano,mes),bal=balancoDoMes(ano,mes);
   if(!bal) return false;
   const balIdx=ds.indexOf(bal);
   if(balIdx<0 || idx!==balIdx-1) return false;
-  const lider=ehLiderancaDomingo(equipe[i]);
-  if(!lider && !vaiTrabalharNoBalanco(i)) return false;
-  if(lider && !lideresSelecionadosDomingo(bal).includes(i)) return false;
+  if(!vaiTrabalharNoBalanco(i)) return false;
   const antes = idx===0 ? !!historicoTrabalhou(i,1) : (trabalhoDomingo[ds[idx-1]]||[]).includes(i);
   return antes;
 }
@@ -6287,11 +6328,11 @@ function registrarDescansosDoDomingo(d,i){
     registrarDescansosBalance(i,d);
     return;
   }
-  if(ehLiderDoDomingo(d,i)){
+  if(ehLiderancaDomingo(f)){
     const x=dsrLiderManual(d,i);
     [['ant','LIDER_ANTERIOR'],['pos','LIDER_POSTERIOR']].forEach(([lado,tipo])=>{ if(!x[lado]) return; const k=x[lado];
       if(!descansosDomingo[k])descansosDomingo[k]=[]; if(!descansosDomingo[k].some(y=>y.i===i))descansosDomingo[k].push({i,origem:d,tipo}); });
-    return;
+    if(x.ant||x.pos||window.v373Lider5x2?.ladoAutomatico(d,i,'ant')||window.v373Lider5x2?.ladoAutomatico(d,i,'pos'))return;
   }
   if(Number(f.folgaFixa)===0)return;
   const fixa=Number(f.folgaFixa);
@@ -6352,26 +6393,12 @@ function validarEscalaSetores(dom,alvo){
       if(naoAptoDomingoFeriado(equipe[i])) erros.push(`${k}: ${equipe[i].nome} está fora do revezamento dominical (${motivoForaRevezamento(equipe[i])}) e não pode trabalhar no domingo.`);
       else if(foraDom(equipe[i]) && Number(k)!==bal) erros.push(`${k}: ${equipe[i].nome} tem folga fixa no domingo.`);
     });
-    // Balanço é exceção de cobertura: todo o quadro elegível trabalha.
-    if(Number(k)===bal){
-      const ativos=equipe.map((f,i)=>i).filter(i=>vaiTrabalharNoBalanco(i));   // V195: liderança é opcional
-      const faltam=ativos.filter(i=>!a.includes(i));
-      if(faltam.length)erros.push(`Domingo de balanço (${k}): todos os funcionários aptos precisam trabalhar e ${faltam.length===1?'falta 1':'faltam '+faltam.length} (${faltam.slice(0,4).map(i=>equipe[i].nome).join(', ')}${faltam.length>4?'…':''}).`);
-    }else{
-      // Açougue: o alvo operacional é 11, mas a escala dominical total é
-      // 11 operacionais + 1 liderança = 12. A liderança não deve consumir
-      // uma das 11 vagas operacionais. Nos demais setores, preserva-se o
-      // comportamento original do alvo recebido pelo motor.
-      const setorAcougue=['açougue','acougue'].includes(norm($('setorSelecionado')?.value||''));
-      const liderancaEsperada=lideresSelecionadosDomingo(Number(k)).length;   // V187: liderança opcional (inclusive no Açougue)
-      const alvoTotal=alvo+liderancaEsperada; // V127: liderança nunca consome vaga operacional
-      if($('modoCobertura')?.value!=='dividir'&&a.length>alvoTotal && (($('modoGeracao')?.value||'motor')==='motor'))erros.push(`${k}: ${a.length} escalados; alvo total ${alvoTotal} (${alvo} operacionais + ${liderancaEsperada} liderança).`);   // V329: no Manual a gerência decide a quantidade; marcar a mais não bloqueia (vira aviso)
-      if(liderancaUnica() && lideresSelecionadosDomingo(Number(k)).length>1)
-        erros.push(`${k}: só uma liderança por domingo (Encarregado, Subencarregado ou Líder); encontradas ${lideresSelecionadosDomingo(Number(k)).length}.`);
+    // No balanço não existe meta obrigatória nem complemento automático.
+    if(Number(k)!==bal){
+      const alvoDia=Number(alvosPorDomingo[k]??alvo);
+      if($('modoCobertura')?.value!=='dividir'&&a.length>alvoDia&&($('modoGeracao')?.value||'motor')==='motor')erros.push(`${k}: ${a.length} escalados; meta de ${alvoDia} pessoas.`);
     }
   });
-  // Domingo de balanço deve existir como âncora somente quando informado.
-  if(bal && !(dom[bal]||[]).length)erros.push(`${bal}: domingo de balanço sem escalação.`);
   equipe.forEach((f,i)=>{
     for(let j=0;j<ds.length;j++){
       let a=j===0?historicoManual(i).penultimo:j===1?historicoManual(i).ultimo:(dom[ds[j-2]]||[]).includes(i);
@@ -6420,11 +6447,29 @@ function candidatosLideranca(tipo){
     return !foraDom(f) && tipoLiderancaDomingo(f)===tipo;
   });
 }
+function integrarLiderancaSalva(){
+  if(!equipe.length)return;
+  const ref=refLideranca();
+  if(liderancaManualDomingo.__ref&&liderancaManualDomingo.__ref!==ref){
+    liderancaManualDomingo={__ref:ref};return;
+  }
+  liderancaManualDomingo.__ref=ref;
+  for(const d of domingosDoMes(+$('ano').value,+$('mes').value)){
+    const x=liderancaManualDomingo[d];
+    if(!x||typeof x!=='object')continue;
+    if(!x.v387PreenchidoPelaPrevisao){
+      const ids=lideresDoRegistro(x).filter(i=>ehLiderancaDomingo(equipe[i])&&!foraDom(equipe[i]));
+      if(ids.length)selecaoManualDomingo[d]=[...new Set([...(selecaoManualDomingo[d]||[]).map(Number),...ids])];
+    }
+    // Consumir uma vez: desmarcar na lista não pode ser desfeito por uma renderização.
+    for(const k of ['enc','sub','lid','mais','v387PreenchidoPelaPrevisao'])delete x[k];
+  }
+}
 function lideresSelecionadosDomingo(d){
-  const x=liderancaManualDomingo?.[String(d)]||{};
-  if(x.v387PreenchidoPelaPrevisao&&v387DomingoSemComplemento(d)) return [];
-  const n=v=>(v!==null&&v!==undefined&&v!==''&&Number.isInteger(Number(v)))?Number(v):null;   // V201: inclui o Líder
-  return [...new Set([n(x.enc),n(x.sub),n(x.lid),...(Array.isArray(x.mais)?x.mais:[]).map(n)])].filter(i=>i!==null && i>=0 && equipe[i] && !foraDom(equipe[i]));   // V208: + várias lideranças
+  const manual=($('modoGeracao')?.value||'motor')!=='motor';
+  const ids=manual&& !ultimaEscala?(selecaoManualDomingo[d]||[]):(trabalhoDomingo[d]||selecaoManualDomingo[d]||[]);
+  return [...new Set(ids.map(Number))]
+    .filter(i=>ehLiderancaDomingo(equipe[i])&&!foraDom(equipe[i]));
 }
 /* V139 — uma liderança por domingo: Encarregado OU Subencarregado (nunca os dois). Ajustável por setor. */
 function _lerLiderUnica(){ try{ return JSON.parse(localStorage.getItem('escalaSetores.liderUnica')||'{}')||{}; }catch(e){ return {}; } }
@@ -6733,66 +6778,12 @@ function ligarDsrLideranca(area){
 }
 function renderLiderancaDomingo(){
   const area=$('liderancaDomingoLista'); if(!area)return;
+  integrarLiderancaSalva();
   window.v373Lider5x2?.render();
-  try{ ajustarModoPelosRegistros(); }catch(e){}
-  try{ limparLiderancaInvalida(); }catch(e){}
-  if(($('modoGeracao')?.value||'motor')==='manual') preencherHorarioLiderancaManual();
-  if(liderancaManualDomingo.__ref===undefined) liderancaManualDomingo.__ref=refLideranca();
-  else if(liderancaManualDomingo.__ref!==refLideranca()) liderancaManualDomingo={__ref:refLideranca()};
-  { const d0=domingosDoMes(+$('ano').value,+$('mes').value)[0], pv=previsaoDoDomingoSetor(d0);
-    const vazio0=r0=>!r0||(!lideresDoRegistro(r0).length&&!(r0.dsr&&Object.keys(r0.dsr).length));   // V209
-    if(pv&&pv.lideres&&!v387DomingoSemComplemento(d0)&&vazio0(liderancaManualDomingo[String(d0)])){
-      const x={}; if(Number.isInteger(pv.lideres.encIdx))x.enc=pv.lideres.encIdx; if(Number.isInteger(pv.lideres.subIdx))x.sub=pv.lideres.subIdx; if(Number.isInteger(pv.lideres.lidIdx)&&x.enc===undefined&&x.sub===undefined)x.lid=pv.lideres.lidIdx;
-      if(liderVarias()&&Array.isArray(pv.lideres.todosIdx)&&pv.lideres.todosIdx.length) liderancaManualDomingo[String(d0)]={mais:pv.lideres.todosIdx.filter(i=>equipe[i]&&!foraDom(equipe[i])),v387PreenchidoPelaPrevisao:true};   // V209
-      else if(Object.keys(x).length)liderancaManualDomingo[String(d0)]={...x,v387PreenchidoPelaPrevisao:true};
-    } }
-  const doms=domingosDoMes(+$('ano').value,+$('mes').value);
-  const encs=candidatosLideranca('enc'), subs=candidatosLideranca('sub'), lids=candidatosLideranca('lid');
-  if(!encs.length && !subs.length && !lids.length){ area.innerHTML='<div class="hint">Nenhum cargo de Encarregado, Subencarregado ou Líder identificado nesta equipe. A cobertura operacional será tratada pelo motor.</div>'; return; }
-  const unica=liderancaUnica();
-  const chkUnica=htmlModoLider();   // V208: três opções em vez da caixa “Só uma liderança”
-  if(liderVarias()){ renderLiderancaVarias(area,doms,chkUnica); return; }
-  if(unica){
-    area.innerHTML=chkUnica+doms.map(d=>{
-      const atualLider=liderancaManualDomingo[String(d)]||{};
-      const x=atualLider.v387PreenchidoPelaPrevisao&&v387DomingoSemComplemento(d)?{}:atualLider;
-      const atual=Number.isInteger(Number(x.enc))&&encs.includes(Number(x.enc))?Number(x.enc):(Number.isInteger(Number(x.sub))&&subs.includes(Number(x.sub))?Number(x.sub):(x.lid!==null&&x.lid!==undefined&&lids.includes(Number(x.lid))?Number(x.lid):null));
-      const opt=i=>`<option value="${i}" ${atual===i?'selected':''}>${htmlEsc(equipe[i].nome)} • ${htmlEsc(nomeTipoLider(tipoLiderancaDomingo(equipe[i])))} • ${htmlEsc(equipe[i].turno||'')}</option>`;
-      return `<div class="manual-row lider-row" style="grid-template-columns:minmax(60px,.4fr) 1fr;gap:8px;margin-bottom:8px"><b>${String(d).padStart(2,'0')}/${String(+$('mes').value+1).padStart(2,'0')}</b><div style="display:grid;gap:6px"><select class="lider-unica" data-lider-dia="${d}"><option value="">Sem liderança neste domingo (só funcionários)</option>${encs.length?`<optgroup label="Encarregado">${encs.map(opt).join('')}</optgroup>`:''}${subs.length?`<optgroup label="Subencarregado">${subs.map(opt).join('')}</optgroup>`:''}${lids.length?`<optgroup label="Líder (quando não há Encarregado nem Sub)">${lids.map(opt).join('')}</optgroup>`:''}</select></div></div>`;
-    }).join('')+`<div class="actions" style="margin-top:4px"><button type="button" class="btn secondary sm" id="btnSugerirLideranca">🤖 Sugerir liderança (2×1)</button><button type="button" class="btn secondary sm" id="btnLimparLideranca" style="margin-left:6px">🧹 Sem liderança</button></div><div id="liderancaAviso" class="alert" aria-live="polite"></div>`;
-    area.querySelectorAll('.lider-unica').forEach(sel=>sel.addEventListener('change',()=>{
-      const d=String(sel.dataset.liderDia), v=sel.value===''?null:Number(sel.value);
-      const dsrOld=liderancaManualDomingo[d]?.dsr;
-      liderancaManualDomingo[d]=v===null?{}:{[tipoLiderancaDomingo(equipe[v])||'enc']:v};
-      if(dsrOld) liderancaManualDomingo[d].dsr=dsrOld;
-      window.v45Persist?.(); renderLiderancaDomingo();
-    }));
-    ligarModoLider();
-    $('btnSugerirLideranca')?.addEventListener('click',sugerirLiderancaDomingo); $('btnLimparLideranca')?.addEventListener('click',limparLiderancaDomingo);
-    ligarDsrLideranca(area);
-    atualizarAvisoLideranca();
-    return;
-  }
-  area.innerHTML=chkUnica+doms.map(d=>{
-    const atualLider=liderancaManualDomingo[String(d)]||{};
-      const x=atualLider.v387PreenchidoPelaPrevisao&&v387DomingoSemComplemento(d)?{}:atualLider;
-    const encOpts='<option value="">'+(encs.length?'Sem Encarregado neste domingo':'Não há Encarregado cadastrado')+'</option>'+encs.map(i=>`<option value="${i}" ${Number(x.enc)===i?'selected':''}>${htmlEsc(equipe[i].nome)} • Encarregado • ${htmlEsc(equipe[i].turno||'')}</option>`).join('');
-    const subOpts='<option value="">'+(subs.length?'Sem Subencarregado neste domingo':'Não há Subencarregado cadastrado')+'</option>'+subs.map(i=>`<option value="${i}" ${Number(x.sub)===i?'selected':''}>${htmlEsc(equipe[i].nome)} • Subencarregado • ${htmlEsc(equipe[i].turno||'')}</option>`).join('');
-    return `<div class="manual-row lider-row" style="grid-template-columns:minmax(60px,.4fr) 1fr;gap:8px;margin-bottom:8px"><b>${String(d).padStart(2,'0')}/${String(+$('mes').value+1).padStart(2,'0')}</b><div style="display:grid;gap:6px"><select class="lider-select" data-lider-dia="${d}" data-lider-tipo="enc" ${!encs.length?'disabled':''}>${encOpts}</select><select class="lider-select" data-lider-dia="${d}" data-lider-tipo="sub" ${!subs.length?'disabled':''}>${subOpts}</select>${lids.length?`<select class="lider-select" data-lider-dia="${d}" data-lider-tipo="lid"><option value="">Sem Líder neste domingo (só sem Encarregado e Sub)</option>${lids.map(i=>`<option value="${i}" ${x.lid!==null&&x.lid!==undefined&&Number(x.lid)===i?'selected':''}>${htmlEsc(equipe[i].nome)} • Líder • ${htmlEsc(equipe[i].turno||'')}</option>`).join('')}</select>`:''}</div></div>`;
-  }).join('')+`<div class="actions" style="margin-top:4px"><button type="button" class="btn secondary sm" id="btnSugerirLideranca">🤖 Sugerir liderança (2×1)</button><button type="button" class="btn secondary sm" id="btnLimparLideranca" style="margin-left:6px">🧹 Sem liderança</button></div><div id="liderancaAviso" class="alert" aria-live="polite"></div>`;
-  area.querySelectorAll('.lider-select').forEach(sel=>sel.addEventListener('change',()=>{
-    const d=String(sel.dataset.liderDia),t=sel.dataset.liderTipo;
-    if(!liderancaManualDomingo[d])liderancaManualDomingo[d]={};
-    if(liderancaManualDomingo[d].v387PreenchidoPelaPrevisao&&v387DomingoSemComplemento(+d)) liderancaManualDomingo[d]={};
-    liderancaManualDomingo[d][t]=sel.value===''?null:Number(sel.value);
-    window.v45Persist?.(); renderLiderancaDomingo();
-  }));
-  $('btnSugerirLideranca')?.addEventListener('click',sugerirLiderancaDomingo); $('btnLimparLideranca')?.addEventListener('click',limparLiderancaDomingo);
-  ligarModoLider();
+  const ds=domingosDoMes(+$('ano').value,+$('mes').value);
+  area.innerHTML=ds.map(d=>htmlDsrLider(d)).join('');
   ligarDsrLideranca(area);
-  atualizarAvisoLideranca();
 }
-/* V208 — modo Várias: cada domingo com a lista das lideranças, busca para adicionar e ✕ para tirar */
 function renderLiderancaVarias(area,doms,topo){
   const cands=[...candidatosLideranca('enc'),...candidatosLideranca('sub'),...candidatosLideranca('lid')];
   const mesTxt=String(+$('mes').value+1).padStart(2,'0'); const N=qtdLiderVarias();
@@ -6843,7 +6834,7 @@ function coberturaOperacional(indices,d=null){
 }
 function atualizarModoCobertura(){
   const modo=$('modoCobertura')?.value||'50';
-  const ativos=equipe.filter(f=>!foraDom(f)&&!ehLiderancaDomingo(f)).length;
+  const ativos=equipe.filter(f=>!foraDom(f)).length;
   const alvo=Math.max(1,Math.round(ativos/2));
   const resumo=$('coberturaResumo');
   if(resumo) resumo.textContent=modo==='dividir'?'O motor divide quem está apto em cada cargo e turno. Ele completa o que for possível sem exigir uma meta que a equipe não consegue atingir.':modo==='grupos' ? 'Modo por grupos: defina os grupos abaixo.' : modo==='funcao' ? 'Por cargo: no quadro abaixo, escolha quantas lideranças e quantos de cada cargo trabalham em cada domingo. O app escolhe quem está disponível e você confirma ou troca no Resultado.' : (($('modoGeracao')?.value||'motor')==='motor'?`🤖 Automático: rodízio 2×1 — cada pessoa trabalha 2 domingos e folga 1. ${ativos} elegível(is) → cerca de ${Math.max(1,Math.round(ativos*2/3))} por domingo.`:`Metade da equipe: ${ativos} elegível(is) → ${alvo} por domingo.`);   // V306
@@ -6860,22 +6851,22 @@ function montarListaManual(){
   const qtd=Math.max(1,Math.min(20,parseInt($('qtdGrupos')?.value||1,10)));
   const mapa=new Map();grupos.forEach((g,gi)=>g.forEach(i=>mapa.set(i,gi+1)));
   $('manualFuncionarios').innerHTML=equipe.map((f,i)=>{
-    const disabled=foraDom(f)||ehLiderancaDomingo(f);
+    const disabled=foraDom(f);
     let opts='<option value="0">Sem grupo</option>';
     for(let g=1;g<=qtd;g++)opts+=`<option value="${g}" ${mapa.get(i)===g?'selected':''}>Grupo ${g}</option>`;
-    return `<div class="manual-row"><div><b>${htmlEsc(f.nome)}</b><small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)} • <b>⏰ ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}</b>${foraDom(f)?' • NÃO APTO DOMINGO':(ehLiderancaDomingo(f)?' • LIDERANÇA DEFINIDA ACIMA':'')}</small></div><select data-func="${i}" ${disabled?'disabled':''}>${opts}</select></div>`;
+    return `<div class="manual-row"><div><b>${htmlEsc(f.nome)}</b><small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)} • <b>⏰ ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}</b>${foraDom(f)?' • NÃO APTO DOMINGO':(ehLiderancaDomingo(f)?' • ⭐ LIDERANÇA':'')}</small></div><select data-func="${i}" ${disabled?'disabled':''}>${opts}</select></div>`;
   }).join('');
 }
 function aplicarQtdGruposSetores(){
   const qtd=Math.max(1,Math.min(20,parseInt($('qtdGrupos').value||1,10)));$('qtdGrupos').value=qtd;
   const escolhas=[...document.querySelectorAll('#manualFuncionarios select')].map(x=>({i:+x.dataset.func,g:+x.value}));
-  grupos=Array.from({length:qtd},()=>[]);escolhas.forEach(x=>{if(x.g>0&&x.g<=qtd&&!foraDom(equipe[x.i])&&!ehLiderancaDomingo(equipe[x.i]))grupos[x.g-1].push(x.i)});montarListaManual();renderGrupos();
+  grupos=Array.from({length:qtd},()=>[]);escolhas.forEach(x=>{if(x.g>0&&x.g<=qtd&&!foraDom(equipe[x.i]))grupos[x.g-1].push(x.i)});montarListaManual();renderGrupos();
 }
 function sugerirGruposSetores(){
   const qtd=Math.max(1,Math.min(20,parseInt($('qtdGrupos')?.value||1,10)));
   $('qtdGrupos').value=qtd;
 
-  const ativos=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]));
+  const ativos=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
   const abertos=ativos.filter(i=>norm(equipe[i]?.turno)==='abertura');
   const fechados=ativos.filter(i=>norm(equipe[i]?.turno)==='fechamento');
   const outros=ativos.filter(i=>!['abertura','fechamento'].includes(norm(equipe[i]?.turno)));
@@ -6937,7 +6928,7 @@ function confirmarGruposSetores(){
   const novosBrutos=Array.from({length:qtd},()=>[]);
   document.querySelectorAll('#manualFuncionarios select').forEach(sel=>{
     const i=+sel.dataset.func,g=+sel.value;
-    if(g>0&&g<=qtd&&!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]))novosBrutos[g-1].push(i);
+    if(g>0&&g<=qtd&&!foraDom(equipe[i]))novosBrutos[g-1].push(i);
   });
   const ativos=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
 
@@ -7188,18 +7179,18 @@ function conformidadeMesSet(mes,ano,bal){
   const semLider=domingosSemLideranca();
   if(candidatosLideranca('enc').length||candidatosLideranca('sub').length||candidatosLideranca('lid').length)
     itens.push(semLid.length?{st:'bad',t:'Liderança do domingo',d:`Revise a liderança em: ${semLid.map(d=>String(d).padStart(2,'0')).join(', ')}.`}
-      :{st:'ok',t:'Liderança do domingo',d:semLider.length?`Opcional: ${semLider.length===doms.filter(d=>d!==bal).length?'nenhum domingo tem liderança escolhida (só funcionários)':'sem liderança em '+semLider.map(d=>String(d).padStart(2,'0')).join(', ')+' (só funcionários)'}. Nos demais, ${liderVarias()?'as lideranças que você escolheu':(liderancaUnica()?'uma liderança por domingo':'até 1 Encarregado + 1 Sub')}.`:(liderancaUnica()?'Uma liderança (Encarregado ou Subencarregado) em cada domingo.':'Liderança definida em todos os domingos.')});
+      :{st:'ok',t:'Liderança do domingo',d:semLider.length?`Opcional: ${semLider.length===doms.filter(d=>d!==bal).length?'nenhum domingo tem liderança escolhida (só funcionários)':'sem liderança em '+semLider.map(d=>String(d).padStart(2,'0')).join(', ')+' (só funcionários)'}. Nos demais, ${liderVarias()?'as lideranças que você escolheu':(liderancaUnica()?'uma liderança por domingo':'a liderança selecionada')}.`:(liderancaUnica()?'Todos os domingos têm liderança.':'Liderança definida em todos os domingos.')});
   // cobertura
   const modoCob=$('modoCobertura')?.value||'50';
   if(modoCob==='funcao'){
     const metas=metasFuncaoUsuario(doms,ano,mes); const faltas=[];
-    doms.forEach((d,idx)=>{ if(d===bal) return; const oper=(trabalhoDomingo[d]||[]).filter(i=>!ehLiderancaDomingo(equipe[i]));
+    doms.forEach((d,idx)=>{ if(d===bal) return; const oper=trabalhoDomingo[d]||[];
       const cob=(coberturaSubstDomingo[d]||[]);
       Object.entries(metas).forEach(([ch,m])=>{ const q=m.porDomingo?.[idx]?.total||0; const tem=oper.filter(i=>chaveFuncaoDistribuicao(i)===ch).length+cob.filter(c=>c.falta===ch).reduce((n,c)=>n+c.n,0)-cob.filter(c=>c.sub===ch).reduce((n,c)=>n+c.n,0);
         if(tem<q) faltas.push(`${String(d).padStart(2,'0')}: ${m.cargo} ${tem}/${q}`); }); });
     itens.push(faltas.length?{st:'warn',t:'Cobertura por função',d:`Com menos gente (folga do 2×1): ${faltas.slice(0,5).join('; ')}${faltas.length>5?` (+${faltas.length-5})`:''}.`}:{st:'ok',t:'Cobertura por função',d:'Todas as funções com a quantidade pedida em todos os domingos.'});
   }else{
-    const faltas=doms.filter(d=>d!==bal).filter(d=>(trabalhoDomingo[d]||[]).filter(i=>!ehLiderancaDomingo(equipe[i])).length<Number(alvosPorDomingo?.[d]||0));
+    const faltas=doms.filter(d=>d!==bal).filter(d=>(trabalhoDomingo[d]||[]).length<Number(alvosPorDomingo?.[d]||0));
     itens.push(faltas.length?{st:'warn',t:'Cobertura do domingo',d:`Abaixo do alvo em: ${faltas.map(d=>String(d).padStart(2,'0')).join(', ')}.`}:{st:'ok',t:'Cobertura do domingo',d:'Todos os domingos têm o número de pessoas previsto.'});
   }
   if(typeof estaDeFeriasNaData==='function' && (window.feriasProgramadas||[]).length){   // V350: ninguém de férias pode estar escalado
@@ -7220,7 +7211,7 @@ function destinoConformidade(x){
   const t=String(x?.t||'');
   if(/feriados trabalhados/i.test(t)) return {ir:4,alvo:['#aceitarTodasFeriadoBar','#feriadosArea'],rot:'Ir para os feriados (passo 4)'};
   if(/domingos seguidos|a cada 3 semanas/i.test(t)) return {ir:2,alvo:['#historicoLista'],rot:'Conferir o mês passado (passo 2)'};
-  if(/Lideran/i.test(t)) return {ir:3,alvo:['#liderancaDomingoArea','#liderancaDomingoLista'],rot:'Revisar a liderança do domingo (passo 3: Domingos)'};
+  if(/Lideran/i.test(t)) return {ir:3,alvo:['#selecaoDomingosManual','#selecaoDomingosMista','#modoGeracao'],rot:'Revisar a liderança do domingo (passo 3: Domingos)'};
   if(/Cobertura/i.test(t)) return {ir:3,alvo:['#coberturaResumo','#modoCobertura','#configFuncao'],rot:'Ajustar a cobertura (passo 3: Domingos)'};
   if(/Folga semanal/i.test(t)) return {ir:1,alvo:['#dsrCard','#dsrDiasConfig'],rot:'Conferir os dias permitidos para DSR (⚙️ Configurações)'};
   if(/dias seguidos/i.test(t)) return {ir:0,alvo:['#equipeLista'],rot:'Conferir a equipe e as folgas fixas (passo 1)'};
@@ -7303,9 +7294,11 @@ function renderPainelMes(mes,ano,bal){
   el.querySelectorAll('[data-pm-dia]').forEach(b=>b.onclick=()=>{ const d=+b.dataset.pmDia; painelDiaSel=painelDiaSel===d?null:d; renderPainelMes(mes,ano,bal); });
 }
 
+let folgasDaTabelaMensal=null;
 function renderTabela(mes,ano,bal){
   $('tabelaCard').style.display='block';
   const f=feriados(ano,mes),dias=new Date(ano,mes+1,0).getDate();
+  const porDia=Array(dias+1).fill(0);
   let h='<thead><tr><th>FUNCIONÁRIO</th><th>CARGO</th><th>SETOR</th>';
   for(let d=1;d<=dias;d++){
     let dt=new Date(ano,mes,d);
@@ -7313,11 +7306,17 @@ function renderTabela(mes,ano,bal){
     h+=`<th ${cl}>${d}<br>${dt.toLocaleDateString('pt-BR',{weekday:'short'}).slice(0,3)}</th>`;
   }
   h+='</tr></thead><tbody>';
-  equipe.forEach((x,i)=>{
+  // V396: ordena apenas a exibição; usa o índice original para horários e folgas.
+  const comparar=new Intl.Collator('pt-BR',{sensitivity:'base'}).compare;
+  const linhas=equipe.map((x,i)=>({
+    x,i,cargo:String(x.cargo||'').trim().replace(/\s+/g,' '),nome:String(x.nome||'').trim()
+  })).sort((a,b)=>comparar(a.cargo,b.cargo)||comparar(a.nome,b.nome)||a.i-b.i);
+  linhas.forEach(({x,i})=>{
     h+=`<tr><td><b>${htmlEsc(String(x.nome||'').toUpperCase())}</b></td><td>${htmlEsc(String(x.cargo||'').toUpperCase())}</td><td>${htmlEsc(String(x.setor||'').toUpperCase())}</td>`;
     for(let d=1;d<=dias;d++){
       let dt=new Date(ano,mes,d),ds=dt.getDay(),status='',cl='t';
-      if(ds===0){
+      if(window.estaDeFeriasNaData?.(i,dt)){ status='FÉRIAS'; cl='ferias'; }
+      else if(ds===0){
         if(d===bal){ status=(trabalhoDomingo[d]||[]).includes(i)?(horarioDomingoSelecionado(d,i)||'BALANÇO'):'FOLGA DOM'; cl=(trabalhoDomingo[d]||[]).includes(i)?'bal':'f'; }
         else{ status=(trabalhoDomingo[d]||[]).includes(i)?(horarioDomingoSelecionado(d,i)||($('modoGeracao')?.value==='manual'?'SEM HORÁRIO':'DOM')):'FOLGA DOM'; cl=(trabalhoDomingo[d]||[]).includes(i)?'dom':'f'; }
       }else if(f[d]){
@@ -7327,6 +7326,7 @@ function renderTabela(mes,ano,bal){
       }
       else if(temFolgaCompensatoria(i,dt)){ const ferRef=folgaCompensatoriaDoFeriado(i,dt); status=`Folga F${String(ferRef).padStart(2,'0')}`;cl='folgafer'; }
       else if(ehDescansoAssociado(i,dt)){ status='FOLGA';cl='f'; }
+      if(cl==='f')porDia[d]++;  // V398: só os descansos que a tabela realmente mostra.
       const horasPdf=String(status).match(/^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})$/); // V384: separa os horários só no papel
       const atalhoPdf={'FOLGA':'F','FOLGA DOM':'F&#10;DOM','FOLGA FER.':'F&#10;FER','TRAB. FER.':'TRAB.&#10;FER.','BALANÇO':'BAL.'}[status];
       const compPdf=String(status).match(/^Folga (F\d{2})$/);
@@ -7336,6 +7336,13 @@ function renderTabela(mes,ano,bal){
     h+='</tr>';
   });
   $('tabelaEscala').innerHTML=h+'</tbody>';
+  if(!window.__simulandoProximoMes){
+    const leitura={mes,ano,porDia};
+    folgasDaTabelaMensal=leitura;
+    queueMicrotask(()=>{
+      if(folgasDaTabelaMensal===leitura)window.v45EnsureResultSummary?.();
+    });
+  }
   if(!window.__simulandoProximoMes&&ultimaEscala&&ultimaEscala.mes===mes&&ultimaEscala.ano===ano&&Array.isArray(ultimaEscala.doms)) renderDomingos(ultimaEscala.doms,ultimaEscala.bal);
   try{ renderPainelMes(mes,ano,bal); }catch(e){ console.error('Painel do mês:',e); }
 }
@@ -7852,11 +7859,11 @@ $('btnWhats').onclick=async (ev)=>{
    Mista  = escolhas fixas válidas; motor completa somente com candidatos válidos.
    ═══════════════════════════════════════════════════════════════ */
 function normalizarSelecoesDomingais(doms, ativos){
-  const out={};
+  integrarLiderancaSalva();
+  const out={}, bal=balancoDoMes(+$('ano').value,+$('mes').value);
   doms.forEach(d=>{
     const base=[...new Set((selecaoManualDomingo[String(d)]||[]).map(Number))]
-      .filter(i=>ativos.includes(i)&&!ehLiderancaDomingo(equipe[i]));
-    lideresSelecionadosDomingo(d).forEach(i=>{if(ativos.includes(i))base.push(i);});
+      .filter(i=>ativos.includes(i)&&!feriasNoDomingo(d,i)&&(d!==bal||vaiTrabalharNoBalanco(i)));
     out[d]=[...new Set(base)];
   });
   return out;
@@ -7886,8 +7893,8 @@ function simularDescansosDaSelecao(doms,sel){
     (sel[d]||[]).forEach(i=>{
       const f=equipe[i];
       if(!f)return;
-      if(window.v373Lider5x2?.ativo()&&ehLiderDoDomingo(d,i)&&tipoLiderancaDomingo(f)==='enc'){
-        const r=dsrLiderManual(d,i);
+      const r=ehLiderancaDomingo(f)?dsrLiderManual(d,i):{};
+      if(r.ant||r.pos||window.v373Lider5x2?.ladoAutomatico(d,i,'pos')){
         if(r.ant)add(new Date(r.ant+'T12:00:00'),i,d,'LIDER_ANTERIOR');
         if(r.pos)add(new Date(r.pos+'T12:00:00'),i,d,'LIDER_POSTERIOR');
         return;
@@ -7957,11 +7964,11 @@ function auditarSelecaoAntesDaGeracao(modoAtual,{adiarHorario=false}={}){
   const sel=normalizarSelecoesDomingais(doms,ativos);
 
   const bal=balancoDoMes(ano,mes);
-  doms.forEach(d=>erros.push(...validarLiderancaManualDomingo(d)));
+  // V402: a auditoria abaixo confere o domingo de todos os cargos na mesma seleção.
   if(modoAtual==='manual'&&!adiarHorario){
     doms.forEach(d=>{
       const arr=sel[d]||[];
-      if(d===bal) return;   // V195: o balanço é montado automaticamente (todos os aptos)
+      if(d===bal) return;   // O balanço usa horários próprios e não tem meta.
       // V329: no modo Manual, a QUANTIDADE de pessoas por domingo não bloqueia mais a geração — quem decide é a gerência.
       //       Marcar a menos (ex.: só liderança, ou poucos operacionais) ou a mais que o sugerido vira apenas um aviso
       //       amarelo depois de gerar (ver window.v329Quantidade); V385 também avisa se faltar horário.
@@ -8006,7 +8013,7 @@ function auditarSelecaoAntesDaGeracao(modoAtual,{adiarHorario=false}={}){
       const f=equipe[i];
       if(!f) return;
       if(Number(f.folgaFixa)===0 && d!==bal) erros.push(`${formatarDataDomingo(d)}: ${f.nome} possui folga fixa no domingo e não pode trabalhar.`);
-      if(lideresSelecionadosDomingo(d).includes(i)) return; // V144: DSR da liderança é manual
+      if(ehLiderancaDomingo(f)&&(dsrLiderManual(d,i).ant||dsrLiderManual(d,i).pos||window.v373Lider5x2?.ladoAutomatico(d,i,'pos')))return;
       const req=datasDescansoObrigatorias(i,d);
       req.forEach(dt=>{
         const p=(mapa[chaveData(dt)]||[]).some(x=>x.i===i) || folgaFixaAtivaNaData(i,dt);
@@ -8088,7 +8095,8 @@ function auditarResultadoFinal(dom,alvo){
  * menos 4 pessoas daquele cargo naquele turno.
  */
 function chaveFuncaoDistribuicao(i){
-  if(!equipe[i] || ehLiderancaDomingo(equipe[i])) return '';
+  if(!equipe[i]) return '';
+  if(ehLiderancaDomingo(equipe[i]))return 'lideranca';
   return normalizeStr(equipe[i].cargo||'').replace(/\s+/g,' ').replace(/\s*-?\s*\b[a-c]$/,'').trim();   // V255: sem a letra do fim (“promotor de vendas a/b” = uma função)
 }
 /* V374: divisão oficial dos domingos por cargo e turno, sem metas inalcançáveis. */
@@ -8108,7 +8116,7 @@ function cargosDivisao(ids){
   return cargos;
 }
 function alvoDivisao(ids){
-  return [...cargosDivisao(ids).values()].reduce((s,g)=>s+Math.ceil(g.length/2),0);
+  return [...cargosDivisao(ids)].reduce((s,[k,g])=>s+(k==='lideranca'?Math.max(1,Math.floor(g.length/2)):Math.ceil(g.length/2)),0);
 }
 // V374: para três pessoas, compara todas as duplas possíveis em vez de
 // fechar a dupla hoje e deixar só uma pessoa disponível no terceiro domingo.
@@ -8162,7 +8170,7 @@ function planejarTrioDomingos(grupo,turnos,idx,contexto,ranking){
 function dividirDomingo(ids,d,idx,contexto){
   const {historico,livre,fixos,espera}=contexto, escolhidos=[],faltas=[];
   for(const [cargo,grupo] of cargosDivisao(ids)){
-    const total=Math.ceil(grupo.length/2),turnos=['ABERTURA','FECHAMENTO','OUTROS'];
+    const total=cargo==='lideranca'?Math.max(1,Math.floor(grupo.length/2)):Math.ceil(grupo.length/2),turnos=['ABERTURA','FECHAMENTO','OUTROS'];
     const g=turnos.map(turno=>({turno,ids:grupo.filter(i=>turnoDivisao(i)===turno),meta:0}));
     // Vagas proporcionais por turno, sem arredondar todos os turnos para cima.
     let faltam=total;
@@ -8170,18 +8178,18 @@ function dividirDomingo(ids,d,idx,contexto){
     const ordem=[...g].sort((a,b)=>(b.fracao-b.meta)-(a.fracao-a.meta)||b.ids.length-a.ids.length||turnos.indexOf(a.turno)-turnos.indexOf(b.turno));
     for(let k=0;k<faltam;k++)ordem[k].meta++;
     const aptos=grupo.filter(i=>{const [penultimo,ultimo]=historico(i,idx);return !(penultimo&&ultimo)&&livre(i,d,idx);});
-    const ranquear=(a,b)=>Number(historico(b,idx)[1])-Number(historico(a,idx)[1])||espera(b,idx)-espera(a,idx)||a-b;
-    const planejar=grupo.length===3&&Array.isArray(contexto.datas);
+    const ranquear=(a,b)=>(cargo==='lideranca'?1:-1)*(Number(historico(a,idx)[1])-Number(historico(b,idx)[1]))||espera(b,idx)-espera(a,idx)||a-b;
+    const planejar=cargo!=='lideranca'&&grupo.length===3&&Array.isArray(contexto.datas);
     const esc=planejar?planejarTrioDomingos(grupo,g,idx,contexto,ranquear):[...new Set(fixos.filter(i=>aptos.includes(i)))];
     if(!planejar){
-      for(const t of g){
+      for(const t of (cargo==='lideranca'&&total===1?[]:g)){
         const tem=esc.filter(i=>t.ids.includes(i)).length;
         esc.push(...t.ids.filter(i=>aptos.includes(i)&&!esc.includes(i)).sort(ranquear).slice(0,Math.max(0,Math.min(total-esc.length,t.meta-tem))));
       }
       // Se o turno está curto, aproveite gente apta do mesmo cargo, sem trocar seu turno.
       esc.push(...aptos.filter(i=>!esc.includes(i)).sort(ranquear).slice(0,Math.max(0,total-esc.length)));
     }
-    const deficits=g.map(t=>[t.turno,t.meta-esc.filter(i=>t.ids.includes(i)).length]).filter(([,x])=>x>0);
+    const deficits=(cargo==='lideranca'&&total===1?[]:g).map(t=>[t.turno,t.meta-esc.filter(i=>t.ids.includes(i)).length]).filter(([,x])=>x>0);
     if(deficits.length)faltas.push(cargo+': '+deficits.map(([t,n])=>n+' na '+({ABERTURA:'abertura',FECHAMENTO:'fechamento',OUTROS:'faixa sem turno'}[t])).join(' e '));
     escolhidos.push(...esc);
   }
@@ -8216,7 +8224,12 @@ function calcularMetasDistribuicaoFuncoes(doms, indices, rodizio2x1, cicloDe){  
     const ab=ids.filter(i=>norm(equipe[i].turno)==='abertura');
     const fe=ids.filter(i=>norm(equipe[i].turno)==='fechamento');
     const semTurno=ids.filter(i=>!['abertura','fechamento'].includes(norm(equipe[i].turno)));
-    const meta={cargo:equipe[ids[0]].cargo,total:ids.length,abertura:ab.length,fechamento:fe.length,semTurno:semTurno.length,porDomingo:[]};
+    const meta={cargo:chave==='lideranca'?'Liderança':equipe[ids[0]].cargo,total:ids.length,abertura:ab.length,fechamento:fe.length,semTurno:semTurno.length,porDomingo:[]};
+    if(chave==='lideranca'){
+      const n=Math.max(1,Math.floor(ids.length/2));
+      meta.porDomingo=doms.map(()=>({total:n,abertura:0,fechamento:0,semTurno:0}));
+      mapa[chave]=meta;return;
+    }
     // Cada funcionário operacional deve participar de 2 domingos no ciclo.
     // A distribuição é feita separadamente por função e por turno.
     // V341: cada pessoa trabalha 2 por ciclo → 2/3 dos domingos no 2×1, 1/2 no 2×2. part soma por pessoa (2×1 fica idêntico).
@@ -8339,7 +8352,7 @@ function previsaoDoDomingoSetor(d){
   if(d===undefined)return null;
   const pv=previsoesDomingo[chavePrevisaoSetor(+$('ano').value,+$('mes').value,d)];
   if(!pv||!Array.isArray(pv.pessoas))return null;
-  const op=pv.pessoas.filter(p=>!p.lider).map(idxPessoaPrevista);
+  const op=pv.pessoas.map(idxPessoaPrevista);
   if(op.some(i=>i<0))return null;
   const li=(t)=>{const p=pv.pessoas.find(x=>x.lider===t);if(!p)return null;const i=idxPessoaPrevista(p);return i>=0?i:null;};
   const todos=pv.pessoas.filter(x=>x.lider).map(idxPessoaPrevista).filter(i=>i>=0);   // V209: todas as lideranças do domingo
@@ -8371,7 +8384,7 @@ function preverPrimeiroDomingoSeguinteSetores(){
     trabalhoFeriado={}; sugestoesFolgasFeriado={}; selecaoManualDomingo={}; horariosManuaisDomingo={}; horariosManuaisFeriado={};
     bk.v146={r:sugestoesRecusadasFeriado,p:sugestoesPausadasFeriado,f:feriadosPausadosSugestao}; sugestoesRecusadasFeriado={}; sugestoesPausadasFeriado=true; feriadosPausadosSugestao={};   // V146: a simulação não gera sugestões
     if(equipe.length){ montarHistoricoManual(); aplicarHistoricoAutomatico(); }
-    liderancaManualDomingo=calcularSugestaoLideranca();
+    liderancaManualDomingo={};
     gerarSetoresCore();
     const esc=(trabalhoDomingo[d1]||[]).slice();
     if(esc.length){
@@ -8452,18 +8465,19 @@ function salvarCfgFuncao(){
 function isoDomingo(ano,mes,d){ return chaveDataLocal(new Date(ano,mes,d)); }
 function funcoesDoSetor(){
   const m=new Map();
-  equipe.forEach((f,i)=>{ if(foraDom(f)||ehLiderancaDomingo(f)) return; const k=chaveFuncaoDistribuicao(i); if(!k) return;
-    if(!m.has(k)) m.set(k,{chave:k,rotulo:String(f.cargo||'').trim().replace(/\s*-?\s*\b[A-Ca-c]$/,'').trim(),ids:[]}); m.get(k).ids.push(i); });
+  equipe.forEach((f,i)=>{ if(foraDom(f)) return; const k=chaveFuncaoDistribuicao(i); if(!k) return;
+    if(!m.has(k)) m.set(k,{chave:k,rotulo:k==='lideranca'?'Liderança':String(f.cargo||'').trim().replace(/\s*-?\s*\b[A-Ca-c]$/,'').trim(),ids:[]}); m.get(k).ids.push(i); });
   return [...m.values()].map(x=>({...x,ab:x.ids.filter(i=>turnoPeso(equipe[i].turno)==='ABERTURA').length,fe:x.ids.filter(i=>turnoPeso(equipe[i].turno)==='FECHAMENTO').length}))
     .sort((a,b)=>b.ids.length-a.ids.length||a.rotulo.localeCompare(b.rotulo));
 }
 function ehPromotorIdx(i){ return /promotor/.test(chaveFuncaoDistribuicao(i)||''); }   // V258
-function qtdFuncaoPadrao(fn){ if(/promotor/.test(fn.chave||'')) return 1; return Math.round(fn.ids.length/2); }   // V258: promotor = 1 por domingo
+function qtdFuncaoPadrao(fn){ const t=fn.chave==='lideranca'&&liderTurno(); if(t) return Math.min(fn.ids.length,t.ab+t.fe); if(/promotor/.test(fn.chave||'')) return 1; return Math.round(fn.ids.length/2); }   // V258: promotor = 1 por domingo
 /* V141: quem cobre a função quando falta gente nela (ex.: sem Balconista → +1 Operador de Câmara Fria). */
 function substitutoFuncao(chave){
   const s=coberturaFuncao.subst||{};
   if(Object.prototype.hasOwnProperty.call(s,chave)) return s[chave]||'';
   const fns=funcoesDoSetor();
+  if(chave==='lideranca'){ const t=liderTurno(); if(t?.comp && fns.some(f=>f.chave===t.comp && f.chave!==chave)) return t.comp; }
   if(/balconista/.test(chave)){ const cf=fns.find(f=>/camara|câmara/.test(f.chave)); if(cf) return cf.chave; }
   return '';
 }
@@ -8477,7 +8491,7 @@ function qtdFuncao(chave,iso){
   return qtdFuncaoBase(chave);
 }
 function metasFuncaoUsuario(doms,ano,mes){
-  const mapa={};
+  const mapa={}, turnosLideranca=liderTurno();
   funcoesDoSetor().forEach(fn=>{
     const n=fn.ids.length||1;
     const porDomingo=doms.map(d=>{
@@ -8485,6 +8499,8 @@ function metasFuncaoUsuario(doms,ano,mes){
       let a=Math.round(q*fn.ab/n), f=Math.round(q*fn.fe/n);
       if(q>=2 && fn.ab && fn.fe){ if(!a)a=1; if(!f)f=1; }   // Abertura + Fechamento
       while(a+f>q){ if(a>=f)a--; else f--; }
+      const t=fn.chave==='lideranca'&&turnosLideranca;
+      if(t && q>0 && q===t.ab+t.fe) return {total:q,abertura:t.ab,fechamento:t.fe,outros:0,protegerTurnos:true};
       if(q<2){ a=0; f=0; }   // V316: com 1 vaga não se reserva turno (antes a vaga ia sempre para o turno com mais gente e quem era do outro nunca trabalhava)
       return {total:q,abertura:a,fechamento:f,outros:q-a-f};
     });
@@ -8499,13 +8515,19 @@ function selecionarPorFuncaoUsuario(candidatos,idx,metas,base,pontua,pontuaExtra
   Object.entries(metas||{}).forEach(([chave,m])=>{
     const q=m.porDomingo?.[idx]||{total:0,abertura:0,fechamento:0};
     const doCargo=x=>chaveFuncaoDistribuicao(x)===chave;
-    const noTurno=t=>x=>turnoPeso(equipe[x]?.turno)===t;
+    const noTurno=t=>x=>(chave==='lideranca'?turnoLider(x):turnoPeso(equipe[x]?.turno))===t;
     const conta=f=>escolhidos.filter(x=>doCargo(x)&&f(x)).length;
     const pega=f=>{ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doCargo(i)&&f(i)).sort((a,b)=>score(b)-score(a)); if(!v.length) return false; escolhidos.push(v[0]); return true; };
     while(conta(noTurno('ABERTURA'))<q.abertura && conta(()=>true)<q.total && pega(noTurno('ABERTURA')));
     while(conta(noTurno('FECHAMENTO'))<q.fechamento && conta(()=>true)<q.total && pega(noTurno('FECHAMENTO')));
-    while(conta(()=>true)<q.total && pega(()=>true));
-    const tem=conta(()=>true); if(tem<q.total) faltas.push({chave,cargo:m.cargo,tem,q:q.total});
+    const turnos=[];
+    if(q.protegerTurnos){
+      for(const [turno,alvo] of [['ABERTURA',q.abertura],['FECHAMENTO',q.fechamento]]){
+        for(let n=conta(noTurno(turno));n<alvo;n++) turnos.push(turno);
+      }
+    }
+    if(!turnos.length) while(conta(()=>true)<q.total && pega(()=>true));
+    const tem=conta(()=>true); if(tem<q.total) faltas.push({chave,cargo:m.cargo,tem,q:q.total,turnos:turnos.slice(0,q.total-tem)});
   });
   // Falta numa função com substituta definida → completa com gente da função substituta (além da cota dela).
   const cobertas=[];
@@ -8516,7 +8538,19 @@ function selecionarPorFuncaoUsuario(candidatos,idx,metas,base,pontua,pontuaExtra
     let precisa=f.q-f.tem, usados=0;
     const jaExtra=()=>Math.max(0,escolhidos.filter(doSub).length-qSub-cobertas.filter(c=>c.sub===sub).reduce((n,c)=>n+c.n,0));
     let extra=jaExtra(); const deExtra=Math.min(extra,precisa); usados+=deExtra; precisa-=deExtra;   // confirmados a mais já cobrem
-    while(precisa>0){ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)).sort((a,b)=>score(b)-score(a)); if(!v.length) break; escolhidos.push(v[0]); usados++; precisa--; }
+    if(f.turnos.length){
+      // A vaga da liderança conta uma vez, ocupada pelo cargo substituto do mesmo turno.
+      // Só pessoas acima da própria cota do substituto podem cobrir essa vaga.
+      usados=0; precisa=f.q-f.tem;
+      const creditados=new Set();
+      for(const turno of f.turnos){
+        const extras=escolhidos.filter(doSub).slice(qSub).filter(i=>!creditados.has(i)&&turnoLider(i)===turno);
+        const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)&&turnoLider(i)===turno).sort((a,b)=>score(b)-score(a));
+        const i=extras[0]??v[0]; if(i===undefined) continue;
+        if(!escolhidos.includes(i)) escolhidos.push(i);
+        creditados.add(i); usados++; precisa--;
+      }
+    }else while(precisa>0){ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)).sort((a,b)=>score(b)-score(a)); if(!v.length) break; escolhidos.push(v[0]); usados++; precisa--; }
     if(usados){ cobertas.push({falta:f.chave,cargoFalta:f.cargo,sub,cargoSub:metas[sub].cargo,n:usados}); f.tem+=usados; f.coberto=usados; }
   });
   return {escolhidos,faltas:faltas.filter(f=>f.tem<f.q).map(f=>`${f.cargo} ${f.tem-(f.coberto||0)}/${f.q}`),cobertas};
@@ -8530,21 +8564,19 @@ function renderConfigFuncao(){
   const doms=domingosDoMes(ano,mes), bal=balancoDoMes(ano,mes);
   if(!fns.length){ el.innerHTML='<div class="alert warn" style="margin-top:8px">Carregue a equipe e escolha o setor para listar os cargos.</div>'; return; }
   const total=fns.reduce((n,fn)=>n+qtdFuncaoBase(fn.chave),0);
-  const lid=funcoesLideranca();
   el.innerHTML=`<div class="card" style="margin-top:10px;background:var(--surface-2,#f8fafc);border:1px solid var(--border)">
     <h3 style="margin:0 0 4px;font-size:16px">🧑‍🔧 Quantos de cada cargo por domingo</h3>
     <p class="hint" style="margin:0 0 6px">Ex.: Açougue → 1 liderança, 3 Açougueiros, 3 Operadores de Câmara Fria e 1 Balconista. O app escolhe <b>quem</b> está disponível; você confirma ou troca no Resultado.</p>
-    ${window.v240LinhaLider?.()||''}
     ${fns.map(fn=>{ const q=qtdFuncaoBase(fn.chave), mx=maxSustentavelFuncao(fn);
       return `<div class="fn-row"><div class="fn-info"><b>${htmlEsc(fn.rotulo)}</b><small>${fn.ids.length} no quadro • ${fn.ab} abertura • ${fn.fe} fechamento${q>mx?` • <span style="color:var(--info,#0B6BA8)">ℹ️ em alguns domingos virão menos que ${q}: quem trabalhou 2 domingos seguidos folga no 3º (2×1)</span>`:''}</small>${q<mx&&($('modoGeracao')?.value||'motor')==='motor'?`<div class="fn-aviso-2x1" style="margin-top:4px;padding:4px 8px;border-radius:8px;background:var(--warn-lt,#FFF1C7);color:var(--warn-ink,#7A5700);font-size:12.5px">🟡 Para o 2×1 de todos, ${htmlEsc(fn.rotulo)} precisa de <b>${mx}</b> por domingo (2 de cada 3). Com <b>${q}</b>, alguns esperam a vez.</div>`:''}</div>
         <div class="fn-qtd"><button type="button" data-fn-menos="${htmlEsc(fn.chave)}" aria-label="menos">−</button><input type="number" inputmode="numeric" min="0" max="${fn.ids.length}" value="${q}" data-fn-base="${htmlEsc(fn.chave)}" aria-label="Quantidade de ${htmlEsc(fn.rotulo)}"><button type="button" data-fn-mais="${htmlEsc(fn.chave)}" aria-label="mais">+</button></div></div>
         ${fns.length>1?`<div class="fn-sub" style="display:flex;align-items:center;gap:8px;margin:-4px 0 8px;font-size:12.5px;color:var(--ink-2)"><span style="flex:none">🔁 Se faltar, cobrir com:</span><select data-fn-subst="${htmlEsc(fn.chave)}" style="flex:1;min-width:0;padding:6px 8px;font-size:12.5px"><option value="">ninguém (fica com menos)</option>${fns.filter(o=>o.chave!==fn.chave).map(o=>`<option value="${htmlEsc(o.chave)}" ${substitutoFuncao(fn.chave)===o.chave?'selected':''}>${htmlEsc(o.rotulo)}</option>`).join('')}</select></div>`:''}`;}).join('')}
-    <div class="alert info" style="margin-top:8px">${(()=>{ const nl=lid?(window.v240QtdLider?.()||0):0; return nl?`Por domingo: <b>${nl}</b> liderança${nl===1?'':'s'} + <b>${total}</b> operacionais = <b>${nl+total}</b> pessoas.`:`Por domingo: <b>${total}</b> operacionais.`; })()}</div>
+    <div class="alert info" style="margin-top:8px">Meta por domingo: <b>${total}</b> pessoas incluindo a liderança.</div>
     <details style="margin-top:8px"><summary style="font-weight:800;cursor:pointer">📅 Ajustar um domingo específico</summary>
       <p class="hint" style="margin:6px 0">Em branco = usa a quantidade padrão acima.</p>
       <div style="overflow-x:auto"><table class="fn-dom-tab"><tr><th>Domingo</th>${fns.map(fn=>`<th>${htmlEsc(fn.rotulo)}</th>`).join('')}</tr>
       ${doms.map(d=>{ const iso=isoDomingo(ano,mes,d), o=coberturaFuncao.dom?.[iso]||{};
-        return `<tr><td>${String(d).padStart(2,'0')}/${String(mes+1).padStart(2,'0')}${d===bal?' 📦':''}</td>${d===bal?`<td colspan="${fns.length}" class="hint">Balanço: todos trabalham</td>`:fns.map(fn=>`<td><input type="number" inputmode="numeric" min="0" max="${fn.ids.length}" placeholder="${qtdFuncaoBase(fn.chave)}" value="${o[fn.chave]??''}" data-fn-dom="${iso}" data-fn-chave="${htmlEsc(fn.chave)}"></td>`).join('')}</tr>`; }).join('')}
+        return `<tr><td>${String(d).padStart(2,'0')}/${String(mes+1).padStart(2,'0')}${d===bal?' 📦':''}</td>${d===bal?`<td colspan="${fns.length}" class="hint">Balanço: equipe escolhida no passo Domingos</td>`:fns.map(fn=>`<td><input type="number" inputmode="numeric" min="0" max="${fn.ids.length}" placeholder="${qtdFuncaoBase(fn.chave)}" value="${o[fn.chave]??''}" data-fn-dom="${iso}" data-fn-chave="${htmlEsc(fn.chave)}"></td>`).join('')}</tr>`; }).join('')}
       </table></div></details></div>`;
   const setBase=(k,v)=>{ const fn=fns.find(x=>x.chave===k); v=Math.max(0,Math.min(fn?fn.ids.length:99,parseInt(v,10)||0)); coberturaFuncao.base[k]=v; salvarCfgFuncao(); renderConfigFuncao(); };
   el.querySelectorAll('[data-fn-base]').forEach(inp=>inp.onchange=()=>setBase(inp.dataset.fnBase,inp.value));
@@ -8557,7 +8589,7 @@ function renderConfigFuncao(){
     if(!Object.keys(coberturaFuncao.dom[iso]).length) delete coberturaFuncao.dom[iso];
     salvarCfgFuncao(); });
 }
-function funcoesLideranca(){ const ls=equipe.filter(f=>!foraDom(f)&&ehLiderancaDomingo(f)); return ls.length?'definida pela gerência':''; }
+function funcoesLideranca(){ return ''; } // V402: a liderança já está em funcoesDoSetor
 
 /* Resultado — confirmar / trocar */
 function htmlBarraAceiteFuncao(doms,bal){
@@ -8570,11 +8602,11 @@ function htmlBarraAceiteFuncao(doms,bal){
 }
 function domingoFuncaoConfirmado(ano,mes,d){
   const fix=fixosFuncaoDoDomingo(ano,mes,d); if(!fix.length) return false;
-  const atual=(trabalhoDomingo[d]||[]).filter(i=>!ehLiderancaDomingo(equipe[i]));
+  const atual=trabalhoDomingo[d]||[];
   return atual.length===fix.length && atual.every(i=>fix.includes(i));
 }
 function podeTrocarNoDomingo(i,idx,doms){
-  if(!equipe[i]||foraDom(equipe[i])||ehLiderancaDomingo(equipe[i])) return false;
+  if(!equipe[i]||foraDom(equipe[i])) return false;
   const t=j=>{ if(j===-2) return !!historicoManual(i).penultimo; if(j===-1) return !!historicoManual(i).ultimo; if(j===idx) return true; if(j>=doms.length) return false; return (trabalhoDomingo[doms[j]]||[]).includes(i); };
   for(let a=idx-2;a<=idx;a++) if(t(a)&&t(a+1)&&t(a+2)) return false;
   return true;
@@ -8584,7 +8616,7 @@ function motivosSemSubstituto(i,idx,doms,a){
   const chave=chaveFuncaoDistribuicao(i), mes=ultimaEscala.mes;
   const nomeDia=j=>j===-2?'penúltimo domingo do mês passado':j===-1?'último domingo do mês passado':`${String(doms[j]).padStart(2,'0')}/${String(mes+1).padStart(2,'0')}`;
   const t=j=>{ if(j===-2) return !!historicoManual(i).penultimo; if(j===-1) return !!historicoManual(i).ultimo; if(j===idx) return true; if(j>=doms.length) return false; return (trabalhoDomingo[doms[j]]||[]).includes(i); };
-  const mesmo=equipe.map((f,j)=>j).filter(j=>j!==i&&chaveFuncaoDistribuicao(j)===chave&&!ehLiderancaDomingo(equipe[j]));
+  const mesmo=equipe.map((f,j)=>j).filter(j=>j!==i&&chaveFuncaoDistribuicao(j)===chave);
   const out=[];
   mesmo.forEach(j=>{
     if(a.includes(j)) return;                                   // já trabalha neste domingo
@@ -8608,7 +8640,7 @@ function htmlDomingoFuncao(d,idx,a,ferNome){
   const confirmado=domingoFuncaoConfirmado(ano,mes,d), fix=fixosFuncaoDoDomingo(ano,mes,d);
   const metas=metasFuncaoUsuario(doms,ano,mes);
   const lideres=a.filter(i=>ehLiderancaDomingo(equipe[i]));
-  const oper=a.filter(i=>!ehLiderancaDomingo(equipe[i]));
+  const oper=a;
   const pessoa=(i,trocavel)=>{
     const chave=chaveFuncaoDistribuicao(i);
     const opcoes=trocavel?equipe.map((f,j)=>j).filter(j=>j!==i&&!a.includes(j)&&chaveFuncaoDistribuicao(j)===chave&&podeTrocarNoDomingo(j,idx,doms)):[];
@@ -8635,7 +8667,7 @@ function htmlDomingoFuncao(d,idx,a,ferNome){
 }
 function _fixarDomingoFuncao(d,lista){
   const ano=ultimaEscala.ano, mes=ultimaEscala.mes;
-  aceitosFuncao[isoDomingo(ano,mes,d)]=lista.filter(i=>equipe[i]&&!ehLiderancaDomingo(equipe[i])).map(i=>equipe[i].matricula).filter(Boolean);
+  aceitosFuncao[isoDomingo(ano,mes,d)]=lista.filter(i=>equipe[i]).map(i=>equipe[i].matricula).filter(Boolean);
   salvarCfgFuncao();
 }
 function confirmarDomingoFuncao(d){ _fixarDomingoFuncao(d,trabalhoDomingo[d]||[]); renderDomingos(ultimaEscala.doms,ultimaEscala.bal); window.showToast?.(`Domingo ${String(d).padStart(2,'0')} confirmado.`,'ok'); }
@@ -8687,6 +8719,7 @@ function v387DomingoSemComplemento(d,bal){
 }
 function gerarSetoresCore(){
   atualizarTituloEscala();
+  integrarLiderancaSalva();
   if(!equipe.length){ window.showToast('Carregue a equipe (planilha do RH ou histórico guardado) e escolha o setor.','warn',true); return; }
   const modoGeracaoAtual=$('modoGeracao')?.value||'motor';
   const comEdicao=modoGeracaoAtual==='manual'||modoGeracaoAtual==='mista'; // V385: as pendências de escala não impedem ver o resultado
@@ -8696,11 +8729,11 @@ function gerarSetoresCore(){
   trabalhoDomingo={};descansosDomingo={};horariosGeradosDomingo={};if(modoGeracaoAtual!=='manual')antecipacoesFolgaManual={};let avisos=[];const observacoes=[];
   const elegiveis=()=>equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
   const ativos=elegiveis();
-  const ativosOperacionais=ativos.filter(i=>!ehLiderancaDomingo(equipe[i]));
+  const ativosOperacionais=ativos;
   if(!ativos.length&&!comEdicao){ const v=$('validacao'); if(v){ v.className='alert bad'; v.innerHTML='⛔ <b>Ninguém da equipe pode trabalhar no domingo</b>: todos estão afastados (AF/EP), de férias, marcados como não aptos ou com folga fixa no domingo. Confira a equipe no passo 1.'; } const sb=$('statusBadge'); if(sb) sb.textContent='Ninguém apto ao domingo'; window.showToast('Não há funcionários aptos ao domingo.','warn'); return; }   // V216: o status ficava preso em “Gerando…”
   if(!ativos.length) avisos.push('Ninguém da equipe está apto para trabalhar no domingo. Confira a equipe.');
   let modo=$('modoCobertura')?.value||'50';
-  if(comEdicao&&modo==='grupos'&&!grupos.some(g=>g.filter(i=>equipe[i]&&!ehLiderancaDomingo(equipe[i])).length>=2)){
+  if(comEdicao&&modo==='grupos'&&!grupos.some(g=>g.filter(i=>equipe[i]).length>=2)){
     modo='50';
     avisos.push('Nenhum grupo válido. A escala foi gerada com a cobertura simples; confira os grupos.');
   }
@@ -8726,7 +8759,7 @@ function gerarSetoresCore(){
     // em um grupo válido de no mínimo 2 permanece AVULSO e entra no rodízio
     // individual do motor quando necessário.
     const semGrupoMotor=ativosOperacionais.filter(i=>!grupos.some(g=>g.includes(i)));
-    gruposValidos=gruposValidos.map(g=>g.filter(i=>!ehLiderancaDomingo(equipe[i]))).filter(g=>g.length>=2);
+    gruposValidos=gruposValidos.map(g=>g.filter(i=>ativos.includes(i))).filter(g=>g.length>=2);
     if(!gruposValidos.length){
       // Sem nenhum grupo, não há unidade de rodízio por grupos. O modo 50% é o adequado.
       window.showToast('Nenhum grupo válido de pelo menos 2 funcionários. Use o modo 50% ou forme ao menos um grupo.','warn',true);return;
@@ -8793,6 +8826,7 @@ function gerarSetoresCore(){
     const h=historicoManual(i); if(h.ultimo) return n; n++; if(h.penultimo) return n; return n+1;
   }
   function fechaDupla(i,idx){
+    if(ehLiderancaDomingo(equipe[i]))return false;
     const e=estadoAnterior(i,idx); if(e[0]||!e[1]) return false;
     if(idx===1&&!setorTemMesPassado){ const h=historicoManual(i); if(!h.penultimo&&!h.ultimo&&faseFolga.get(i)===1) return false; }   // V315: só sem nenhum “Mês passado” marcado no setor (“Nenhum” marcado é informação real)
     return true;
@@ -8914,6 +8948,7 @@ function gerarSetoresCore(){
   function escolheIndividual(idx){
     const alvoDia=Number(alvosPorDomingo[doms[idx]]||alvo||0);
     const candidatos=ativosOperacionais.filter(i=>{
+      if(window.estaDeFeriasNaData?.(i,new Date(ano,mes,doms[idx]))) return false;
       const e=estadoAnterior(i,idx);
       if(e[0]&&e[1])return false;
       if(cicloDe(i)===4 && e[0]) return false;   // V341: 2×2 — folga 2 depois de trabalhar 2 (não trabalha se trabalhou o domingo retrasado; o dia-anterior fecha a dupla)
@@ -8935,7 +8970,7 @@ function gerarSetoresCore(){
       if(!e[0]&&!e[1])score+=18;
       // V306: rodízio 2×1 — cada pessoa tem a sua vez de folga (1 a cada 3 domingos); fora da vez ela entra primeiro.
       if(rodizio2x1&&faseFolga.has(i)) score+=(idx%3!==faseFolga.get(i))?20000:0;
-      if(rodizio2x1&&fechaDupla(i,idx)) score+=60000;   // V314: quem trabalhou só o domingo anterior fecha a dupla — prioridade máxima
+      if(rodizio2x1&&fechaDupla(i,idx)&&!ehLiderancaDomingo(equipe[i])) score+=60000;   // V314: quem trabalhou só o domingo anterior fecha a dupla — prioridade máxima
       else if(rodizio2x1) score+=Math.min(domingosDeFolga(i,idx),4)*25000;   // V315: depois, quem está há mais domingos sem trabalhar (conta o mês passado) começa a dupla
       const dsC=descansosDoCandidato(i,doms[idx]);
       dsC.forEach(dt=>{ score-=cargaFolgasDoSetorParaCandidato(i,dt)*35; });
@@ -9039,8 +9074,14 @@ function gerarSetoresCore(){
   doms.forEach((d,idx)=>{
     const alvoDia=Number(alvosPorDomingo[d]||alvo);
     let esc=[];
-    const fixados=(selecaoManualDomingo[String(d)]||[]).map(Number).filter(i=>ativos.includes(i));
+    const escolhidos=[...new Set((selecaoManualDomingo[String(d)]||[]).map(Number))].filter(i=>ativos.includes(i));
+    const fixados=escolhidos.filter(i=>!feriasNoDomingo(d,i));
     const ehBalanco=(d===bal), semComplemento=v387DomingoSemComplemento(d,bal);
+    // Uma marcação anterior pode ter virado indisponível com férias cadastradas depois.
+    if((ehBalanco||comEdicao)&&escolhidos.length>fixados.length){
+      const ausentes=escolhidos.filter(i=>!fixados.includes(i)).map(i=>equipe[i].nome);
+      avisos.push(`${formatarDataDomingo(d)}: não deu para manter a escolha manual de ${ausentes.join(', ')}. Motivo: férias programadas.`);
+    }
     // V127: 1º domingo já previsto no fechamento do mês anterior (folga antecipada publicada).
     let prevOp=null;
     if(idx===0 && !semComplemento && !dividir && !ehBalanco && modoGeracaoAtual!=='manual' && !(modo==='funcao' && (fixosPorIdx[0]||[]).length)){
@@ -9060,11 +9101,8 @@ function gerarSetoresCore(){
         if(gi>=0){ ultimoGrupo=gi; consecutivosDoGrupo=1; grupoAtual=gi; }
       }
     }else if(ehBalanco){
-      // Balanço é exceção: o efetivo sai do rodízio regular e deve ser
-      // definido manualmente pelo encarregado. O motor NÃO monta esse domingo.
-      // A liderança permanece na seleção manual de liderança acima.
-      // V195: todos os aptos entram AUTOMATICAMENTE (a regra do balanço é “todos trabalham”).
-      esc=[...new Set([...ativosOperacionais,...fixados.filter(i=>!ehLiderancaDomingo(equipe[i])),...lideresSelecionadosDomingo(d)])];
+      // Balanço: a seleção manual é soberana em todos os modos.
+      esc=ativos.filter(i=>vaiTrabalharNoBalanco(i));
       atribuirHorariosBalanco(d,esc);
     }else if(modoGeracaoAtual==='manual'||semComplemento){ esc=[...new Set(fixados)]; }
     else if(dividir){
@@ -9077,7 +9115,7 @@ function gerarSetoresCore(){
       });
       esc=r.escolhidos;
       if(modoGeracaoAtual==='mista'){
-        const ausentes=fixados.filter(i=>!ehLiderancaDomingo(equipe[i])&&!esc.includes(i));
+        const ausentes=fixados.filter(i=>!esc.includes(i));
         if(ausentes.length)avisos.push(`${formatarDataDomingo(d)}: não deu para manter a escolha manual de ${ausentes.map(i=>equipe[i].nome).join(', ')}. Confira o histórico e as férias.`);
       }
       if(r.faltas.length)avisos.push(`${formatarDataDomingo(d)}: cobertura possível com a equipe disponível. Abaixo do previsto: ${r.faltas.join('; ')}.`);
@@ -9126,12 +9164,6 @@ function gerarSetoresCore(){
       }
     } else { esc=escolheIndividual(idx); }
 
-    // Liderança definida pela gerência entra na escala, mas nunca conta para o alvo operacional.
-    if(!ehBalanco){
-      const lideres=lideresSelecionadosDomingo(d);
-      esc=[...new Set([...lideres,...esc])];
-    }
-
     if(modoGeracaoAtual==='mista' && !semComplemento && !ehBalanco && !prevOp && modo!=='funcao' && !dividir){
       const base=[...new Set(fixados)];
       if(base.length>alvoDia){ esc=base; }
@@ -9150,16 +9182,39 @@ function gerarSetoresCore(){
         if(esc.length<alvoDia) avisos.push(`${formatarDataDomingo(d)}: não foi encontrada complementação válida para ${alvoDia} vagas.`);
       }
     }
-    if(!ehBalanco){ esc=[...new Set([...lideresSelecionadosDomingo(d),...esc])]; }
+    esc=[...new Set(esc)];
+    if(!ehBalanco&&!semComplemento&&!prevOp&&modoGeracaoAtual!=='manual'){
+      const fixos=new Set([...(modoGeracaoAtual==='mista'?fixados:[]),...(fixosPorIdx[idx]||[])]);
+      const lider=i=>ehLiderancaDomingo(equipe[i]);
+      const antes=i=>estadoAnterior(i,idx)[1];
+      const livres=ativos.filter(i=>lider(i)&&!esc.includes(i)&&!antes(i)&&podeDomingo(i,idx)
+        &&!window.estaDeFeriasNaData?.(i,new Date(ano,mes,d))&&candidatoPodeDomingo5x2(i,d)
+        &&!violaAncoraBalanco(i,idx)&&candidatoRespeitaDescanso(i,d)
+        &&descansosDoCandidato(i,d).every(dt=>candidatoPodeReceberDSRPorTurno(i,dt))
+        &&(cicloDe(i)!==4||!estadoAnterior(i,idx)[0]))
+        .sort((a,b)=>domingosDeFolga(b,idx)-domingosDeFolga(a,idx)||a-b);
+      for(let pos=0;pos<esc.length;pos++){
+        const i=esc[pos];
+        if(!lider(i)||!antes(i)||fixos.has(i))continue;
+        const k=livres.findIndex(j=>{
+          const novo=esc.map((p,n)=>n===pos?j:p);
+          if(coberturaOperacional(esc,d).ok&&!coberturaOperacional(novo,d).ok)return false;
+          // Em Por cargo, respeitar a vaga por turno configurada. Outros modos
+          // preferem o mesmo turno, mas revezam quando a cobertura é mantida.
+          return modo!=='funcao'||turnoDivisao(i)===turnoDivisao(j);
+        });
+        if(k>=0)esc[pos]=livres.splice(k,1)[0];
+      }
+    }
     if(semComplemento){
       esc=esc.filter(i=>!window.estaDeFeriasNaData?.(i,new Date(ano,mes,d)));
-      const qtd=esc.filter(i=>!ehLiderancaDomingo(equipe[i])).length;
-      const msg=`${formatarDataDomingo(d)}: sem complemento automático; ${qtd} de ${alvoDia} pessoas na operação.`;
+      const qtd=esc.length;
+      const msg=`${formatarDataDomingo(d)}: sem complemento automático; ${qtd} de ${alvoDia} pessoas na equipe.`;
       if(qtd<alvoDia) pendencias.push(msg); else observacoes.push(msg);
     }
     if(comEdicao&&!ehBalanco){
-      const escolhidos=esc.filter(i=>!ehLiderancaDomingo(equipe[i])).length;
-      if(escolhidos>alvoDia) pendencias.push(`${formatarDataDomingo(d)}: ${escolhidos} pessoas na operação, acima da meta de ${alvoDia}.`);
+      const escolhidos=esc.length;
+      if(escolhidos>alvoDia) pendencias.push(`${formatarDataDomingo(d)}: ${escolhidos} pessoas na equipe, acima da meta de ${alvoDia}.`);
     }
     // V105 — horário dominical é variável de decisão. O horário habitual é
     // apenas preferência; a necessidade do domingo pode deslocar a pessoa.
@@ -9183,19 +9238,19 @@ function gerarSetoresCore(){
     }
     trabalhoDomingo[d]=esc;
     esc.forEach(i=>registrarDescansosDoDomingo(d,i));
-    if(!semComplemento&&!dividir&&esc.length<alvoDia && modo!=='funcao' && modoGeracaoAtual!=='manual'){   // V235: na escala à mão a quantidade já foi conferida antes (a do cartão); o alvo variável do motor não vale aqui
+    if(!ehBalanco&&!semComplemento&&!dividir&&esc.length<alvoDia && modo!=='funcao' && modoGeracaoAtual!=='manual'){   // V235: na escala à mão a quantidade já foi conferida antes (a do cartão); o alvo variável do motor não vale aqui
       const bi=bal?doms.indexOf(bal):-1;
       const pertoBal=bi>=0&&Math.abs(idx-bi)===1;   // V195: explica a falta causada pelo balanço
-      if(pertoBal) observacoes.push(`${formatarDataDomingo(d)}: ${esc.length} de ${alvoDia} pessoas — como todos trabalham no balanço (${formatarDataDomingo(bal)}), quem trabalha neste domingo não pode trabalhar no outro domingo ao lado do balanço (seriam 3 domingos seguidos). É normal ter menos gente aqui`);
-      else { const nOps=equipe.filter(f=>!foraDom(f)&&!ehLiderancaDomingo(f)).length, nd=doms.length, cap=nOps*(nd-Math.floor(nd/3));   // V217: explica quando falta gente apta
-        avisos.push(`${formatarDataDomingo(d)}: ${esc.length} de ${alvoDia} pessoas.`+(cap<alvoDia*nd?` Motivo: só ${nOps} pessoa${nOps===1?'':'s'} (fora a liderança) ${nOps===1?'pode':'podem'} trabalhar no domingo, e ninguém faz 3 domingos em sequência; não dá para ter ${alvoDia} em todos os ${nd} domingos. ${equipe.some(f=>!foraDom(f)&&ehLiderancaDomingo(f))?'Coloque uma liderança neste domingo (passo 3, ③) ou diminua a quantidade (②).':'Diminua a quantidade (passo 3, ②) ou confira em Equipe quem pode trabalhar no domingo.'}`:'')); }
+      if(pertoBal) observacoes.push(`${formatarDataDomingo(d)}: ${esc.length} de ${alvoDia} pessoas — a equipe escolhida no balanço (${formatarDataDomingo(bal)}) pode reduzir a disponibilidade nos domingos vizinhos, para evitar 3 domingos seguidos`);
+      else { const nOps=equipe.filter(f=>!foraDom(f)).length, nd=doms.length, cap=nOps*(nd-Math.floor(nd/3));   // V217: explica quando falta gente apta
+        avisos.push(`${formatarDataDomingo(d)}: ${esc.length} de ${alvoDia} pessoas.`+(cap<alvoDia*nd?` Motivo: só ${nOps} pessoa${nOps===1?'':'s'} ${nOps===1?'pode':'podem'} trabalhar no domingo, e ninguém faz 3 domingos em sequência; não dá para ter ${alvoDia} em todos os ${nd} domingos. ${equipe.some(f=>!foraDom(f)&&ehLiderancaDomingo(f))?'Revise a seleção e a meta do domingo.':'Diminua a quantidade (passo 3, ②) ou confira em Equipe quem pode trabalhar no domingo.'}`:'')); }
     }
   });
 
   if(modo==='funcao' && doms.length && (fixosPorIdx[0]||[]).length){
     const pv=previsaoDoDomingoSetor(doms[0]);
     if(pv && pv.operacionaisIdx?.length){
-      const esc0=(trabalhoDomingo[doms[0]]||[]).filter(i=>!ehLiderancaDomingo(equipe[i]));
+      const esc0=trabalhoDomingo[doms[0]]||[];
       const igual=pv.operacionaisIdx.length===esc0.length && pv.operacionaisIdx.every(i=>esc0.includes(i));
       if(!igual) avisos.push(`${formatarDataDomingo(doms[0])}: a equipe confirmada é diferente da prevista no fim do mês anterior — revise as folgas antecipadas já publicadas.`);
     }
@@ -9255,7 +9310,7 @@ function gerarSetoresCore(){
     trabalhoFeriado:JSON.parse(JSON.stringify(trabalhoFeriado||{})),
     folgasCompensatorias:JSON.parse(JSON.stringify(folgasCompensatorias||{}))
   };
-  ultimaEscala={mes,ano,bal,doms,setor:($('setorSelecionado')?.value||'')};   // V184: a escala pertence a UM setor
+  ultimaEscala={metaIncluiLideranca:true,alvosPorDomingo:{...alvosPorDomingo},mes,ano,bal,doms,setor:($('setorSelecionado')?.value||'')};   // V184: a escala pertence a UM setor
   if(modo==='funcao' && !window.__simulandoProximoMes) doms.forEach(d=>{ sugestaoAnteriorFuncao[isoDomingo(ano,mes,d)]=(trabalhoDomingo[d]||[]).map(i=>equipe[i]?.matricula).filter(Boolean); });
   // V127: previsão do 1º domingo do mês seguinte (apenas na geração real).
   if(!window.__simulandoProximoMes && modoGeracaoAtual!=='manual'){
@@ -9297,7 +9352,7 @@ function gerarSetoresCore(){
   const resumo=modo==='grupos'
     ?`grupos em blocos de 2 domingos: ${gruposValidos.map((g,i)=>`G${i+1}=${g.length}`).join(' • ')} • ${alvo} por domingo`
     :modo==='funcao'?`por função (${Object.values(metasFuncoesGlobal).filter(m=>m.porDomingo?.[0]?.total).map(m=>`${m.porDomingo[0].total} ${m.cargo}`).join(', ')||'—'})`
-    :`${(()=>{ const at=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i])), np=at.filter(ehPromotorIdx).length; return !np?(rodizio2x1?'rodízio 2×1 — cada pessoa trabalha 2 domingos e folga 1 (cerca de '+alvo+' por domingo)':'aproximadamente 50% ('+alvo+' por domingo)'):'1 promotor por domingo'+(at.length>np?(rodizio2x1?' + 2 de cada 3 do resto da equipe (rodízio 2×1)':' + metade do resto da equipe'):''); })()} • horário dominical ajustável pela necessidade`;   // V258
+    :`${(()=>{ const at=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i])), np=at.filter(ehPromotorIdx).length; return !np?(rodizio2x1?'rodízio 2×1 — cada pessoa trabalha 2 domingos e folga 1 (cerca de '+alvo+' por domingo)':'aproximadamente 50% ('+alvo+' por domingo)'):'1 promotor por domingo'+(at.length>np?(rodizio2x1?' + 2 de cada 3 do resto da equipe (rodízio 2×1)':' + metade do resto da equipe'):''); })()} • horário dominical ajustável pela necessidade`;   // V258
   if(comEdicao){
     const nomeModo=modoGeracaoAtual==='manual'?'manual':'mista';
     $('validacao').className=todos.length?'alert warn':'alert ok';
@@ -9539,9 +9594,9 @@ function sugerirHorarioManualDomingo(d,i){
 }
 function garantirHorariosManuais(){ horariosManuaisDomingo=horariosManuaisDomingo||{}; horariosManuaisFeriado=horariosManuaisFeriado||{}; }
 function alvoCoberturaAtual(){
-  const ativosOperacionais=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]));
+  const ativosOperacionais=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
   if($('modoCobertura')?.value==='dividir')return alvoDivisao(ativosOperacionais);
-  if($('modoCobertura')?.value==='grupos'){ const gs=grupos.filter(g=>g.length).map(g=>g.filter(i=>!ehLiderancaDomingo(equipe[i]))); return gs.length && gs[0].length ? gs[0].length : Math.max(1,Math.round(ativosOperacionais.length/2)); }
+  if($('modoCobertura')?.value==='grupos'){ const gs=grupos.map(g=>g.filter(i=>ativosOperacionais.includes(i))).filter(g=>g.length>=2); return gs.length && gs[0].length ? gs[0].length : Math.max(1,Math.round(ativosOperacionais.length/2)); }
   if($('modoCobertura')?.value==='funcao'){ const ds=domingosDoMes(+$('ano').value,+$('mes').value); return Math.max(1,...ds.map(d=>funcoesDoSetor().reduce((n,fn)=>n+qtdFuncao(fn.chave,chaveDataLocal(new Date(+$('ano').value,+$('mes').value,d))),0))); }
   const nPromo=ativosOperacionais.filter(ehPromotorIdx).length;   // V258: promotor conta 1 por domingo
   const base=nPromo?Math.max(1,1+Math.round((ativosOperacionais.length-nPromo)/2)):Math.max(1,Math.round(ativosOperacionais.length/2));
@@ -9552,22 +9607,25 @@ function alvoCoberturaAtual(){
 function renderSelecaoDomingosGeracao(){
   const areaManual=$('selecaoDomingosManual'),areaMista=$('selecaoDomingosMista');
   if(!areaManual&&!areaMista)return;
+  integrarLiderancaSalva();
   garantirHorariosManuais();
   const doms=domingosDoMes(+$('ano').value,+$('mes').value);
   const alvo=alvoCoberturaAtual();
   const modo=$('modoGeracao')?.value||'motor';
   const bal=balancoDoMes(+$('ano').value,+$('mes').value);
   const build=(mostrarFlag=false)=>doms.filter(d=>modo!=='motor' || Number(d)===Number(bal)).map(d=>{
-    const chave=String(d), escolhidos=new Set((selecaoManualDomingo[chave]||[]).map(Number));
+    const chave=String(d), escolhidos=new Set((selecaoManualDomingo[chave]||[]).map(Number).filter(i=>equipe[i]&&!foraDom(equipe[i])&&!feriasNoDomingo(d,i)));
     const ehBalanco=Number(d)===Number(bal);
     const mes=+$('mes').value+1;
-    const cards=equipe.map((f,i)=>({f,i})).filter(({f})=>String(f.situacao||'A').trim().toUpperCase()==='A'&&!ehLiderancaDomingo(f)).map(({f,i})=>{ // V230: a seleção manual lista apenas operacionais ativos; folga fixa no domingo não oculta a pessoa
-      const disabled=foraDom(f)||ehLiderancaDomingo(f)||ehBalanco, checked=ehBalanco?vaiTrabalharNoBalanco(i):escolhidos.has(i);   // V195: no balanço todos os aptos entram sozinhos
-      return `<label class="dom-func ${(disabled&&!(ehBalanco&&checked))?'disabled':''} ${checked?'checked':''}">
+    const cards=equipe.map((f,i)=>({f,i})).filter(({f})=>String(f.situacao||'A').trim().toUpperCase()==='A').map(({f,i})=>{ // V402: liderança na lista de todos os ativos; folga fixa no domingo desabilita
+      const emFerias=feriasNoDomingo(d,i);
+      const disabled=emFerias||foraDom(f), checked=ehBalanco?vaiTrabalharNoBalanco(i):escolhidos.has(i);
+      return `<label class="dom-func ${disabled?'disabled':''} ${checked?'checked':''} ${emFerias?'em-ferias':''}">
         <input type="checkbox" data-dom="${d}" data-func="${i}" ${checked?'checked':''} ${disabled?'disabled':''}>
         <span class="dom-func-main">
           <b>${htmlEsc(f.nome)}</b>
-          <small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)}${f.subsetor?` • ${htmlEsc(f.subsetor)}`:''}${foraDom(f)?' • '+(String(f.situacao||'A').toUpperCase()!=='A'?'AFASTADO(A)'+(f.situacaoDetalhe?' — '+htmlEsc(String(f.situacaoDetalhe).toUpperCase()):''):Number(f.folgaFixa)===0?'FOLGA FIXA NO DOMINGO':'NÃO APTO'):(ehLiderancaDomingo(f)?' • LIDERANÇA DEFINIDA ACIMA':'')} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}</small>
+          ${emFerias?'<span class="dom-ferias-status">FÉRIAS</span>':''}
+          <small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)}${f.subsetor?` • ${htmlEsc(f.subsetor)}`:''}${emFerias?'':foraDom(f)?' • '+(String(f.situacao||'A').toUpperCase()!=='A'?'AFASTADO(A)'+(f.situacaoDetalhe?' — '+htmlEsc(String(f.situacaoDetalhe).toUpperCase()):''):Number(f.folgaFixa)===0?'FOLGA FIXA NO DOMINGO':'NÃO APTO'):(ehLiderancaDomingo(f)?' • ⭐ LIDERANÇA':'')} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}</small>
           ${(modo==='manual' || ehBalanco) && checked ? `<div class="dom-hour"><span>⏰</span><select class="func-dom-hour" data-dom-hour-func="${d}" data-func="${i}">${opcoesHorarioManual(horarioManualSelecionado(d,i),d)}</select></div>${ehBalanco?'':`<div class="dom-hour"><span>🛌</span><small style="font-weight:700">Folga posterior:</small><select class="func-folga-pos" data-dom-folga="${d}" data-func="${i}">${opcoesAntecipacaoPosterior(i,d)}</select></div>`}` : ''}
         </span>
       </label>`;
@@ -9575,15 +9633,15 @@ function renderSelecaoDomingosGeracao(){
     return `<div class="dom-card" data-geracao-dom="${d}">
       <div class="dom-head">
         <h3>${ehBalanco?'🟡 Domingo de balanço':'Domingo'} ${String(d).padStart(2,'0')}/${String(mes).padStart(2,'0')}</h3>
-        <span class="dom-count">${ehBalanco ? equipe.filter((f,i)=>vaiTrabalharNoBalanco(i)).length+' funcionários (todos os aptos)' : escolhidos.size+' escolhidos · meta '+alvo}</span>
+        <span class="dom-count">${ehBalanco ? equipe.filter((f,i)=>vaiTrabalharNoBalanco(i)).length+' pessoas selecionadas' : escolhidos.size+' escolhidos · meta '+alvo}</span>
       </div>
-      ${ehBalanco?'<div class="alert info" style="margin:8px 0">📦 <b>No balanço todos os funcionários aptos trabalham.</b> O app já coloca todo mundo, escolhe o horário de cada um (perto do horário de sempre) e marca duas folgas: uma na semana antes e outra na semana depois, no mesmo dia da semana. Se quiser, troque o horário de alguém abaixo. Encarregado e subencarregado são opcionais: escolha na área de liderança.</div>':''}
+      ${ehBalanco?'<div class="alert info" style="margin:8px 0">📦 <b>Escolha quem vai trabalhar neste balanço.</b> Só entram as pessoas que você marcar, incluindo líderes se quiser. Não há quantidade mínima nem preenchimento automático.</div>':''}
       ${mostrarFlag&&modo==='mista'&&!ehBalanco?`<label class="dom-func" style="margin:4px 0 8px;background:var(--surface-2);min-height:44px">
         <input type="checkbox" data-v387-sem-complemento="${d}" aria-label="Não completar domingo ${String(d).padStart(2,'0')}/${String(mes).padStart(2,'0')}" ${v387DomingoSemComplemento(d,bal)?'checked':''}>
         <span class="dom-func-main"><b>Não completar este domingo</b><small>Só entram as pessoas escolhidas para este dia.</small></span>
       </label>`:''}
       <div class="dom-funcs">${cards}</div>
-      <div class="dom-actions"><button type="button" class="mini-btn" data-clear-dom="${d}">${ehBalanco?'Voltar aos horários automáticos':'Limpar domingo'}</button></div>
+      <div class="dom-actions"><button type="button" class="mini-btn" data-clear-dom="${d}">${ehBalanco?'Limpar seleção do balanço':'Limpar domingo'}</button></div>
     </div>`;
   }).join('');
   if(areaManual)areaManual.innerHTML=`<div class="dom-list">${build()}</div>`;
@@ -9600,20 +9658,23 @@ function renderSelecaoDomingosGeracao(){
     ch.onchange=()=>{
       const d=String(ch.dataset.dom),i=Number(ch.dataset.func),row=ch.closest('.dom-func');
       if(!selecaoManualDomingo[d])selecaoManualDomingo[d]=[];
-      const arr=new Set(selecaoManualDomingo[d].map(Number));
+      if(ch.disabled||feriasNoDomingo(d,i)){ch.checked=false;return;}
+      const arr=new Set(selecaoManualDomingo[d].map(Number).filter(j=>equipe[j]&&!foraDom(equipe[j])&&!feriasNoDomingo(d,j)));
       if(ch.checked){
         arr.add(i);
-        if(modoGeracao==='manual' && $('modoCobertura')?.value==='grupos'){
+        if(Number(d)!==bal && modoGeracao==='manual' && $('modoCobertura')?.value==='grupos'){
           const grupoDaPessoa=grupos.find(g=>g.some(x=>Number(x)===i));
-          if(grupoDaPessoa?.length)grupoDaPessoa.forEach(x=>arr.add(Number(x)));
+          if(grupoDaPessoa?.length)grupoDaPessoa.forEach(x=>{const j=Number(x);if(equipe[j]&&!foraDom(equipe[j])&&!feriasNoDomingo(d,j))arr.add(j);});
         }
       }else{
         arr.delete(i);
         if(horariosManuaisDomingo?.[d])delete horariosManuaisDomingo[d][String(i)];
       }
       selecaoManualDomingo[d]=[...arr];
+      if(Number(d)===bal)window.v45Persist?.();
+      renderLiderancaDomingo();
       document.querySelectorAll(`input[data-dom="${d}"]`).forEach(x=>{
-        x.checked=arr.has(Number(x.dataset.func));
+        x.checked=!x.disabled&&(Number(d)===Number(bal)?vaiTrabalharNoBalanco(Number(x.dataset.func)):arr.has(Number(x.dataset.func)));
         const r=x.closest('.dom-func');
         if(r){
           r.classList.toggle('checked',x.checked);
@@ -9632,12 +9693,10 @@ function renderSelecaoDomingosGeracao(){
           } else if(host && !x.checked) host.remove();
         }
       });
-      const card=document.querySelector(`[data-geracao-dom="${d}"]`);
-      const pill=card?.querySelector('.dom-count');
-      if(pill){
-        pill.textContent=`${arr.size}/${(d===String(bal)?equipe.filter((f,i)=>!foraDom(f)&&!ehLiderancaDomingo(f)).length:alvo)} ${d===String(bal)?'operacionais selecionados':(modo==='mista'?'fixados':'escolhidos')}`;
-        pill.className='dom-count '+(arr.size===alvo?'ok':arr.size>alvo?'bad':'warn');
-      }
+      document.querySelectorAll(`[data-geracao-dom="${d}"] .dom-count`).forEach(pill=>{
+        pill.textContent=Number(d)===Number(bal)?equipe.filter((_,i)=>vaiTrabalharNoBalanco(i)).length+' pessoas selecionadas':`${arr.size} escolhidos · meta ${alvo}`;
+        pill.className=Number(d)===bal?'dom-count':'dom-count '+(arr.size===alvo?'ok':arr.size>alvo?'bad':'warn');
+      });
     };
   });
   document.querySelectorAll('.func-dom-hour').forEach(sel=>{
@@ -9646,7 +9705,7 @@ function renderSelecaoDomingosGeracao(){
   document.querySelectorAll('.func-folga-pos').forEach(sel=>{
     sel.onchange=()=>aplicarAntecipacaoManual(Number(sel.dataset.domFolga),Number(sel.dataset.func),sel.value);
   });
-  document.querySelectorAll('[data-clear-dom]').forEach(btn=>btn.onclick=()=>{delete selecaoManualDomingo[String(btn.dataset.clearDom)];delete horariosManuaisDomingo[String(btn.dataset.clearDom)];renderSelecaoDomingosGeracao();});
+  document.querySelectorAll('[data-clear-dom]').forEach(btn=>btn.onclick=()=>{delete selecaoManualDomingo[String(btn.dataset.clearDom)];delete horariosManuaisDomingo[String(btn.dataset.clearDom)];if(Number(btn.dataset.clearDom)===bal)window.v45Persist?.();renderSelecaoDomingosGeracao();});
 }
 function atualizarModoGeracao(){
   modoGeracao=$('modoGeracao')?.value||'motor';
@@ -9658,14 +9717,14 @@ function atualizarModoGeracao(){
       :'🤖 Motor: o motor assume as decisões de montagem.';
   }
   const existeBalanco=!!balancoDoMes(+$('ano').value,+$('mes').value);
-  if(ma)ma.style.display=(modoGeracao==='manual' || existeBalanco)?'block':'none';
+  if(ma)ma.style.display=(modoGeracao==='manual' || (modoGeracao==='motor'&&existeBalanco))?'block':'none';
   if(mi)mi.style.display=modoGeracao==='mista'?'block':'none';
   // V331: no À mão, "Como dividir o setor nos domingos" some (quem monta é o usuário) e a cobertura fica no modo simples (metade).
   const cc=$('coberturaCard'); if(cc) cc.classList.toggle('v331-amao', modoGeracao==='manual');
   if(modoGeracao==='manual' && $('modoCobertura') && $('modoCobertura').value!=='50'){ $('modoCobertura').value='50'; try{ atualizarModoCobertura(); }catch(e){} }
   if(modoGeracao!=='motor' || existeBalanco){renderSelecaoDomingosGeracao(); if(equipe.length)montarEscalaFeriados();}
 }
-$('modoGeracao')?.addEventListener('change',()=>{selecaoManualDomingo={};horariosManuaisDomingo={};horariosManuaisFeriado={};antecipacoesFolgaManual={};atualizarModoGeracao();try{if(($('modoCobertura')?.value||'50')==='50')atualizarModoCobertura();}catch(e){}});   // V306: no “Metade”, o resumo muda entre automático (2×1) e à mão (só o texto; os outros modos não são recarregados)
+$('modoGeracao')?.addEventListener('change',()=>{const b=balancoDoMes(+$('ano').value,+$('mes').value); selecaoManualDomingo=b&&selecaoManualDomingo[b]?{[b]:selecaoManualDomingo[b]}:{};horariosManuaisDomingo=b&&horariosManuaisDomingo[b]?{[b]:horariosManuaisDomingo[b]}:{};horariosManuaisFeriado={};antecipacoesFolgaManual={};atualizarModoGeracao();try{if(($('modoCobertura')?.value||'50')==='50')atualizarModoCobertura();}catch(e){}});   // V306: no “Metade”, o resumo muda entre automático (2×1) e à mão (só o texto; os outros modos não são recarregados)
 $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnGerar')?.click(); });
 </script>
 
@@ -9776,6 +9835,35 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       setTimeout(() => dispatchAction(action), 80);
     });
   });
+  // Lê a mesma contagem que alimenta o quadro semanal do Resumo.
+  function prepararFolgasParaImpressao(){
+    const folha=$('v404FolgasPrint'), leitura=folgasDaTabelaMensal, escala=window.ultimaEscala;
+    folha.hidden=true;
+    folha.replaceChildren();
+    if(document.body.classList.contains('imprimindo-ferias') || !leitura || !escala ||
+      leitura.mes!==escala.mes || leitura.ano!==escala.ano ||
+      norm(escala.setor)!==norm($('setorSelecionado')?.value||''))return;
+    const {mes,ano,porDia}=leitura, totalDias=porDia.length-1;
+    const fmt=d=>String(d).padStart(2,'0')+'/'+String(mes+1).padStart(2,'0');
+    const dias=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+    const deslocamento=(new Date(ano,mes,1).getDay()+6)%7;
+    const semanas=[];
+    for(let inicio=1-deslocamento;inicio<=totalDias;inicio+=7){
+      const periodo=fmt(Math.max(1,inicio))+' a '+fmt(Math.min(inicio+6,totalDias));
+      const numeros=dias.map((_,i)=>{
+        const d=inicio+i;
+        return d<1||d>totalDias?'<td>—</td>':'<td data-dia="'+d+'"><small>'+fmt(d)+'</small><br><b>'+porDia[d]+'</b></td>';
+      }).join('');
+      semanas.push('<tr><th scope="row">'+periodo+'</th>'+numeros+'</tr>');
+    }
+    folha.innerHTML='<h2 class="section-title">Total de folgas por dia</h2>'+
+      '<p>'+htmlEsc(escala.setor)+' · '+String(mes+1).padStart(2,'0')+'/'+ano+'</p>'+
+      '<table><thead><tr><th scope="col">Semana</th>'+dias.map(d=>'<th scope="col">'+d+'</th>').join('')+
+      '</tr></thead><tbody>'+semanas.join('')+'</tbody></table>'+
+      '<p>Conta folga semanal, folga de domingo e DSR, inclusive no feriado. Não conta férias, folga de feriado nem compensação de feriado.</p>';
+    folha.hidden=false;
+  }
+  window.addEventListener('beforeprint',prepararFolgasParaImpressao);
   function imprimirEscala(){
     if(!window.ultimaEscala){ showToast('Gere a escala antes de imprimir.','warn'); return; }
     let h=document.getElementById('printHead');
@@ -10116,7 +10204,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       setTimeout(() => {
         try{
           coreGenerate();
-          ensureResultSummary();
+          if(!window.ultimaEscala)document.getElementById('v45SummaryCard')?.remove();
           window.v280Lideranca?.sincronizar?.();
           persist();
           if(!opcoes?.v280IgnorarAviso) window.v280Lideranca?.posGeracao?.();
@@ -10140,70 +10228,39 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     }
   }
 
-  function distribuicaoDsrDoDomingo(d){
-    const cont={1:0,2:0,3:0,4:0,5:0,6:0};
-    const selecionados=[...new Set((window.trabalhoDomingo?.[d]||[]).map(Number))];
-    const porPessoa=new Map();
-
-    // O gráfico representa o DSR efetivamente associado àquele domingo.
-    // Um funcionário conta UMA vez, mesmo quando possui DSR anterior e posterior.
-    Object.entries(descansosDomingo||{}).forEach(([k,arr])=>{
-      if(!Array.isArray(arr)) return;
-      const dt=new Date(`${k}T12:00:00`);
-      if(Number.isNaN(dt.getTime()) || dt.getDay()===0) return;
-      arr.forEach(x=>{
-        if(Number(x?.origem)!==Number(d)) return;
-        const i=Number(x?.i);
-        if(!selecionados.includes(i) || !equipe[i]) return;
-        if(!porPessoa.has(i)) porPessoa.set(i,new Set());
-        porPessoa.get(i).add(dt.getDay());
-      });
-    });
-
-    // Fallback para situações em que o DSR ainda não foi materializado em
-    // descansosDomingo (por exemplo, uma prévia ou estado restaurado).
-    selecionados.forEach(i=>{
-      if(porPessoa.has(i)) return;
-      const fixa=Number(equipe[i]?.folgaFixa);
-      if(fixa>=1 && fixa<=6) porPessoa.set(i,new Set([fixa]));
-    });
-
-    porPessoa.forEach(dias=>dias.forEach(dia=>{ if(cont[dia]!==undefined) cont[dia]++; }));
-    return {cont, total:porPessoa.size};
-  }
-
-  function montarDistribuicaoDsrHtml(doms,alvo){
-    const dist=doms.map(d=>({d,...distribuicaoDsrDoDomingo(d)}));
-    const mostrarSabado=dist.some(x=>x.cont[6]>0);
-    const dias=mostrarSabado?[1,2,3,4,5,6]:[1,2,3,4,5];
-    const nomes={1:'SEG',2:'TER',3:'QUA',4:'QUI',5:'SEX',6:'SÁB'};
-    const maxPorDia=Math.max(1,...dist.flatMap(x=>dias.map(k=>x.cont[k])));
-    const rows=dist.map(x=>{
-      const n=(window.trabalhoDomingo?.[x.d]||[]).length;
-      const alvoOperacional=Number(window.ultimaEscala?.alvosPorDomingo?.[x.d]||alvo||n);
-      const alvoDia=alvoOperacional+(typeof lideresSelecionadosDomingo==='function'?lideresSelecionadosDomingo(x.d).length:0);   // V311: liderança escolhida, em qualquer setor
-      const pct=alvoDia?Math.min(100,Math.round(n/alvoDia*100)):0;
-      const cells=dias.map(k=>`<div class="summary-dsr-day"><b>${nomes[k]}</b><span class="summary-dsr-value ${x.cont[k]?'':'zero'}">${x.cont[k]}</span></div>`).join('');
-      return `<div class="summary-dsr-row">
-        <div class="summary-dsr-main">
-          <div class="summary-dsr-date"><span class="cal">📅</span>${String(x.d).padStart(2,'0')}/${String(window.ultimaEscala.mes+1).padStart(2,'0')}</div>
-          <span class="summary-dsr-count">${n}/${alvoDia} escalados</span>
-          <div class="summary-dsr-bar"><i style="width:${pct}%"></i></div>
-          <span class="summary-dsr-label">Distribuição das folgas (DSR)</span>
-        </div>${cells}
-      </div>`;
-    }).join('');
+  // V398: semanas de segunda a domingo, limitadas aos dias visíveis no mês.
+  function montarDistribuicaoDsrHtml(doms,alvo,leitura){
+    const {mes,ano,porDia}=leitura;
+    const totalDias=porDia.length-1;
+    const fmt=d=>String(d).padStart(2,'0')+'/'+String(mes+1).padStart(2,'0');
+    const nomes=['SEG','TER','QUA','QUI','SEX','SÁB','DOM'];
+    const semanas=[];
+    const deslocamento=(new Date(ano,mes,1).getDay()+6)%7;
+    for(let inicio=1-deslocamento;inicio<=totalDias;inicio+=7){
+      const fim=inicio+6,domingo=doms.includes(fim)?fim:null;
+      const escala=domingo?(window.trabalhoDomingo?.[domingo]||[]):[];
+      const alvoOperacional=domingo?(domingo===window.ultimaEscala?.bal?escala.length:Number(window.ultimaEscala?.alvosPorDomingo?.[domingo]??(alvo||escala.length))):0;
+      const alvoDia=alvoOperacional+(escala?.length&&!window.ultimaEscala?.metaIncluiLideranca?escala.filter(i=>ehLiderancaDomingo(equipe[i])).length:0);
+      const pct=alvoDia?Math.min(100,Math.round(escala.length/alvoDia*100)):0;
+      const cells=nomes.map((nome,i)=>{
+        const d=inicio+i,n=porDia[d];
+        const existe=d>=1&&d<=totalDias;
+        return `<div class="summary-dsr-day"${existe?` data-dia-mes="${d}" title="${fmt(d)}: ${n} folga(s)"`:''}><b>${nome}</b><span class="summary-dsr-value ${n?'':'zero'}">${existe?n:'—'}</span></div>`;
+      }).join('');
+      semanas.push(`<div class="summary-dsr-row summary-dsr-semana"><div class="summary-dsr-main">
+        <div class="summary-dsr-date"><span class="cal">📅</span>${fmt(Math.max(1,inicio))} a ${fmt(Math.min(fim,totalDias))}</div>
+        ${domingo?`<span class="summary-dsr-count">${escala.length}/${alvoDia} escalados no domingo</span><div class="summary-dsr-bar"><i style="width:${pct}%"></i></div>`:''}
+      </div>${cells}</div>`);
+    }
     return `
-      <div class="summary-dsr-title"><span class="chart-icon">📊</span>Distribuição das folgas por domingo</div>
-      <p class="summary-dsr-subtitle">Quantidade de funcionários com DSR vinculada a cada domingo, distribuída por dia da semana.</p>
-      <div class="summary-dsr-legend"><span><i></i>Quantidade de DSR</span><span class="legend-total">Total por domingo: ${alvo||'—'}</span></div>
-      <div class="summary-dsr-list">${rows}</div>
-      <div class="summary-dsr-note">Os números mostram a distribuição <b>real gerada para cada domingo</b>. O funcionário é contado uma única vez, mesmo tendo DSR anterior e posterior associados ao domingo.</div>`;
+      <div class="summary-dsr-title"><span class="chart-icon">📊</span>Distribuição das folgas por semana</div>
+      <p class="summary-dsr-subtitle">Quantidade de pessoas de folga em cada dia, igual à Tabela mensal.</p>
+      <div class="summary-dsr-list">${semanas.join('')}</div>
+      <div class="summary-dsr-note">Conta folga semanal, folga de domingo e DSR, inclusive no feriado. Não conta folga de feriado nem compensação de feriado.</div>`;
   }
-
 
   function montarDistribuicaoFuncoesHtml(doms){
-    const indices=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]));
+    const indices=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
     const porFuncao=new Map();
     indices.forEach(i=>{
       const chave=chaveFuncaoDistribuicao(i); if(!chave)return;
@@ -10229,16 +10286,18 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
 
   function ensureResultSummary(){
     const resultPanel = document.getElementById('resultadoCard');
-    if(!resultPanel || !window.ultimaEscala) return;
+    const leitura=folgasDaTabelaMensal, escala=window.ultimaEscala;
     let card = document.getElementById('v45SummaryCard');
     if(card) card.remove();
+    if(!resultPanel || !escala || leitura?.mes!==escala.mes || leitura?.ano!==escala.ano ||
+      norm(escala.setor)!==norm($('setorSelecionado')?.value||''))return;
     const doms = window.ultimaEscala.doms || [];
     const alvo = typeof window.alvoCoberturaAtual === 'function' ? window.alvoCoberturaAtual() : 0;
     const temErro = document.getElementById('validacao')?.classList.contains('bad');
     const lineRows = doms.map(d => {
       const n = (window.trabalhoDomingo?.[d]||[]).length;
-      const alvoOperacional = Number(window.ultimaEscala?.alvosPorDomingo?.[d]||alvo||n);
-      const alvoDia = alvoOperacional+(typeof lideresSelecionadosDomingo==='function'?lideresSelecionadosDomingo(d).length:0);   // V311
+      const alvoOperacional = d===escala.bal?n:Number(escala.alvosPorDomingo?.[d]??(alvo||n));
+      const alvoDia = alvoOperacional+(!escala.metaIncluiLideranca?(window.trabalhoDomingo?.[d]||[]).filter(i=>ehLiderancaDomingo(equipe[i])).length:0);
       const pct = alvoDia ? Math.min(100, Math.round(n/alvoDia*100)) : 0;
       return `<div class="summary-line"><div><b>${String(d).padStart(2,'0')}/${String(window.ultimaEscala.mes+1).padStart(2,'0')}</b><span>${n}/${alvoDia} escalados</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
     }).join('');
@@ -10252,7 +10311,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         <div><b>${alvo||'—'}</b><small>por domingo</small></div>
         <div><b>${temErro?'⚠':'OK'}</b><small>status</small></div>
       </div>
-      ${montarDistribuicaoDsrHtml(doms,alvo)}
+      ${montarDistribuicaoDsrHtml(doms,alvo,leitura)}
       ${montarDistribuicaoFuncoesHtml(doms)}
     `;
     const tabela = document.getElementById('tabelaCard');
@@ -10307,7 +10366,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         <li><b>5×2</b> — duas folgas por semana; o domingo de descanso conta como uma delas.</li>
         <li><b>Balanço</b> — domingo de inventário, com regras próprias de escalação.</li>
         <li><b>Folga de compensação</b> — folga em outro dia para quem trabalhou no feriado (até 20 dias depois).</li>
-        <li><b>Liderança do domingo</b> — Encarregado, Subencarregado ou Líder que responde pelo setor no domingo. É <b>opcional</b>. Cada setor escolhe: <b>uma só</b>, <b>1 Encarregado + 1 Sub</b> ou <b>várias</b> (setores grandes, como Frente de Loja e Mercearia). A liderança não conta na cobertura dos funcionários e a folga (DSR) dela é escolhida por você.</li>
+        <li><b>Liderança do domingo</b> — Encarregados, subencarregados e líderes entram na mesma seleção da equipe e contam uma vez na meta. Gabriel alterna a liderança quando monta os domingos; no Manual ou Misto, as escolhas da gerência têm prioridade.</li>
         <li><b>Matrícula</b> — o número do funcionário no RH. Use na busca para achar a pessoa certa quando há nomes iguais.</li>
         <li><b>Histórico do mês</b> — o arquivo guardado em ⋮ → Guardar histórico do mês (Historico_Setor_mês_ano.json). No mês seguinte, abra em ⋮ → Abrir histórico guardado: ele vira o “mês passado”.</li>
         <li><b>AF / EP</b> — afastado ou em período especial: fica fora do revezamento de domingo.</li>
@@ -10337,11 +10396,11 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       <p><b>Planilha Excel:</b> segue o modelo da empresa (aba PERECÍVEIS, colunas B a AQ, 31 dias).</p>
     `).hidden = false;
   }
-  function resetAll(){
+  async function resetAll(){
     if(!confirm('Recomeçar do zero? O que você preencheu nesta tela será perdido.\n(O quadro de funcionários importado do ERP continua salvo neste aparelho.)')) return;
     try { sessionStorage.removeItem(STORAGE_KEY); } catch(e){}
     try { localStorage.removeItem(STORAGE_KEY); } catch(e){}          // V147: antes só limpava o sessionStorage
-    try { window.v147LimparRascunho?.(); } catch(e){}
+    try { await window.v147LimparRascunho?.(); } catch(e){}
     try { window.v183LimparSnapshots?.(); } catch(e){}
     location.reload();
   }
@@ -10526,26 +10585,51 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     try{ const a=window.v262Assistente?.exportar?.(); if(a) p.assistente=a; }catch(e){}   // V262: o que o Assistente RH aprendeu vai no histórico
     return p;
   }
+  let salvandoNuvem=false;
   async function exportarProjeto(){
+    if(salvandoNuvem)return;
     const sync=window.escalaSync;
     const antes=montarProjeto(), origem=sync?.importacaoFPRE?.(), gerada=ultimaEscala;
     // V371: só vale a geração atual, não um plano antigo que ainda esteja no histórico.
     const planoValido=()=>!window.motor5x2?.mesTem5x2?.()||!!window.motor5x2.estado()?.auditoria?.ok;
     if(!planoValido()){window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
     if(!origem){window.showToast?.('Importe a FPRE815 da filial antes de salvar na nuvem.','warn',true);return;}
-    if(!navigator.onLine){baixarCopiaEscalaLocal();return;}
-    if(!await sync.liberarSalvamentoFPRE(origem)){
-      if(sync.importacaoFPRE()===origem){sync.usarFilialLocalFPRE(origem.filial);window.showToast?.('Nada foi enviado. Se quiser, baixe uma cópia neste aparelho.','info',true);}
-      return;
-    }
-    const p=montarProjeto();
-    if(sync.importacaoFPRE()!==origem||ultimaEscala!==gerada||!planoValido()||p.config.setor!==antes.config.setor||p.config.mes!==antes.config.mes||p.config.ano!==antes.config.ano){
-      window.showToast?.('A escala mudou. Confira o mês e salve de novo.','warn',true);return;
-    }
-    completarProjetoParaHistorico(p);
-    const item={setor:p.config.setor||null,ano:p.config.ano,mes:Number(p.config.mes)+1,payload:p,versao:p.appVersion};
-    if(sync.capturar(item))window.showToast?.('Histórico na fila. Aguarde a confirmação da nuvem.','info',true);
-    else window.showToast?.('Não enviado. Confira se todos os funcionários são da filial importada.','warn',true);
+    if(!navigator.onLine){window.showToast?.('Sem conexão. Mantenha esta aba aberta e tente salvar quando a internet voltar. Nada foi enviado à nuvem.','warn',true);return;}
+    const assinatura=p=>JSON.stringify([{...p.config,filialFPRE:null},p.equipe,p.planejamento,p.resultado]);
+    const atual=()=>sync.importacaoFPRE()===origem&&ultimaEscala===gerada&&planoValido()&&assinatura(montarProjeto())===assinatura(antes);
+    salvandoNuvem=true;
+    window.showToast?.('Conferindo o acesso e as matrículas da filial…','info',true);
+    try{
+      let revisao=false;
+      const liberado=await sync.liberarSalvamentoFPRE(origem,true,()=>{revisao=true;});
+      if(!atual()){window.showToast?.('A escala mudou durante a conferência. Salve novamente.','warn',true);return;}
+      if(!liberado){
+        sync.usarFilialLocalFPRE(origem.filial);
+        if(!revisao||!window.confirm('Há matrículas novas ou divergentes. Salvar a escala na nuvem como pendente de conferência, sem alterar o cadastro da filial?')){
+          window.showToast?.('Nada foi enviado à nuvem.','info',true);return;
+        }
+        const p=montarProjeto();
+        p.config.filialFPRE=origem.filial;
+        delete p.historico; // não envia outros períodos do aparelho com o rascunho de janeiro
+        completarProjetoParaHistorico(p);
+        window.showToast?.('Enviando a escala com pendência…','info',true);
+        const recibo=await sync.salvarPendenciaFPRE(origem,p);
+        if(!recibo){window.showToast?.('O envio não foi confirmado. Confira o código e a FPRE815.','warn',true);return;}
+        if(!atual()){window.showToast?.('Uma versão anterior foi salva. Salve novamente para enviar a escala atual.','warn',true);return;}
+        window.showToast?.('Salvo na nuvem com pendência. Reabra em Conta e sincronização → Abrir histórico.','ok',true);
+        return;
+      }
+      const p=montarProjeto();
+      completarProjetoParaHistorico(p);
+      const item={setor:p.config.setor||null,ano:p.config.ano,mes:Number(p.config.mes)+1,payload:p,versao:p.appVersion};
+      const envio=await sync.salvarOnlineFPRE(item,atual);
+      if(envio==='fila')window.showToast?.('Histórico na fila. Aguarde a confirmação da nuvem.','info',true);
+      else if(envio==='confirmado')window.showToast?.(atual()?'Histórico confirmado na nuvem.':'Uma versão anterior foi salva. Salve novamente para enviar a escala atual.','ok',true);
+      else if(envio==='matriculas')window.showToast?.('Não enviado. Confira se todos os funcionários são da filial importada.','warn',true);
+      else if(envio==='armazenamento')window.showToast?.('O navegador não conseguiu guardar a fila e o envio não foi confirmado. Mantenha esta aba aberta e tente novamente.','warn',true);
+      else window.showToast?.('A nuvem não confirmou o envio. Tente novamente sem fechar a escala.','warn',true);
+    }catch(e){window.showToast?.('A nuvem não confirmou o envio. Tente novamente sem fechar a escala.','warn',true);}
+    finally{salvandoNuvem=false;}
   }
   function completarProjetoParaHistorico(p){
     try{const m=window.v273Memoria?.exportar?.();if(m)p.memoriaGabriel=m;}catch(e){}
@@ -10622,7 +10706,49 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
    ════════════════════════════════════════════════════════════════════ */
 (function(){
   const CHAVE='escalaSetores.v147.rascunho', PREFIXO='ESCALA_SET_RASCUNHO::';
-  let pronto=false, ultimo='', avisouFalha=false;
+  let pronto=false, ultimo='', emGravacao='', geracao=0;
+  const RESERVA='escalaSetores.v405.reservaRascunho', LIMITE_RESERVA=512*1024;
+  let dbRascunho;
+  function abrirRascunhos(){
+    if(dbRascunho)return dbRascunho;
+    dbRascunho=new Promise((resolve,reject)=>{
+      const req=indexedDB.open('escalaSetores.reservaRascunho',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('rascunhos');
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+      req.onblocked=()=>reject(new Error('Armazenamento local indisponível'));
+    }).catch(e=>{dbRascunho=null;throw e;});
+    return dbRascunho;
+  }
+  async function reservaIDB(operacao,env){
+    const db=await abrirRascunhos();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction('rascunhos',operacao==='ler'?'readonly':'readwrite');
+      const os=tx.objectStore('rascunhos');
+      let atual;
+      if(operacao==='limpar')os.delete(CHAVE);
+      else{
+        const req=os.get(CHAVE);
+        req.onsuccess=()=>{
+          atual=req.result;
+          if(operacao==='gravar'&&(!atual||atual.t<=env.t))os.put(env,CHAVE);
+        };
+      }
+      tx.oncomplete=()=>resolve(atual);
+      tx.onerror=tx.onabort=()=>reject(tx.error);
+    });
+  }
+  // Só ocupa/libera a própria reserva. Nunca remove escalas, fila ou dados de outros apps.
+  function manterReserva(tamanho){
+    const n=Math.max(65536,Math.min(LIMITE_RESERVA,tamanho));
+    try{
+      if((localStorage.getItem(RESERVA)||'').length<n)localStorage.setItem(RESERVA,' '.repeat(n));
+    }catch(e){}
+  }
+  function liberarReserva(){
+    try{if(localStorage.getItem(RESERVA)==null)return false;localStorage.removeItem(RESERVA);return true;}
+    catch(e){return false;}
+  }
   const el=id=>document.getElementById(id);
   const clone=o=>{try{return JSON.parse(JSON.stringify(o??null));}catch(e){return null;}};
 
@@ -10654,26 +10780,32 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     try{ sincronizarHistoricoUI?.(); }catch(e){}
   }
   window.v184ColetarExtra=coletarExtra; window.v184AplicarExtra=aplicarExtra;
-  function gravar(env){
-    let ok=false, okLocal=false;
-    try{localStorage.setItem(CHAVE,env);ok=okLocal=true;}catch(e){
-      // V216/V160: espaço cheio → libera cópias antigas e tenta de novo
-      try{ if(window.v216LiberarEspaco?.()){ localStorage.setItem(CHAVE,env); ok=okLocal=true; } }catch(e2){}
+  async function gravar(env){
+    const bruto=JSON.stringify(env);
+    let persistente=false, temporario=false;
+    try{localStorage.setItem(CHAVE,bruto);persistente=true;}catch(e){
+      if(liberarReserva())try{localStorage.setItem(CHAVE,bruto);persistente=true;}catch(_){}
     }
-    try{sessionStorage.setItem(CHAVE,env);ok=true;}catch(e){}
-    try{window.name=PREFIXO+env;ok=true;}catch(e){}
-    try{ okLocal ? window.v216EspacoOk?.() : window.v216AvisarSemEspaco?.(); }catch(e){}
-    return ok;
+    if(persistente)manterReserva(bruto.length);
+    try{sessionStorage.setItem(CHAVE,bruto);temporario=true;}catch(e){}
+    try{window.name=PREFIXO+bruto;temporario=temporario||window.name===PREFIXO+bruto;}catch(e){}
+    if(!persistente){try{await reservaIDB('gravar',env);persistente=true;}catch(e){}}
+    return {persistente,temporario};
   }
-  function salvar(){
-    if(!pronto) return;
+  async function salvar(){
+    if(!pronto)return;
     try{
-      const d=coletar(); if(!d.temConteudo||!d.proj) return;
-      const json=JSON.stringify(d); if(json===ultimo) return;
-      const ok=gravar(JSON.stringify({t:Date.now(),d:d}));
-      ultimo=json;
-      if(!ok&&!avisouFalha){ avisouFalha=true; window.showToast?.('⚠️ Este navegador não deixa salvar sozinho. Use o menu ⋮ → “Guardar histórico do mês” de vez em quando.','warn',true); }
-    }catch(e){ console.warn('Rascunho não salvo:',e); }
+      const d=coletar(); if(!d.temConteudo||!d.proj)return;
+      const json=JSON.stringify(d); if(json===ultimo||json===emGravacao)return;
+      emGravacao=json;
+      const atual=++geracao;
+      const {persistente,temporario}=await gravar({t:Date.now(),d});
+      if(atual!==geracao||!pronto)return;
+      emGravacao='';
+      if(persistente)ultimo=json;
+      if(persistente)window.v216EspacoOk?.();
+      else window.v216AvisarSemEspaco?.(temporario);
+    }catch(e){emGravacao='';console.warn('Rascunho não salvo:',e);}
   }
   function lerMaisRecente(){
     const cand=[];
@@ -10684,11 +10816,12 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     cand.sort((a,b)=>(b.t||0)-(a.t||0));
     return cand[0]||null;
   }
-  function limparRascunho(){
-    pronto=false;
+  async function limparRascunho(){
+    pronto=false;geracao++;
     try{localStorage.removeItem(CHAVE);}catch(e){}
     try{sessionStorage.removeItem(CHAVE);}catch(e){}
     try{ if(String(window.name).startsWith(PREFIXO)) window.name=''; }catch(e){}
+    try{await reservaIDB('limpar');}catch(e){}
   }
   window.v147LimparRascunho=limparRascunho;
 
@@ -10701,18 +10834,18 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       +'<button type="button" class="btn success sm" data-r="ir">Continuar</button>';
     const g=el('homeGrid'); if(g&&g.parentNode) g.parentNode.insertBefore(b,g); else document.body.prepend(b);
     b.querySelector('[data-r="ir"]').onclick=()=>{ try{ fecharHomeSetores(); }catch(e){} document.querySelector('.step[data-step="'+passo+'"]')?.click(); b.remove(); };
-    b.querySelector('[data-r="zero"]').onclick=()=>{ if(confirm('Apagar o que foi recuperado e começar do zero?')){ try{ localStorage.removeItem('escalaSetores.v64.state'); sessionStorage.removeItem('escalaSetores.v64.state'); }catch(e){} limparRascunho(); location.reload(); } };
+    b.querySelector('[data-r="zero"]').onclick=async()=>{ if(confirm('Apagar o que foi recuperado e começar do zero?')){ try{ localStorage.removeItem('escalaSetores.v64.state'); sessionStorage.removeItem('escalaSetores.v64.state'); }catch(e){} await limparRascunho(); location.reload(); } };
   }
 
-  function restaurar(){
-    const env=lerMaisRecente(); if(!env) return false;
+  function restaurar(env=lerMaisRecente(), exato=false){
+    if(!env)return false;
     const d=env.d; if(!d||!d.temConteudo||!d.proj) return false;
     // V181: se o projeto salvo é de um setor diferente do atual, NÃO restaura
     // a escala (domingos, tabela, painel, descansos). Só restaura
     // equipe/quadro/configurações.
     const setorAtual=(document.getElementById('setorSelecionado')?.value||'').trim();
     const setorSalvo=(d.proj.config?.setor||'').trim();
-    const trocouSetor = setorAtual && setorSalvo && setorAtual!==setorSalvo;
+    const trocouSetor = !exato && setorAtual && setorSalvo && setorAtual!==setorSalvo;
     if(trocouSetor){
       try{
         // Preserva apenas os dados cadastrais e de configuração; zera o resto.
@@ -10771,16 +10904,43 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       try{ renderHomeSetores?.(); }catch(e){}
     }catch(e){ console.error('Falha ao recuperar rascunho:',e); window.showToast=toastOrig; return false; }
     finally{ window.showToast=toastOrig; }
-    faixa(env.t,(d.extra&&d.extra.passo)||0);
+    if(exato){
+      try{fecharHomeSetores(); window.v45GotoStep?.(ultimaEscala?5:Number(d.extra?.passo||0),false);}catch(e){}
+    }else faixa(env.t,(d.extra&&d.extra.passo)||0);
     return true;
   }
 
-  // restaura depois que o app terminou de abrir (equipe da sessão, home de áreas)
+  // Uma cópia de reserva mais recente nunca substitui a escala aberta sem confirmação.
+  function oferecerReserva(env){
+    const c=env?.d?.proj?.config;
+    if(!c?.setor||!env?.d?.temConteudo)return;
+    const barra=document.createElement('div');barra.id='v405RecuperarRascunho';barra.className='alert info';
+    const texto=document.createElement('span');
+    texto.textContent='Rascunho recuperável neste navegador: '+c.setor+' · '+String(Number(c.mes)+1).padStart(2,'0')+'/'+c.ano+'. ';
+    const botao=document.createElement('button');botao.className='btn secondary sm';botao.textContent='Retomar rascunho';
+    botao.onclick=()=>{
+      if(!confirm('Retomar esse rascunho vai substituir a escala aberta nesta aba. Continuar?'))return;
+      if(restaurar(structuredClone(env),true)){barra.remove();ultimo='';salvar();}
+      else window.showToast?.('Não foi possível retomar o rascunho. A cópia de reserva foi mantida.','warn',true);
+    };
+    barra.append(texto,botao);
+    barra.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:12000;width:min(94vw,580px);margin:0';
+    const fechar=document.createElement('button');fechar.type='button';fechar.className='btn secondary sm';
+    fechar.textContent='Dispensar por agora';fechar.onclick=()=>barra.remove();
+    barra.append(' ',fechar);
+    document.body.append(barra);
+  }
   window.addEventListener('load',()=>setTimeout(()=>{
-    try{
-      if(!window.__V183_SETOR_PERSISTENCIA) restaurar();
-    }catch(e){ console.error(e); }
-    pronto=true; ultimo=''; salvar();
+    const local=lerMaisRecente();
+    try{if(!window.__V183_SETOR_PERSISTENCIA)restaurar(local);}catch(e){console.error(e);}
+    pronto=true;ultimo='';
+    reservaIDB('ler').then(env=>{
+      if(env?.t>(local?.t||0))setTimeout(()=>{
+        // Não deixe a cópia antiga restaurada pelo V183 substituir a reserva nova sem edição.
+        if(!geracao)ultimo=JSON.stringify(coletar());
+        oferecerReserva(env);
+      },400);
+    }).catch(()=>{});
   },1400));
   let t=null; const agendar=()=>{ clearTimeout(t); t=setTimeout(salvar,300); };
   document.addEventListener('input',agendar,true);
@@ -11987,18 +12147,22 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   };
 
   function lerMapa(){
-    try{ const raw=localStorage.getItem(KEY)||sessionStorage.getItem(KEY); const o=raw?JSON.parse(raw):{}; return o&&typeof o==='object'&&!Array.isArray(o)?o:{}; }catch(e){ return {}; }
+    const mapa={};
+    for(const meio of ['localStorage','sessionStorage']){
+      try{const o=JSON.parse(window[meio].getItem(KEY)||'{}');
+        for(const [k,v] of Object.entries(o||{}))if(v?.ts>=(mapa[k]?.ts||0))mapa[k]=v;
+      }catch(e){}
+    }
+    return mapa;
   }
   function podar(map,max){
     const agora=Date.now();
     return Object.fromEntries(Object.entries(map).filter(([k,v])=>v&&v.ts&&agora-v.ts<=MAX_IDADE&&Number(v.version)>=VERSAO).sort((a,b)=>b[1].ts-a[1].ts).slice(0,max));
   }
   function gravarMapa(map){
-    for(const max of [MAX_SNAPS,8,4,2]){
-      const raw=JSON.stringify(podar(map,max));
-      try{ localStorage.setItem(KEY,raw); return true; }catch(e){}
-    }
-    try{ sessionStorage.setItem(KEY,JSON.stringify(podar(map,2))); return true; }catch(e){}
+    const raw=JSON.stringify(podar(map,MAX_SNAPS));
+    try{ localStorage.setItem(KEY,raw); return true; }catch(e){}
+    try{ sessionStorage.setItem(KEY,raw); return true; }catch(e){}
     return false;
   }
   const lerUltimoSetor=()=>{ try{ return String(localStorage.getItem(LAST_KEY)||'').trim(); }catch(e){ return ''; } };
@@ -12056,6 +12220,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       try{ atualizarTituloEscala?.(); }catch(e){}
       try{ atualizarModoCobertura?.(); }catch(e){}
       try{ atualizarModoGeracao?.(); }catch(e){}
+      window.motor5x2?.restaurarValidacaoLocal?.(proj); // V400: valida o plano do rascunho, sem gerar outra escala
       const u=window.ultimaEscala;
       if(u&&Array.isArray(u.doms)){
         if(!u.setor) u.setor=snap.setor;
@@ -13034,7 +13199,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     ch.checked=valor; ch.dispatchEvent(new Event('change',{bubbles:true}));
     return true;
   }
-  function motivo(ch){ const s=ch?.closest('.dom-func')?.querySelector('small')?.textContent||''; return /N[ÃA]O APTO/i.test(s)?'não apto':(/LIDERAN/i.test(s)?'liderança: escolha em ③':'indisponível'); }
+  function motivo(ch){ if(ch?.closest('.dom-func.em-ferias'))return 'férias'; const s=ch?.closest('.dom-func')?.querySelector('small')?.textContent||''; return /N[ÃA]O APTO/i.test(s)?'não apto':(/LIDERAN/i.test(s)?'liderança: escolha em ③':'indisponível'); }
   function outrosDomingos(d,i){
     let sel={}; try{ sel=selecaoManualDomingo||{}; }catch(e){}
     return Object.entries(sel).filter(([k,a])=>String(k)!==String(d)&&(a||[]).map(Number).includes(Number(i))).map(([k])=>String(k).padStart(2,'0')).sort();
@@ -13044,7 +13209,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   /* ── busca no topo do domingo ── */
   function enriquecer(card){
     if(card.querySelector('.v207-ferr')) return;
-    if(!card.querySelector('input[type=checkbox]:not(:disabled)')) return;   // balanço: todos entram sozinhos
+    if(!card.querySelector('input[type=checkbox]:not(:disabled)')) return;
     const head=card.querySelector('.dom-head'); if(!head) return;
     const d=card.dataset.geracaoDom;
     const box=document.createElement('div'); box.className='v207-ferr';
@@ -13181,7 +13346,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const podeMarcar=i=>{ const c=card.querySelector(`input[type=checkbox][data-func="${i}"]`); return !!c && !c.disabled; };
     let base, nomeOrigem;
     if(origem!==null){ base=(selecaoManualDomingo[String(origem)]||[]).map(Number); nomeOrigem=`domingo ${dd(origem)}`; }
-    else { base=equipe.map((f,i)=>i).filter(i=>historicoManual(i).ultimo&&!ehLiderancaDomingo(equipe[i])); nomeOrigem='último domingo do mês passado'; }
+    else { base=equipe.map((f,i)=>i).filter(i=>historicoManual(i).ultimo); nomeOrigem='último domingo do mês passado'; }
     if(!base.length){ window.showToast?.(origem!==null?`O ${nomeOrigem} ainda não tem ninguém marcado.`:'O passo 2 (Mês passado) não tem ninguém no último domingo. Marque lá ou escolha os nomes aqui.','warn'); return; }
     const atuais=(selecaoManualDomingo[String(d)]||[]);
     if(atuais.length && !confirm(`O domingo ${dd(d)} já tem ${atuais.length} pessoa(s) marcada(s). Trocar pelas pessoas do ${nomeOrigem}?`)) return;
@@ -13215,7 +13380,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   window.v213CopiarDomingo=copiar;
   function enriquecer(card){
     const ferr=card.querySelector('.v207-ferr'); if(!ferr||ferr.querySelector('.v213-copiar')) return;
-    const d=Number(card.dataset.geracaoDom); const {idx,origem}=contexto(d); if(idx<0) return;
+    const d=Number(card.dataset.geracaoDom); const {idx,origem,bal}=contexto(d); if(idx<0||d===bal) return;
     const b=document.createElement('button'); b.type='button'; b.className='v213-copiar';
     b.textContent=origem!==null?'↻ Copiar o domingo anterior':'↻ Copiar do mês passado';
     b.title=origem!==null?`Repete as pessoas${($('modoGeracao')?.value==='manual')?' e os horários':''} do domingo ${dd(origem)}`:'Repete quem trabalhou no último domingo do mês passado (passo 2)';
@@ -13252,27 +13417,19 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
 })();
 </script>
 <script>
-/* ═════ V216 (Setores) / V160 (Encarregados) — espaço do aparelho: libera cópias antigas e avisa quando não dá para salvar ═════ */
+/* V405 — informa o nível real de proteção do rascunho. */
 (function(){
-  const K='escalaSetores.v183.setores';   // cópias da escala por setor e mês (as maiores); os dois apps dividem o espaço quando abertos do computador
-  window.v216LiberarEspaco=function(){
-    try{ const raw=localStorage.getItem(K); if(!raw) return false; const m=JSON.parse(raw)||{}; const ent=Object.entries(m); if(ent.length<=1) return false;
-      const porSetor={}; ent.forEach(([k,v])=>{ const s=String(k).split('|')[0]; (porSetor[s]=porSetor[s]||[]).push([k,v]); });
-      const novo={}; Object.values(porSetor).forEach(l=>l.sort((a,b)=>(b[1]?.ts||0)-(a[1]?.ts||0)).slice(0,2).forEach(([k,v])=>novo[k]=v));
-      if(Object.keys(novo).length<ent.length){ localStorage.setItem(K,JSON.stringify(novo)); return true; }
-      // ainda não coube: fica só a mais recente de cada setor
-      const um={}; Object.values(porSetor).forEach(l=>{ const [k,v]=l.sort((a,b)=>(b[1]?.ts||0)-(a[1]?.ts||0))[0]; um[k]=v; });
-      if(Object.keys(um).length<ent.length){ localStorage.setItem(K,JSON.stringify(um)); return true; }
-    }catch(e){}
-    return false;
+  let aviso=null,tipo='';
+  window.v216AvisarSemEspaco=function(temporario){
+    const atual=temporario?'aba':'nenhum';
+    if(tipo===atual&&aviso?.isConnected)return;
+    aviso?.remove();
+    tipo=atual;
+    const texto=temporario?'O rascunho só está protegido nesta aba. Mantenha-a aberta e use Resumo → Salvar na nuvem.':
+      'O navegador não guardou o rascunho. Não feche nem atualize esta aba. Use Resumo → Salvar na nuvem.';
+    aviso=window.showToast?.(texto,'danger',true);
   };
-  let avisado=false;
-  window.v216AvisarSemEspaco=function(){
-    if(avisado) return; avisado=true;
-    const msg='⚠️ A escala NÃO ficou guardada neste aparelho (o espaço acabou ou o navegador não guarda dados). Para não perder o trabalho, toque agora em ⋮ → “Guardar histórico do mês”.';
-    window.showToast?.(msg,'danger',true);
-  };
-  window.v216EspacoOk=function(){ avisado=false; };
+  window.v216EspacoOk=function(){aviso?.remove();aviso=null;tipo='';};
 })();
 </script>
 <script>
@@ -13949,44 +14106,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
 })();
 </script>
 <script>
-/* ═════ V224 — liderança na escala à mão: deixa claro que é escolhida no item ③ e se lidera aquele domingo ═════ */
-(function(){
-  const $id=id=>document.getElementById(id);
-  let aplicando=false, agendado=0;
-  function aplicar(){
-    agendado=0; aplicando=true;
-    try{
-      ['selecaoDomingosManual','selecaoDomingosMista'].forEach(id=>{ const area=$id(id); if(!area) return;
-        area.querySelectorAll('.dom-card[data-geracao-dom]').forEach(card=>{
-          const d=Number(card.dataset.geracaoDom); let lids=[]; try{ lids=(lideresSelecionadosDomingo(d)||[]).map(Number); }catch(e){}
-          card.querySelectorAll('input[type=checkbox][data-func]').forEach(ch=>{
-            const i=Number(ch.dataset.func), f=equipe[i], row=ch.closest('.dom-func'), main=row?.querySelector('.dom-func-main'); if(!f||!main) return;
-            let ehLid=false; try{ ehLid=ehLiderancaDomingo(f)&&!foraDom(f); }catch(e){}
-            let box=main.querySelector(':scope > .v224-lid');
-            if(!ehLid){ box?.remove(); row.classList.remove('v224-lider','v224-sim'); return; }
-            const sim=lids.includes(i); row.classList.add('v224-lider'); row.classList.toggle('v224-sim',sim);
-            const sm=main.querySelector(':scope > small'); if(sm&&/LIDERAN[ÇC]A DEFINIDA ACIMA/.test(sm.textContent)) sm.innerHTML=sm.innerHTML.replace(/ • LIDERAN[ÇC]A DEFINIDA ACIMA/,'');
-            const html=sim?'<span class="t">⭐ Lidera este domingo (escolhida em ③)</span>':'<span class="t">⭐ Liderança — escolha em ③ Quem lidera</span><button type="button" data-v224-ir>Ir para ③</button>';
-            if(!box){ box=document.createElement('div'); main.querySelector(':scope > .v222-t')?.after(box)||main.querySelector(':scope > b')?.after(box); if(!box.parentNode) main.appendChild(box); }
-            const cls='v224-lid'+(sim?' sim':''); if(box.className!==cls) box.className=cls; if(box.dataset.h!==html){ box.dataset.h=html; box.innerHTML=html; }
-          });
-        });
-      });
-    }catch(e){ console.warn('[V224]',e); }
-    finally{ obs.takeRecords(); aplicando=false; }
-  }
-  const agendar=()=>{ if(aplicando||agendado) return; agendado=setTimeout(aplicar,60); };
-  const obs=new MutationObserver(()=>{ if(!aplicando) agendar(); });
-  document.addEventListener('click',e=>{ const b=e.target.closest?.('[data-v224-ir]'); if(!b) return; e.preventDefault(); e.stopPropagation();
-    const alvo=$id('liderancaDomingoArea'); alvo?.scrollIntoView({block:'start',behavior:'smooth'}); },true);
-  function iniciar(){
-    ['selecaoDomingosManual','selecaoDomingosMista'].forEach(id=>{ const el=$id(id); if(el) obs.observe(el,{childList:true,subtree:true}); });
-    document.addEventListener('change',e=>{ if(e.target.closest?.('#liderancaDomingoArea')) setTimeout(agendar,80); });
-    document.addEventListener('click',e=>{ if(e.target.closest?.('#liderancaDomingoArea')) setTimeout(agendar,300); });
-    setInterval(agendar,3000); aplicar();
-  }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>setTimeout(iniciar,300),{once:true}); else setTimeout(iniciar,300);
-})();
+/* V402: o cargo já aparece na linha da seleção unificada. */
 </script>
 <script>
 /* ═════ V227 — auditoria ao vivo na escala à mão / mista (mesmas regras do “Gerar”) e bloqueio de marcação que quebra regra ═════ */
@@ -14165,7 +14285,6 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const f=equipe[i]; if(!f)return {ok:false,motivo:'Cadastro não encontrado.'};
     if(String(f.situacao||'A').trim().toUpperCase()!=='A')return {ok:false,motivo:'Funcionário não está ativo.'};
     if(foraDom(f))return {ok:false,motivo:Number(f.folgaFixa)===0?'Folga fixa no domingo.':'Não está apto para trabalhar neste domingo.'};
-    if(ehLiderancaDomingo(f))return {ok:false,motivo:'A liderança é definida na área própria.'};
     if(Number(f.folgaFixa)===0)return {ok:false,motivo:'Folga fixa no domingo.'};
     const chave=String(d), atual=(selecaoManualDomingo[chave]||[]).map(Number);
     if(atual.includes(Number(i)))return {ok:false,motivo:'Já está escalado neste domingo.'};
@@ -14192,7 +14311,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const doms=domingoAtual(), modo=modoAtual();
     // V234: ordena primeiro (conta barata) e só confere as regras até encher a lista; a auditoria “antes” é uma só por domingo
     const ordem=equipe.map((f,i)=>({f,i,score:scoreFuncionario(i,doms)}))
-      .filter(({f})=>f&&String(f.situacao||'A').trim().toUpperCase()==='A'&&!foraDom(f)&&!ehLiderancaDomingo(f))
+      .filter(({f})=>f&&String(f.situacao||'A').trim().toUpperCase()==='A'&&!foraDom(f))
       .sort((a,b)=>a.score-b.score||(a.f.folgaPendente?1:0)-(b.f.folgaPendente?1:0)||String(a.f.nome||'').localeCompare(String(b.f.nome||''),'pt-BR'));
     let antes=null; try{ if(['manual','mista'].includes(modo)) antes=auditarSelecaoAntesDaGeracao(modo)||[]; }catch(e){}
     const out=[]; const lim=Number.isFinite(maximo)?maximo:Infinity;
@@ -14409,7 +14528,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   const metasOrig=window.metasFuncaoUsuario;
   if(typeof metasOrig==='function') window.metasFuncaoUsuario=function(doms,ano,mes){
     const mapa=metasOrig.apply(this,arguments);
-    try{ const T=liderTurno(), m=T&&T.comp&&mapa[T.comp]; if(!m) return mapa;
+    try{ const T=funcoesLideranca()&&liderTurno(), m=T&&T.comp&&mapa[T.comp]; if(!m) return mapa;
       const bal=balancoDoMes(ano,mes);
       m.porDomingo=m.porDomingo.map((q,idx)=>{ const d=doms[idx]; if(d===bal) return q; const ls=lideresSelecionadosDomingo(d);
         const fa=Math.max(0,T.ab-ls.filter(i=>turnoLider(i)==='ABERTURA').length), ff=Math.max(0,T.fe-ls.filter(i=>turnoLider(i)==='FECHAMENTO').length);
@@ -14717,7 +14836,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
           const row=ch.closest('.dom-func'), main=row?.querySelector('.dom-func-main'); if(!main) return;
           const i=Number(ch.dataset.func), f=equipe[i];
           let box=main.querySelector(':scope > .v249-dom');
-          const precisa=!!f&&ch.disabled&&ativo(f)&&!aprendiz(f)&&!ehLiderancaDomingo(f)&&Number(f.folgaFixa)===0;
+          const precisa=!!f&&ch.disabled&&ativo(f)&&!aprendiz(f)&&Number(f.folgaFixa)===0;
           if(!precisa){ box?.remove(); row.classList.remove('v249-tem'); return; }
           if(box) return;
           box=document.createElement('div'); box.className='v249-dom';
@@ -15032,7 +15151,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     memo={t:Date.now(),d,v:out}; return out;
   }
   function contar(sel,d){
-    const c={}; sel.forEach(i=>{ const f=equipe[i]; if(!f||ehLiderancaDomingo(f)) return; const k=chaveFuncaoDistribuicao(i); if(!k) return;
+    const c={}; sel.forEach(i=>{ const f=equipe[i]; if(!f) return; const k=chaveFuncaoDistribuicao(i); if(!k) return;
       c[k]=c[k]||{n:0,ab:0,in:0,fe:0}; c[k].n++; if(ehOperadora(k)) c[k][faixa(i,d)]++; });
     return c;
   }
@@ -15080,7 +15199,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
 (function(){
   window.v258Folga=function(){
     try{ if(($('modoCobertura')?.value||'50')!=='50') return 0;
-      const at=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]));
+      const at=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
       const p=at.filter(ehPromotorIdx).length; return p&&((at.length-p)%2===1)?1:0; }catch(e){ return 0; }
   };
 })();
@@ -15095,7 +15214,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     try{
       const res=$('coberturaResumo'); if(!res) return;
       let box=document.getElementById('v259AvisoGrupos');
-      const n=(Array.isArray(equipe)?equipe:[]).filter(f=>!foraDom(f)&&!ehLiderancaDomingo(f)).length;
+      const n=(Array.isArray(equipe)?equipe:[]).filter(f=>!foraDom(f)).length;
       if(($('modoCobertura')?.value||'')!=='grupos'||n>=MIN){ box?.remove(); return; }
       if(!box){ box=document.createElement('div'); box.id='v259AvisoGrupos'; box.className='alert warn'; box.setAttribute('role','alert'); box.style.marginTop='8px'; res.after(box); }
       box.innerHTML=`⚠️ <b>“Por grupos” precisa de pelo menos ${MIN} pessoas</b> que trabalham no domingo (3 grupos de 2). Este setor tem <b>${n}</b>. Escolha <b>“Metade da equipe”</b> ou <b>“Por cargo”</b>.`;
@@ -15238,7 +15357,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     /* 4. quem você costuma escolher */
     if(manual&&naTelaDomingos()){ const d0=doms.find(d=>(selecaoManualDomingo[String(d)]||[]).length<alvoCoberturaAtual()&&d!==balancoDoMes(ano,mes));
       if(d0!==undefined){ const ja=new Set((selecaoManualDomingo[String(d0)]||[]).map(Number));
-        const top=equipe.map((f,i)=>({f,i,p:s.pessoas[chaveP(f)]})).filter(x=>x.p&&x.p.esc>=2&&!ja.has(x.i)&&!foraDom(x.f)&&!ehLiderancaDomingo(x.f)).sort((a,b)=>(b.p.esc-b.p.rec)-(a.p.esc-a.p.rec)).slice(0,3);
+        const top=equipe.map((f,i)=>({f,i,p:s.pessoas[chaveP(f)]})).filter(x=>x.p&&x.p.esc>=2&&!ja.has(x.i)&&!foraDom(x.f)).sort((a,b)=>(b.p.esc-b.p.rec)-(a.p.esc-a.p.rec)).slice(0,3);
         if(top.length) out.push({tipo:'',txt:`🙋 Para o domingo ${String(d0).padStart(2,'0')}, você costuma escolher: <b>${top.map(x=>es(primeiro(x.f.nome))).join(', ')}</b>. Confira se podem trabalhar.`}); } }
     return out;
   }
@@ -15314,7 +15433,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     motivo(i,d){ const f=equipe[i];
       if(this.quem(d).l.includes(i)) return {ok:true,t:'já está escalado(a) nesse domingo'};
       if(foraDom(f)) return {ok:false,t:Number(f.folgaFixa)===0?'tem folga fixa no domingo':'não pode trabalhar domingo (jovem aprendiz, cartazista, afastado ou bloqueado)'};
-      try{ if(ehLiderancaDomingo(f)) return {ok:null,t:'é liderança: quem decide é o quadro ③ Quem lidera, no passo 3 Domingos'}; }catch(e){}
+      try{ if(ehLiderancaDomingo(f)) return {ok:null,t:'é liderança e participa da mesma seleção da equipe no passo Domingos'}; }catch(e){}
       if(this.modo()==='auto') return {ok:null,t:'no modo Automático quem escolhe é o app, ao gerar. Para escolher você mesmo, use À mão ou Mista no passo 3'};
       try{ const r=window.v234Sugestoes.auditoriaCandidato(i,d); return r.ok?{ok:true,t:'pode trabalhar nesse domingo'}:{ok:false,t:String(r.motivo||'').replace(/\.$/,'')}; }catch(e){ return {ok:null,t:'não consegui conferir agora'}; } },
     falta(){ const m=$i('modoGeracao')?.value||'motor'; if(!['manual','mista'].includes(m)) return null; try{
@@ -15349,7 +15468,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     {k:['folga fixa','folgas fixas','dia fixo de folga','dia de folga fixo','dia de folga fixa','descanso fixo','dia de descanso fixo'],r:'💤 <b>Folga fixa:</b> é um dia de descanso escolhido no cadastro. Você pode indicar até dois dias diferentes. Para consultar ou alterar, use o passo <b>1 Equipe → ✏️ Editar equipe</b> e confira o campo <b>Folga fixa</b>; depois gere a escala novamente.'},
     {k:['dsr','folga da semana','descanso semanal','descanso'],r:'💤 <b>Folga da semana (DSR):</b> quem trabalha no domingo ganha uma folga durante a semana. O app calcula sozinho quando você toca em <b>Gerar</b>, e ela aparece como <b>FOLGA</b> na escala e na prévia.'},
     {k:['feriado','feriados','compensa*','folga do feriado','folga de feriado'],r:'🎉 <b>Feriado:</b> no passo <b>4 Feriados</b>, marque quem vai trabalhar. Quem trabalha ganha <b>uma folga em outro dia</b>: o app sugere a data, e você toca em <b>✅ Aceitar</b> ou <b>🔄 Outra data</b>. A folga nunca cai no dia da folga fixa.'+(APP==='enc'?' O prazo para tirar a folga é de 20 dias (ou 30 dias, pela CLT), em 📅 Mês e opções.':'')+' Para ver o mês inteiro, abra a <b>📅 Prévia das folgas</b>.'},
-    {k:['balanco'],r:APP==='setores'?'📦 <b>Domingo de balanço:</b> acontece em janeiro, março, junho e setembro. Escolha o domingo em <b>⚙️ Configurações → 📦 Domingos de balanço</b>. Ele é exceção na regra dos domingos seguidos.':'📦 <b>Domingo de balanço:</b> acontece em janeiro, março, junho e setembro. Escolha o domingo em <b>📅 Mês e opções → Mais opções → 📦 Domingos de balanço</b>. No balanço, <b>todos trabalham</b>.'},
+    {k:['balanco'],r:APP==='setores'?'📦 <b>Domingo de balanço:</b> acontece em janeiro, março, junho e setembro. Escolha o domingo em <b>⚙️ Configurações → 📦 Domingos de balanço</b>. Em <b>Domingos</b>, marque quem trabalha no balanço: ninguém entra automaticamente.':'📦 <b>Domingo de balanço:</b> acontece em janeiro, março, junho e setembro. Escolha o domingo em <b>📅 Mês e opções → Mais opções → 📦 Domingos de balanço</b>. No balanço, <b>todos trabalham</b>.'},
     {k:['passo','passos','comecar','como usar','como faco','como montar','montar a escala','fazer a escala','ordem'],r:`🧭 <b>Passo a passo:</b> ${AP.passos}. Em cada passo, siga a caixa azul do topo. No fim, toque em <b>Gerar</b>, confira e guarde o histórico do mês.`},
     {k:['gerar','gera','gerei'],r:'▶️ <b>Gerar a escala:</b> vá ao passo <b>5 Gerar</b> e toque em <b>Gerar</b>. Se faltar alguma coisa, o app avisa o que é e onde arrumar. Pergunte aqui “<i>o que falta?</i>” para eu conferir.'},
     {k:['a mao','manual','automatico','mista','misto','modo','modos'],r:`🧩 <b>Jeitos de montar os domingos</b> (passo 3 Domingos): <b>Automático</b> — o app escolhe quem trabalha; <b>À mão</b> — você escolhe todo mundo; <b>${APP==='setores'?'Mista':'Misto'}</b> — você escolhe alguns e o app completa. Na escala à mão, a <b>💡 Sugestão</b> mostra quem pode entrar.`},
@@ -15365,7 +15484,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       {k:['aprendiz','jovem aprendiz','jovens'],r:'🎓 <b>Jovem aprendiz</b> não trabalha domingo. Eles têm o cartão próprio <b>🎓 Jovem Aprendiz</b> na tela inicial.'},
       {k:['cartaz*'],r:'🪧 <b>Cartazista</b> não trabalha domingo.'},
       {k:['promotor','promotores','promotora'],r:'🛒 <b>Promotor:</b> 1 por domingo, seguindo o 2×1 dos domingos e o 5×2 da semana. Para escalar 2 num domingo, use o modo <b>Por cargo</b>.'},
-      {k:['lideranca','lider','lideres','encarregado','subencarregado','quem lidera'],r:'⭐ <b>Liderança:</b> no passo <b>3 Domingos</b>, quadro <b>③ Quem lidera</b>. Dá para escolher uma, várias ou por turno (abertura e fechamento). O botão <b>🤖 Sugerir liderança</b> escolhe em blocos de 2 domingos, sem 3 seguidos.'},
+      {k:['lideranca','lider','lideres','encarregado','subencarregado','quem lidera'],r:'⭐ <b>Liderança:</b> no passo <b>Domingos</b>, na mesma seleção da equipe. No modo automático, o Gabriel reveza os nomes, sem perder a cobertura.'},
       {k:['emprest*','ep'],r:'🔁 <b>Emprestado (EP):</b> no ✏️ Editar equipe, marque a situação EP e escolha o <b>setor de destino</b>. A pessoa continua cadastrada no setor de origem e aparece para trabalhar no setor de destino.'},
       {k:['por cargo','quantos de cada','grupo','grupos','por grupos'],r:'👥 <b>Quantos trabalham por domingo</b> (passo 3): <b>Por cargo</b> — você escolhe quantos de cada função e de liderança; <b>Por grupos</b> — só para setor com 6 ou mais pessoas que trabalham domingo.'},
       {k:['operadora','operadoras','caixa','intermediaria'],r:'🧾 <b>Frente de Loja:</b> no “Por cargo”, a 💡 Sugestão divide as operadoras em 3 horários iguais: <b>abertura, intermediária (10h) e fechamento</b>.'},
@@ -15408,7 +15527,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const P=pessoas(q), Ds=domingos(q), mesNome=`${MES[mes()]} de ${ano()}`;
     /* o que falta */
     if(tem(q,'falta','faltando','pendente*','pronta','pronto','posso gerar','esta certo','ta certo','erro','erros','problema*')&&!P.length){
-      const f=AP.falta(); if(f===null) return `No modo <b>Automático</b>, o app monta os domingos quando você toca em <b>Gerar</b> (passo 5). Antes, confira a equipe, o mês passado${APP==='setores'?' e a liderança (③ Quem lidera)':''}.`;
+      const f=AP.falta(); if(f===null) return `No modo <b>Automático</b>, o app monta os domingos quando você toca em <b>Gerar</b> (passo 5). Antes, confira a equipe, o mês passado${APP==='setores'?' e os cargos na seleção do domingo':''}.`;
       if(!f.length) return '✅ Não falta nada na escala dos domingos. Pode ir para os feriados e depois <b>Gerar</b>.';
       return `🛠️ <b>${es(($i('setorSelecionado')?.value||'Setor')+' · '+mesNome)}</b>: falta${f.length>1?'m':''} <b>${f.length}</b> coisa(s):<ul>${f.slice(0,5).map(x=>'<li>'+es(x)+'</li>').join('')}</ul>${f.length>5?`…e mais ${f.length-5}. `:''}Ajuste no passo <b>3 Domingos</b>.`; }
     /* por que não pode */
@@ -15636,7 +15755,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   { const orig=window.atribuirHorariosAutomaticosDomingo; if(typeof orig==='function') window.atribuirHorariosAutomaticosDomingo=function(d,indices,isBalanco){ const r=orig.apply(this,arguments);
       try{ if(!isBalanco&&porCargo()){ const ofi=listaHorariosDomingoParaData(d); const g=(window.horariosGeradosDomingo[String(d)]=window.horariosGeradosDomingo[String(d)]||{});
         Object.keys(H()).forEach(k=>{ const s=slots(k).filter(h=>ofi.some(o=>o[0]===h)); if(!s.length) return;
-          const ps=[...new Set((indices||[]).map(Number))].filter(i=>equipe[i]&&!ehLiderancaDomingo(equipe[i])&&chaveFuncaoDistribuicao(i)===k&&!horarioManualSelecionado(d,i))
+          const ps=[...new Set((indices||[]).map(Number))].filter(i=>equipe[i]&&chaveFuncaoDistribuicao(i)===k&&!horarioManualSelecionado(d,i))
             .sort((a,b)=>(horarioHabitualInicio(a)??999)-(horarioHabitualInicio(b)??999)||a-b);
           ps.slice(0,s.length).forEach((i,j)=>{ const x=ofi.find(o=>o[0]===s[j]); g[String(i)]=`${x[0]}-${x[1]}`; }); }); } }catch(e){ console.warn('[V267]',e); }
       return r; }; }
@@ -15683,18 +15802,18 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const ativos=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
     const sel=normalizarSelecoesDomingais(doms,ativos), alvo=alvoCoberturaAtual(), folga=window.v258Folga?.()||0;
     const pm=new Date(ano,mes,1); pm.setDate(0); const ult=domingosDoMes(pm.getFullYear(),pm.getMonth()).slice(-1)[0];
-    const trab=(i,j)=>{ if(j>=0){ const d=doms[j]; return d===bal?true:(sel[d]||[]).includes(i); } const h=historicoManual(i)||{}; return j===-1?!!h.ultimo:!!h.penultimo; };
+    const trab=(i,j)=>{ if(j>=0){ const d=doms[j]; return (sel[d]||[]).includes(i); } const h=historicoManual(i)||{}; return j===-1?!!h.ultimo:!!h.penultimo; };
     const out=[];
     doms.forEach((d,j)=>{
       if(d===bal||(j>0&&doms[j-1]===bal)) return;
-      const ops=(selecaoManualDomingo[String(d)]||[]).map(Number).filter(i=>ativos.includes(i)&&!ehLiderancaDomingo(equipe[i]));
+      const ops=(selecaoManualDomingo[String(d)]||[]).map(Number).filter(i=>ativos.includes(i));
       if(!diaMao(d)) return;   // montado pelas sugestões do app: não pergunta
       if(!(alvo>0&&ops.length>=Math.max(1,alvo-folga))) return;   // domingo ainda incompleto: o app espera
-      const temLid=lideresSelecionadosDomingo(d).length>0;
+
       const de=j===0?(ult?dd(ult,pm.getMonth()):'mês passado'):dd(doms[j-1]);
       ativos.forEach(i=>{ const f=equipe[i];
         if((sel[d]||[]).includes(i)||Number(f.folgaFixa)===0) return;
-        if(ehLiderancaDomingo(f)&&!temLid) return;
+
         if(!(trab(i,j-1)&&!trab(i,j-2))) return;
         out.push({d,i,key:d+'|'+chaveP(f),de,dl:dd(d),nome:f.nome});
       });
@@ -15995,7 +16114,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function nomesLista(ids,max){ max=max||15; const n=ids.map(i=>`<b>${es(I.curto(i))}</b>`); return n.length>max?n.slice(0,max).join(', ')+` e mais ${n.length-max}`:I.lista(n); }
   function quemEscala(d){
     const b=I.bal();
-    if(d===b&&typeof vaiTrabalharNoBalanco==='function'){ const l=equipe.map((f,i)=>i).filter(i=>seguro(()=>vaiTrabalharNoBalanco(i))); return {l,f:'domingo de balanço: todos os aptos trabalham',aberto:false}; }
+    if(d===b&&typeof vaiTrabalharNoBalanco==='function'){ const l=equipe.map((f,i)=>i).filter(i=>seguro(()=>vaiTrabalharNoBalanco(i))); return {l,f:'domingo de balanço: seleção feita pelo usuário',aberto:false}; }
     const r=AP.quem(d)||{l:[],f:''}; return {l:(r.l||[]).map(Number).filter(i=>equipe[i]),f:String(r.f||''),aberto:!!r.aberto};
   }
   /* tipo: 'escalados' (planejado) | 'trabalhou' (presença efetiva) | 'folgou' */
@@ -17309,7 +17428,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   const fechar=()=>{ document.getElementById('v280LiderAlt')?.remove(); };
   const voltarParaLideranca=()=>{
     try{ window.v45GotoStep?.(3,false); }catch(e){}
-    setTimeout(()=>document.getElementById('liderancaDomingoLista')?.scrollIntoView({behavior:'smooth',block:'center'}),80);
+    setTimeout(()=>document.getElementById('modoGeracao')?.scrollIntoView({behavior:'smooth',block:'center'}),80);
   };
   function mostrarResultado(ds){
     const v=$('validacao'); if(!v||!ds.length)return;
@@ -17379,10 +17498,10 @@ function domingosQuantidadeForaDoSugerido(){
     const out=[];
     doms.forEach(d=>{
       if(d===bal) return;
-      const arr=sel[d]||[], lid=lideresSelecionadosDomingo(d).length;
+      const arr=sel[d]||[];
       const vizinhoBal=bal && Math.abs(doms.indexOf(d)-doms.indexOf(bal))===1;   // perto do balanço pode faltar gente (3 domingos seguidos)
-      const fora = vizinhoBal ? (arr.length<1 || arr.length>(alvo+lid)) : (arr.length>(alvo+lid) || arr.length<(alvo-folga258+lid));
-      if(fora) out.push({d, op:arr.length-lid, sugerido:alvo, aMais:(arr.length-lid)>alvo});
+      const fora = vizinhoBal ? (arr.length<1 || arr.length>alvo) : (arr.length>alvo || arr.length<(alvo-folga258));
+      if(fora) out.push({d, op:arr.length, sugerido:alvo, aMais:arr.length>alvo});
     });
     return out;
   }catch(e){ return []; }
@@ -17395,7 +17514,7 @@ function domingosQuantidadeForaDoSugerido(){
     const v=$('validacao'); if(!v) return false;
     const fora=domingosQuantidadeForaDoSugerido();
     if(!fora.length) return false;
-    const lista=fora.map(x=>`<b>${esc(formatarDataDomingo(x.d))}</b> (${x.op} operacional${x.op===1?'':'is'}, sugerido ${x.sugerido}${x.aMais?' — a mais':(x.op<x.sugerido?' — a menos':'')})`).join(', ');
+    const lista=fora.map(x=>`<b>${esc(formatarDataDomingo(x.d))}</b> (${x.op} pessoa${x.op===1?'':'s'}, sugerido ${x.sugerido}${x.aMais?' — a mais':(x.op<x.sugerido?' — a menos':'')})`).join(', ');
     const box=document.createElement('div'); box.id='v329QtdAviso'; box.className='ok';
     box.innerHTML=`<p>⚖️ <b>Domingo(s) com quantidade diferente do sugerido, com sua concordância:</b> ${lista}. No modo Manual quem decide a quantidade é a gerência; a escala foi gerada assim mesmo.</p>`;
     (document.getElementById('v280LiderAlt')||v).insertAdjacentElement('afterend',box);
@@ -17429,9 +17548,13 @@ function domingosQuantidadeForaDoSugerido(){
       const doms=domingosDoMes(ano,mes), domDate=d=>new Date(ano,mes,d);
       const sel={}, hor={}, lid={};
       doms.forEach(d=>{
-        if(Number(d)===Number(bal)) return;   // o balanço é sempre automático
+        if(Number(d)===Number(bal)){
+          sel[String(d)]=(selecaoManualDomingo[d]||[]).slice();
+          if(horariosManuaisDomingo[d])hor[String(d)]={...horariosManuaisDomingo[d]};
+          return;
+        }
         const workers=[...new Set((trabalhoDomingo[String(d)]||trabalhoDomingo[d]||[]).map(Number))].filter(i=>equipe[i]&&!foraDom(equipe[i]));
-        sel[String(d)]=workers.filter(i=>!ehLiderancaDomingo(equipe[i]));
+        sel[String(d)]=workers;
         workers.forEach(i=>{ let h=''; try{ const ger=String(horarioDomingoSelecionado(d,i)||''), ini=ger.split('-')[0].trim(), lista=listaHorariosDomingoParaData(d)||[]; h=lista.some(x=>x[0]===ini)?ini:((lista[0]||[])[0]||''); }catch(e){} if(h){ hor[String(d)]=hor[String(d)]||{}; hor[String(d)][String(i)]=h; } });   // V333: grava o INÍCIO (o manual valida pelo começo; o gerado vem como faixa "06:00-14:40")
         const lideres=workers.filter(i=>ehLiderancaDomingo(equipe[i]));
         if(lideres.length){
@@ -17455,14 +17578,11 @@ function domingosQuantidadeForaDoSugerido(){
   function toggle(d,i,hEscolhido){   // V337: hEscolhido = horário escolhido na janela "⏰ Que horário…"
     const f=equipe[i]; if(!f || foraDom(f)) return;
     try{ if(typeof estaDeFeriasNaData==='function'){ const _dt=new Date(+$i('ano').value,+$i('mes').value,+d); if(estaDeFeriasNaData(i,_dt)){ window.showToast?.(`${String(f.nome||'').split(' ')[0]} está de férias neste dia — não pode ser escalado.`,'warn',true); return; } } }catch(e){}   // V350: trava de férias no clique manual
-    if(!manual()){ congelarComoManual(); window.showToast?.('✍️ A escala virou “à mão” para você ajustar: copiei o que estava na tela e mudei só este domingo.','info',true); }
     const ano=+$i('ano').value, mes=+$i('mes').value, bal=balancoDoMes(ano,mes);
-    if(Number(d)===Number(bal)){ window.showToast?.('O domingo de balanço é obrigatório para todos — não dá para tirar aqui.','info',true); return; }
+    if(Number(d)===Number(bal)){ window.showToast?.('Para mudar a equipe deste balanço, use a seleção do dia no passo Domingos.','info',true); return; }
+    if(!manual()){ congelarComoManual(); window.showToast?.('✍️ A escala virou “à mão” para você ajustar: copiei o que estava na tela e mudei só este domingo.','info',true); }
     const dkey=String(d), nome=String(f.nome||'').split(' ')[0];
-    if(ehLiderancaDomingo(f)){
-      if(lideresSelecionadosDomingo(d).includes(i)){ removerLider(d,i); window.showToast?.(`${nome} saiu da liderança do domingo ${pad(d)}. Toque em 🚀 Gerar escala para refazer.`,'ok',true); }
-      else { window.showToast?.('Para COLOCAR uma liderança e escolher a folga (DSR), use o passo 3 (Domingos).','info',true); return; }
-    } else {
+    {
       selecaoManualDomingo[dkey]=selecaoManualDomingo[dkey]||[];
       const arr=new Set(selecaoManualDomingo[dkey].map(Number));
       const trab=arr.has(i)||(trabalhoDomingo[d]||[]).map(Number).includes(i);
@@ -17471,7 +17591,7 @@ function domingosQuantidadeForaDoSugerido(){
       selecaoManualDomingo[dkey]=[...arr];
     }
     // reflete na prévia (quando já gerou, a tabela lê trabalhoDomingo) e marca que precisa gerar de novo
-    try{ const ops=(selecaoManualDomingo[dkey]||[]).map(Number); trabalhoDomingo[d]=[...new Set([...ops,...lideresSelecionadosDomingo(d)])]; }catch(e){}
+    try{ const ops=(selecaoManualDomingo[dkey]||[]).map(Number); trabalhoDomingo[d]=[...new Set(ops)]; }catch(e){}
     try{ ultimaEscala=null; }catch(e){}
     try{ if($i('statusBadge')) $i('statusBadge').textContent='Revisar escala'; }catch(e){}
     try{ renderSelecaoDomingosGeracao?.(); }catch(e){}
@@ -17616,7 +17736,7 @@ function domingosQuantidadeForaDoSugerido(){
   const normalizar=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
   const perguntaDaRegra=q=>/\blideranc(?:a|as)\b|\blider\b|\bencarregad\w*\b|\bsubencarregad\w*\b/.test(q)
     && /\b(obrigator\w*|precis\w*|exig\w*|faltar\w*|ausent\w*|sem\b|como funciona|regra|opcional)\b/.test(q);
-  const resposta='⭐ <b>A liderança do domingo é opcional.</b> A escala pode ser gerada mesmo sem Encarregado, Subencarregado ou Líder. Depois de gerar, aparece um aviso amarelo: toque em <b>✅ Sim, concordo</b> para registrar a decisão ou em <b>↩ Voltar e escolher liderança</b> para ajustar o passo 3 — Domingos, quadro ③ Quem lidera.';
+  const resposta='⭐ <b>A liderança do domingo é opcional.</b> A escala pode ser gerada mesmo sem Encarregado, Subencarregado ou Líder. Depois de gerar, aparece um aviso amarelo: toque em <b>✅ Sim, concordo</b> para registrar a decisão ou em <b>↩ Voltar e escolher liderança</b> para conferir o passo Domingos e a seleção da equipe.';
   chat.responder=function(texto){
     try{
       const app=String(chat.interno?.APP||'').toLowerCase(), q=normalizar(texto);
@@ -18174,7 +18294,7 @@ function domingosQuantidadeForaDoSugerido(){
   }
   // Segunda passada: corrige concentração criada pelo planejamento pessoa a pessoa.
   // Só move uma folga automática se a semana e a fronteira continuarem válidas.
-  function redistribuirTurnos(pessoas,semanas,designadas,carga){
+  function redistribuirTurnos(pessoas,semanas,designadas,carga,travadas={}){
     const peso=d=>{
       const f=d.folgas,t=d.total,n=f.ABERTURA+f.FECHAMENTO+f.OUTROS;
       const vazios=['ABERTURA','FECHAMENTO'].filter(k=>t[k]>0&&f[k]>=t[k]).length;
@@ -18192,6 +18312,7 @@ function domingosQuantidadeForaDoSugerido(){
       let moveu=false;
       for(const [idx,p] of Object.entries(pessoas)){
         const i=+idx,f=equipeAtual()[i];
+        if(travadas[i])continue;
         if(String(f?.situacao||'A').toUpperCase()!=='A')continue;
         for(const w of p.semanas){
           const sem=semanas.find(xs=>dataKey(xs[0])===w.inicio);
@@ -18370,15 +18491,19 @@ function domingosQuantidadeForaDoSugerido(){
     for(const x of esperadas)validas.set(x.i,x);
     return validas;
   }
-  function construir(){
+  function construir(opcoes={}){
     const cctMensal=false; // V367: monte primeiro o 5×2 para todos; só depois considere uma exceção individual.
     memoDescanso=new Map();
     const semanas=semanasDoMes(),pessoas={},designadas={},erros=[],carga=cargaRestosBase(semanas); // V303
-    equipeAtual().forEach((f,i)=>{
-      const chave=funcionarioChave(f,i),pessoaDesignadas=new Set(),semanasPessoa=[];
+    const eq=equipeAtual(), ordem=eq.map((_,i)=>i);
+    if(opcoes.ordem===1)ordem.reverse();
+    if(opcoes.ordem===2)ordem.sort((a,b)=>turnoDaFolga(eq[a]).localeCompare(turnoDaFolga(eq[b]))||b-a);
+    if(opcoes.ordem===3)ordem.sort((a,b)=>turnoDaFolga(eq[b]).localeCompare(turnoDaFolga(eq[a]))||a-b);
+    ordem.forEach(i=>{
+      const f=eq[i],chave=funcionarioChave(f,i),pessoaDesignadas=new Set(),semanasPessoa=[];
       semanas.forEach(sem=>{
         if(!semanaTem5x2(sem))return;
-        const inicio=dataKey(sem[0]),salvas=semanaSalva(chave,inicio);
+        const inicio=dataKey(sem[0]),salvas=opcoes.travadas?.[i]?.semanas?.find(w=>w.inicio===inicio)?.folgas??semanaSalva(chave,inicio);
         let selecionadas=new Set(salvas.filter(s=>dataDe(s)&&dataGerenciada(dataDe(s))&&dataDe(s).getDay()!==0&&!feriadoTrabalhado(i,dataDe(s))&&sem.some(d=>dataKey(d)===s)));
         const alvo=cctMensal?(selecionadas.size?selecionadas.size:1):alvoSemana(i,sem,false); // V303: domingo de folga já é 1 dos 2 descansos
         const faltouFixa=sem.some(dt=>dt.getDay()!==0&&folgaDuplaNaData(f,dt)&&!feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!selecionadas.has(dataKey(dt)));
@@ -18408,7 +18533,7 @@ function domingosQuantidadeForaDoSugerido(){
       });
       pessoas[String(i)]={chave,nome:String(f?.nome||''),matricula:String(f?.matricula||''),folgaFixa:f?.folgaPendente||f?.folgaFixa==null||f.folgaFixa===''?null:Number(f.folgaFixa),folgas:Array.from(pessoaDesignadas).sort(),semanas:semanasPessoa};
     });
-    redistribuirTurnos(pessoas,semanas,designadas,carga);
+    redistribuirTurnos(pessoas,semanas,designadas,carga,opcoes.travadas);
     const equilibrioTurnos=Object.fromEntries(Object.entries(carga).filter(([k])=>{const d=dataDe(k);return d&&d.getDay()!==0&&dataGerenciada(d); }));
     const plano={schema:2,equilibrioTurnos,regime:'5x2',corte5x2:CORTE,periodo:periodoChave(),domingoPolicy:SETORES?'existente':'2x1',cctMensal:!!cctMensal,pessoas,designadas,semanas:semanas.map(sem=>({inicio:dataKey(sem[0]),fim:dataKey(sem[6]),regime:semanaTem5x2(sem)?'5x2':'6x1'})),erros};
     memoDescanso=null;plano.parametros=copia(REGIMES);plano.adicionadas=copia(designadas);
@@ -18508,6 +18633,16 @@ function domingosQuantidadeForaDoSugerido(){
     }catch(e){console.warn('[5×2] histórico',e);}
     renderStatus();return true;
   }
+  function restaurarValidacaoLocal(projeto){
+    limpar();
+    const saved=projeto?.resultado?.motor5x2||projeto?.resultado?.estadoFinalMes?.motor5x2;
+    const pessoas=equipeAtual();
+    // Não usa plano de outro mês, de uma equipe diferente ou de uma edição ainda não validada.
+    if(projeto?.config?.motor5x2?.geracaoPendente||!saved?.auditoria?.ok||saved.periodo!==periodoChave()||
+       !pessoas.length||Object.keys(saved.pessoas||{}).length!==pessoas.length||
+       pessoas.some((f,i)=>saved.pessoas?.[String(i)]?.chave!==funcionarioChave(f,i)))return false;
+    return aplicar(saved); // repete a auditoria completa no contexto atual, preservando todas as folgas
+  }
   function limpar(){if(planoAtual)window.v388PreviaPlanoVersao=(window.v388PreviaPlanoVersao||0)+1;planoAtual=null;ultimaAuditoria=null;geracaoPendente=false;renderStatus();}
   function invalidar(){if(planoAtual)window.v388PreviaPlanoVersao=(window.v388PreviaPlanoVersao||0)+1;planoAtual=null;ultimaAuditoria=null;geracaoPendente=true;try{if(typeof estadoFinalMes!=='undefined'&&estadoFinalMes){delete estadoFinalMes.motor5x2;delete estadoFinalMes.motorPolicy;delete estadoFinalMes.engineSegments;}}catch(e){}renderStatus();}
   function renderStatus(extra){
@@ -18548,10 +18683,52 @@ function domingosQuantidadeForaDoSugerido(){
     const cbM=document.getElementById(PREFIX+'FolgaMoavi');if(cbM){cbM.checked=!!cfg.folgaMoavi;cbM.onchange=()=>{cfg.folgaMoavi=!!cbM.checked;salvarCfg();invalidar();window.showToast?.(cfg.folgaMoavi?'Distribuição automática ligada. Gere a escala de novo.':'Distribuição automática desligada. Gere a escala de novo.','info',true);};}
     if(extra){let p=document.getElementById(PREFIX+'Motor5x2Extra');if(!p){p=document.createElement('div');p.id=PREFIX+'Motor5x2Extra';box.appendChild(p);}p.innerHTML=extra;}
   }
+  // A otimização usa os mesmos limites e mantém a escala atual se não houver melhora real.
+  function otimizarFolgas(){
+    const m=dataHojeMes(), atual=planoAtual;
+    if(!atual?.auditoria?.ok||!m||!ultimaEscala||ultimaEscala.ano!==m.ano||
+      ultimaEscala.mes!==m.mes||norm(ultimaEscala.setor)!==norm($('setorSelecionado')?.value||'')||
+      atual.periodo!==periodoChave())return {mensagem:'Gere uma escala válida antes de otimizar.'};
+    const eq=equipeAtual(),travadas={};
+    if(eq.length!==Object.keys(atual.pessoas).length||eq.some((f,i)=>atual.pessoas[i]?.chave!==funcionarioChave(f,i)))
+      return {mensagem:'A equipe mudou. Gere a escala novamente antes de otimizar.'};
+    eq.forEach((f,i)=>{
+      const fixou=!(f.folgaPendente||f.folgaFixa==null||f.folgaFixa==='')||diaFolgaExtra(f.folgaFixaExtra)!==null;
+      if(fixou||String(f.situacao||'A').toUpperCase()!=='A')travadas[i]=atual.pessoas[i];
+    });
+    if(Object.keys(travadas).length===eq.length)return {mensagem:'Não há pessoas ativas sem folga fixa neste setor.'};
+    const custo=p=>Object.entries(p.equilibrioTurnos||{}).reduce((acc,[k,d])=>{
+      const dt=dataDe(k);if(dt.getMonth()!==m.mes||dt.getFullYear()!==m.ano)return acc;
+      const f=d.folgas,t=d.total,folgas=f.ABERTURA+f.FECHAMENTO+f.OUTROS;
+      const vazios=['ABERTURA','FECHAMENTO'].filter(x=>t[x]>0&&f[x]>=t[x]).length+Object.values(d.postos||{}).filter(x=>x.total>0&&x.folgas>=x.total).length;
+      const horarios=Object.values(d.postos||{}).reduce((n,x)=>n+(x.faixa?excessoHorario(x):0),0);
+      return [acc[0]+vazios,acc[1]+horarios,acc[2]+folgas*folgas,acc[3]+Math.abs(f.ABERTURA-f.FECHAMENTO)];
+    },[0,0,0,0]);
+    const melhorQue=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false;};
+    let melhor=atual, nota=custo(atual);
+    for(const ordem of [1,2,3]){
+      const p=construir({ordem,travadas});
+      if(!p?.auditoria?.ok||JSON.stringify(p.compensacoes6x3||[])!==JSON.stringify(atual.compensacoes6x3||[])||
+        Object.entries(travadas).some(([i,f])=>JSON.stringify(f.folgas)!==JSON.stringify(p.pessoas[i]?.folgas))||
+        eq.some((_,i)=>p.pessoas[i].semanas.some((w,j)=>w.folgas.length!==atual.pessoas[i].semanas[j]?.folgas.length)))continue;
+      const n=custo(p);if(melhorQue(n,nota)){melhor=p;nota=n;}
+    }
+    if(melhor===atual)return {mensagem:'Não encontrei uma distribuição melhor sem mexer nas folgas fixas ou nas regras da escala.'};
+    if(!aplicar(melhor)){aplicar(atual);return {mensagem:'A alternativa não passou na conferência. Mantive a escala original.'};}
+    renderTabela(m.mes,m.ano,ultimaEscala.bal);
+    try{renderPreviaFolgasFeriado(true);}catch(e){}
+    window.v45Persist?.(true);
+    return {alterou:true,mensagem:'Folgas automáticas redistribuídas. Confira a cobertura na tabela.'};
+  }
+  document.getElementById('btnOtimizarFolgas')?.addEventListener('click',()=>{
+    const aviso=$('otimizarFolgasAviso'),btn=$('btnOtimizarFolgas');
+    btn.disabled=true;aviso.textContent='Gabriel está comparando distribuições…';
+    setTimeout(()=>{try{aviso.textContent=otimizarFolgas().mensagem;}catch(e){console.error('[Otimizar folgas]',e);aviso.textContent='Não consegui otimizar. Confira a escala atual.';}finally{btn.disabled=false;}},0);
+  });
   const api={
     estado:()=>({v:3,cctMensal:!!confirmacao6x3(),confirmacao6x3:copia(confirmacao6x3()),folgaMoavi:!!cfg.folgaMoavi,plano:copia(planoAtual),auditoria:copia(planoAtual?.auditoria||ultimaAuditoria),corte5x2:CORTE,domingoPolicy:SETORES?'existente':'2x1',geracaoPendente:!!geracaoPendente}),
     configurar:o=>{if(o&&typeof o==='object'){if('cctMensal' in o)definir6x3(o.cctMensal===true);if('folgaMoavi' in o)cfg.folgaMoavi=o.folgaMoavi===true;salvarCfg();invalidar();renderStatus();}return api.estado();},
-    construir,aplicar,auditar,limiteDias:d=>{const dt=dataDe(d);return parametros(dt?baseRegime(d):(mesInteiro5x2()?'5x2':'6x1')).maxSeguidos;},parametros:r=>Object.assign({},parametros(r)),regimes:()=>copia(REGIMES),alvoSemana:(i,inicio)=>{const sem=semanasDoMes().find(w=>dataKey(w[0])===inicio);return sem?alvoSemana(i,sem,false):null;},mesTem5x2,folgas:i=>copia(planoAtual?.pessoas?.[String(i)]?.folgas||[]),plano:()=>copia(planoAtual),render:renderStatus
+    construir,aplicar,auditar,restaurarValidacaoLocal,limiteDias:d=>{const dt=dataDe(d);return parametros(dt?baseRegime(d):(mesInteiro5x2()?'5x2':'6x1')).maxSeguidos;},parametros:r=>Object.assign({},parametros(r)),regimes:()=>copia(REGIMES),alvoSemana:(i,inicio)=>{const sem=semanasDoMes().find(w=>dataKey(w[0])===inicio);return sem?alvoSemana(i,sem,false):null;},mesTem5x2,folgas:i=>copia(planoAtual?.pessoas?.[String(i)]?.folgas||[]),plano:()=>copia(planoAtual),render:renderStatus
   };
   planoAtual=null;
   window[PREFIX+'Motor5x2']=api;window.motor5x2=api;window['v290Motor5x2']=api;if(window.escalaMotor)window.escalaMotor.motor5x2=api;
@@ -18901,7 +19078,7 @@ window.v322ModeloEscala={
   let pend=null;
   // Só pergunta quando o toque vai COLOCAR um operacional (o resto a V330 resolve sozinha).
   function vaiColocar(d,i){
-    const f=equipe[i]; if(!f || foraDom(f) || ehLiderancaDomingo(f)) return false;
+    const f=equipe[i]; if(!f || foraDom(f)) return false;
     try{ if(Number(d)===Number(balancoDoMes(+$i('ano').value,+$i('mes').value))) return false; }catch(e){ return false; }
     const sel=manual()?(selecaoManualDomingo?.[String(d)]||[]).map(Number):[];
     const trab=sel.includes(i)||(trabalhoDomingo[d]||trabalhoDomingo[String(d)]||[]).map(Number).includes(i);
@@ -18960,7 +19137,7 @@ window.v341Regime=(function(){
   const salvar=()=>{ try{ localStorage.setItem(LS,JSON.stringify(st)); }catch(e){} };
   const modo=()=>st.modo, qtd2x2=()=>st.qtd;
   function operacionais(){
-    try{ return (window.equipe||[]).map((f,i)=>i).filter(i=>{ const f=equipe[i]; return f && !foraDom(f) && !ehLiderancaDomingo(f); }); }catch(e){ return []; }
+    try{ return (window.equipe||[]).map((f,i)=>i).filter(i=>{ const f=equipe[i]; return f && !foraDom(f); }); }catch(e){ return []; }
   }
   // quem fica no 2×2: no Misto divide pelos cargos (round-robin), ordem estável por matrícula
   function set2x2(){
@@ -19581,7 +19758,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     usarFilialLocalFPRE(filial);
     ST.importacao={filial,matriculas};jset(LSK_IMPORT,ST.importacao);
   }
-  async function liberarSalvamentoFPRE(origem,criar=true){
+  async function liberarSalvamentoFPRE(origem,criar=true,aoDivergir){
     if(!origem||ST.importacao!==origem)return false;
     const filial=origem.filial;
     // V375: código só quando não há sessão ativa para a filial.
@@ -19602,6 +19779,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(r?.status==='base-existente')r=await validarFPRE(filial,origem.matriculas);
     if(ST.importacao!==origem)return false;
     if(r?.status!=='valido'){
+      if(r?.status==='revisao-necessaria'&&typeof aoDivergir==='function'){aoDivergir();return false;}
       toast(r?.status==='filial-invalida'?'As matrículas não correspondem à filial '+filial+'.':
         r?.status==='revisao-necessaria'?'Há matrículas a conferir nesta filial. Fale com o RH.':
         'Não consegui liberar a nuvem para a filial '+filial+'.','warn');
@@ -19641,6 +19819,22 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     }catch(e){return {status:'indisponivel'};}
   }
 
+  async function salvarPendenciaFPRE(origem,payload){
+    if(!origem||origem!==ST.importacao||!navigator.onLine)return null;
+    const c=await carregarSupa();
+    if(origem!==ST.importacao)return null;
+    const {data,error}=await c.rpc('salvar_pendencia_setores',{p_filial:origem.filial,p_matriculas:origem.matriculas,p_payload:payload,p_confirmado:true});
+    return !error&&data?.status==='pendente'&&data.id ? data.id : null;
+  }
+  async function lerPendenciasFPRE(origem,id=null){
+    if(!origem||origem!==ST.importacao||!navigator.onLine)throw new Error('Confira a planilha e a conexão.');
+    const c=await carregarSupa();
+    if(origem!==ST.importacao)throw new Error('A planilha mudou.');
+    const {data,error}=await c.rpc('abrir_pendencias_setores',{p_filial:origem.filial,p_matriculas:origem.matriculas,p_id:id});
+    if(error||origem!==ST.importacao||data?.status!=='ok')throw new Error('Confira o código e a FPRE815 usada no envio.');
+    return id?data.payload:data.itens;
+  }
+
   // ---- fila offline: chave local = app|setor|ano-mes (sem loja, p/ gravar antes do login) ----
   function filaLer(){ return jget(LSK_FILA) || {}; }
   function filaGravar(o){ if(!jset(LSK_FILA,o))throw new Error('fila indisponível'); atualizarBadge(); }
@@ -19651,9 +19845,8 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   function toast(msg, tipo){ try{ (window.showToast||function(){})(msg, tipo||'ok', true); }catch(e){} }
 
   // ---- gravar: o app chama isto no "Guardar histórico do mês", com o payload exato ----
-  function capturar(item){
-    try{
-      if(!item || !item.payload || !item.ano || !item.mes) return;
+  function prepararEnvio(item){
+      if(!item || !item.payload || !item.ano || !item.mes) return null;
       var setor = item.setor ? String(item.setor) : '';
       const fpre=ST.fpre;
       if(item.payload?.system==='SETORES'){
@@ -19664,10 +19857,42 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
         if(!pessoas.length||pessoas.some(p=>!permitidas.has(norm(p.matricula))))return false;
       }
       var localKey = APP + '|' + (fpre?fpre.loja+'|':'') + setor + '|' + item.ano + '-' + item.mes;
-      filaAdd({ localKey:localKey, setor:(setor||null), ano:Number(item.ano), mes:Number(item.mes),
-                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:Date.now(), loja:fpre?.loja, usuario:fpre?.usuario });
-      flush({ silencioso:true }); return true;                 // tenta já, se der (logado + online)
+      return { localKey:localKey, setor:(setor||null), ano:Number(item.ano), mes:Number(item.mes),
+                payload:item.payload, versao:(item.versao||null), device:deviceId(), at:Date.now(), loja:fpre?.loja, usuario:fpre?.usuario };
+  }
+  function capturar(item){
+    try{
+      const it=prepararEnvio(item);
+      if(!it)return it;
+      filaAdd(it);
+      flush({ silencioso:true }); return true;
     }catch(e){}
+  }
+  async function salvarOnlineFPRE(item,continua){
+    const fpre=ST.fpre;
+    if(!fpre||!navigator.onLine||!continua())return 'nao-confirmado';
+    const it=prepararEnvio(item);
+    if(!it)return it===false?'matriculas':'nao-confirmado';
+    try{ filaAdd(it); }
+    catch(e){
+      return serializarEnvio(async()=>{
+        try{
+          if(ST.fpre!==fpre||!navigator.onLine||!continua())return 'nao-confirmado';
+          const c=await carregarSupa(), u=await c.auth.getUser();
+          if(u?.data?.user?.id!==fpre.usuario||ST.fpre!==fpre||!continua())return 'nao-confirmado';
+          // Uma fila antiga do mesmo setor/mês pode sobrescrever o envio mais novo.
+          // Sem acesso à fila ou com item nesse endereço, não enviar por fora dela.
+          const fila=JSON.parse(localStorage.getItem(LSK_FILA)||'{}');
+          if(!fila||typeof fila!=='object'||fila[it.localKey])return 'armazenamento';
+          const r=await enviarItem(c,fpre,it);
+          if(r.error||r.data?.id!==it.localKey||!['criado','atualizado','sem-mudanca'].includes(r.data?.status))return 'nao-confirmado';
+          if(ST.fpre===fpre&&continua())window.v217MarcarGuardado?.(it.payload);
+          return 'confirmado';
+        }catch(e){return 'armazenamento';}
+      });
+    }
+    flush({silencioso:true});
+    return 'fila';
   }
 
   // ---- carregar supabase-js sob demanda ----
@@ -19699,10 +19924,19 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   }
 
   // ---- enviar a fila (idempotente no servidor via RPC salvar_escala) ----
-  function flush(opts){
+  function serializarEnvio(executar){
     const anterior=filaEmEnvio||Promise.resolve();
-    const atual=anterior.catch(()=>{}).then(()=>enviarFila(opts));
-    filaEmEnvio=atual; atual.finally(()=>{if(filaEmEnvio===atual)filaEmEnvio=null;}); return atual;
+    const atual=anterior.catch(()=>{}).then(executar);
+    filaEmEnvio=atual;
+    const limpar=()=>{if(filaEmEnvio===atual)filaEmEnvio=null;};
+    atual.then(limpar,limpar);
+    return atual;
+  }
+  function flush(opts){ return serializarEnvio(()=>enviarFila(opts)); }
+  function enviarItem(c,fpre,it){
+    const id=APP+'|'+fpre.loja+'|'+(it.setor||'')+'|'+it.ano+'-'+it.mes;
+    return c.rpc('salvar_escala_setores', {p_id:id,p_loja_id:fpre.loja,p_app:APP,p_setor:it.setor,
+              p_ano:it.ano,p_mes:it.mes,p_payload:it.payload,p_versao:it.versao,p_device:it.device});
   }
   function enviarFila(opts){
     opts = opts || {};
@@ -19717,9 +19951,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
           if(i >= chaves.length){ if(!opts.silencioso) toast('☁️ Histórico sincronizado na nuvem ('+enviados+').'); atualizarBadge(); return { enviados:enviados }; }
           var k = chaves[i++], it = itens[k];
           if(ST.fpre!==fpre)return {enviados:enviados,motivo:'mudou-filial'};
-          var id = APP + '|' + fpre.loja + '|' + (it.setor||'') + '|' + it.ano + '-' + it.mes;
-          return c.rpc('salvar_escala_setores', { p_id:id, p_loja_id:fpre.loja, p_app:APP, p_setor:it.setor,
-                    p_ano:it.ano, p_mes:it.mes, p_payload:it.payload, p_versao:it.versao, p_device:it.device })
+          return enviarItem(c,fpre,it)
             .then(function(r){
               if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
               if(filaLer()[k]?.at===it.at)filaDel(k);
@@ -19877,26 +20109,73 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
       if(resultado?.erro||resultado?.motivo)setErr('Não enviado. Confira a conexão e reimporte a planilha se o código tiver mudado.');
     };
     if(q('syncBaixar'))q('syncBaixar').onclick=async()=>{
-      try{if(!filial){if(!await liberarSalvamentoFPRE(ST.importacao,false))return;abrirModalSync();render();}mostrarLista(await puxar());}catch(e){setErr('Não consegui abrir. Confira o código da filial e a conexão.');}
+      const origem=ST.importacao;
+      let revisao=false;
+      try{
+        let ok=!!ST.fpre;
+        if(!ok)ok=await liberarSalvamentoFPRE(origem,false,()=>{revisao=true;});
+        if(origem!==ST.importacao||!modal?.classList.contains('on')||(!ok&&!revisao))return;
+        render();
+        const confirmados=ok?await puxar():[];
+        let pendentes;
+        try{pendentes=await lerPendenciasFPRE(origem);}
+        catch(e){if(!ok)throw e;setErr('Não consegui conferir as escalas com pendência.');pendentes=[];}
+        if(origem!==ST.importacao||!modal?.classList.contains('on'))return;
+        if(revisao)setErr('Só aparecem pendências salvas com esta FPRE815; o histórico confirmado continua separado.');
+        mostrarLista([...confirmados,...pendentes],origem);
+      }catch(e){setErr('Não consegui abrir. Confira o código e a planilha usados no envio.');}
     };
   }
-  function mostrarLista(rows){
+  function mostrarLista(rows,origem){
     const contexto=ST.fpre;
     var wrap = modal.querySelector('#syncListaWrap'); if(!wrap) return;
     if(!rows.length){ wrap.innerHTML = '<div class="st">Nenhum mês guardado na nuvem ainda.</div>'; return; }
     var html = '<div class="lista">';
     rows.forEach(function(r, i){
-      var rot = (r.setor? esc(r.setor)+' · ':'') + nomeMes(r.mes) + '/' + r.ano;
+      var rot = (r.setor? esc(r.setor)+' · ':'') + nomeMes(r.mes) + '/' + r.ano + (r.pendente?' · Pendente de conferência':'');
       html += '<div class="it"><span>'+rot+'</span><button class="sec" data-ab="'+i+'">Abrir</button></div>';
     });
     html += '</div>';
     wrap.innerHTML = html;
     wrap.querySelectorAll('[data-ab]').forEach(function(b){
-      b.onclick = function(){
-        if(!contexto||ST.fpre!==contexto){setErr('Valide novamente a planilha da filial.');return;}
+      b.onclick = async function(){
         var r = rows[Number(b.getAttribute('data-ab'))];
-        try{ AD.restaurar(r.payload); fechar(); toast('📂 Histórico aberto da nuvem.'); }
-        catch(e){ setErr('Não abriu: '+(e&&e.message||e)); }
+        if(ST.importacao!==origem||(!r.pendente&&(!contexto||ST.fpre!==contexto))){setErr('Valide novamente a planilha da filial.');return;}
+        if(typeof ultimaEscala!=='undefined'&&ultimaEscala&&
+           !window.confirm('Abrir esta escala vai trocar a escala atual nesta aba. Abra em outra aba se precisar manter a atual na tela. Continuar?'))return;
+        const ativo=()=>wrap.isConnected&&modal?.classList.contains('on')&&ST.importacao===origem&&
+          (r.pendente||ST.fpre===contexto);
+        b.disabled=true;
+        b.textContent='Abrindo…';
+        setErr('');
+        let aviso=wrap.querySelector('[data-sync-andamento]');
+        if(!aviso){
+          aviso=document.createElement('div');aviso.className='st';aviso.setAttribute('role','status');
+          aviso.setAttribute('data-sync-andamento','');wrap.prepend(aviso);
+        }
+        aviso.textContent='Carregando '+nomeMes(r.mes)+'/'+r.ano+' da nuvem…';
+        let timer;
+        try{
+          const maximo=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('A nuvem demorou a responder. Clique em Abrir para tentar de novo.')),20000);});
+          const payload=r.pendente?await Promise.race([lerPendenciasFPRE(origem,r.id),maximo]):r.payload;
+          if(!ativo())return;
+          if(!payload)throw new Error('Esta escala não foi encontrada para a planilha da filial.');
+          const salvo=payload.resultado?.ultimaEscala;
+          if(!salvo||!Array.isArray(salvo.doms)||+salvo.mes!==Number(r.mes)-1||+salvo.ano!==+r.ano||
+             +payload.config?.mes!==Number(r.mes)-1||+payload.config?.ano!==+r.ano){
+            throw new Error('Este histórico não contém uma escala completa para o mês indicado.');
+          }
+          // A pendência não leva o histórico de outros meses: não o apaga neste aparelho.
+          const projeto=Object.hasOwn(payload,'historico')?payload:{...payload,historico};
+          AD.restaurar(projeto);
+          fecharHomeSetores();
+          $('v45SummaryCard')?.remove();
+          renderTabela(+salvo.mes,+salvo.ano,salvo.bal);
+          window.v45GotoStep?.(5,false);
+          fechar();
+          toast(r.pendente?'Escala da nuvem aberta com pendência de conferência.':'📂 Histórico aberto da nuvem.');
+        }catch(e){ if(ativo())setErr('Não abriu: '+(e&&e.message||e)); }
+        finally{clearTimeout(timer);aviso.remove();b.textContent='Abrir';b.disabled=false;}
       };
     });
   }
@@ -19930,7 +20209,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(!navigator.onLine||!lsGet('escala-setores-codigo-auth'))return null;
     try{const c=await carregarSupa(),{data}=await c.auth.getSession();return data?.session?.access_token||null;}catch(e){return null;}
   }
-  window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
+  window.escalaSync = { gerarCodigoFilial, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, salvarPendenciaFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, salvarOnlineFPRE, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
   window.escalaSync.tokenGabriel = tokenGabriel;   // V381
   // V383: "Me ensine" — envia a frase (já sem nomes) para gabriel_ensinar. Nunca lança: devolve um texto curto.
@@ -20681,7 +20960,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   }
   async function enviar(m,queria){
     if(m.enviando||m.ensinado) return; m.enviando=true; m.rascunho=queria; I()?.desenhar?.();
-    const d={frase:corta(mascarar(m.p),200),queria:corta(mascarar(queria),200),resposta:corta(mascarar(m.t),300),versao:'V383'};
+    const d={frase:corta(mascarar(m.p),200),queria:corta(mascarar(queria),200),resposta:corta(mascarar(m.t),300),versao:'V406'};
     let r=await chamar(d);
     m.enviando=false;
     if(r==='offline'||r==='erro'){ gravarFila(fila().concat([d])); r='ok'; }   // tenta de novo depois (até 3 vezes se o servidor recusar)

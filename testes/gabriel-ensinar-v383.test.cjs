@@ -108,7 +108,7 @@ test('V383: botão Me ensine — só com código, envia sem nomes, uma vez só, 
     assert.equal((await pedidos()).length,1,'toque duplo envia uma vez só');
     assert.equal(d.frase,'Por que o [pessoa] não pode?');
     assert.equal(d.queria,'queria saber da folga do [pessoa]');
-    assert.equal(d.versao,'V383');
+    assert.equal(d.versao,'V406');   // V406 [Claude]: reaplicado em cima da V405
     assert.ok(d.resposta.length>0&&d.resposta.length<=300&&!/Carlos|<|>/.test(d.resposta),'resposta sem nome e sem HTML: '+d.resposta);
     assert.equal(await botoes.count(),1,'o botão daquela resposta some; o “Obrigado” não ganha botão');
 

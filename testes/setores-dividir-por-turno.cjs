@@ -46,6 +46,7 @@ async function verificar(browser){
       api.liberarSalvamentoFPRE=()=>Promise.resolve(true);
       api.filialFPRE=()=> '05';
       api.capturar=item=>{fila.push(item);return true;};
+      api.salvarOnlineFPRE=async (item,atual)=>{if(!atual())return 'nao-confirmado';fila.push(item);return 'fila';};
       window.__filaTesteDivisao=fila;
       gerarSetoresCore();
       const plano=motor5x2.plano(), lista=d.slice(0,4).map(dia=>{

@@ -21,6 +21,7 @@ const { chromium } = carregarPlaywright();
 const RAIZ = path.resolve(__dirname, '..');
 const DADOS = path.join(__dirname, 'dados');
 const so5x2 = app => /Escala_de_Setores_V(\d+)\.html$/.test(app) && Number(app.match(/V(\d+)\.html$/)[1])>=374;
+const LIDER_NA_EQUIPE = app => /Escala_de_Setores_V(\d+)\.html$/.test(app) && +app.match(/V(\d+)\.html$/)[1] >= 402;
 const COMPLETO = process.argv.includes('--completo');
 // Rápida: novembro–dezembro; completa: julho–dezembro. Mantém a virada de mês.
 const MESES = COMPLETO ? [6, 11] : [10, 11];
@@ -237,12 +238,12 @@ async function testarSetores(browser){
         ok(await btnAceitar.count() > 0, 'V233: lista de candidatos oferece aceite explícito');
         if(await btnAceitar.count()){
           await btnAceitar.click(); await p.waitForTimeout(500);
-          const verifAceite = await p.evaluate(() => {
+          const verifAceite = await p.evaluate(liderNaEquipe => {
             const selecionados=Object.entries(selecaoManualDomingo||{}).flatMap(([d,a])=>(a||[]).map(Number).map(i=>({d,i})));
             return {unicos:selecionados.length===new Set(selecionados.map(x=>x.d+':'+x.i)).size,
-              elegiveis:selecionados.every(({i})=>equipe[i]&&String(equipe[i].situacao||'A').toUpperCase()==='A'&&!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]))};
-          });
-          ok(verifAceite.unicos&&verifAceite.elegiveis, 'V233: aceite mantém matrículas sem duplicidade e só deixa operacionais elegíveis selecionados');
+              elegiveis:selecionados.every(({i})=>equipe[i]&&String(equipe[i].situacao||'A').toUpperCase()==='A'&&!foraDom(equipe[i])&&(liderNaEquipe||!ehLiderancaDomingo(equipe[i])))};
+          }, LIDER_NA_EQUIPE(APP_SETORES));
+          ok(verifAceite.unicos&&verifAceite.elegiveis, 'V233: aceite mantém a seleção sem duplicidade e só inclui pessoas elegíveis');
           const aud234 = await p.evaluate(() => { const r = window.v227Auditar?.(); return r ? r.r.length : -1; });
           ok(aud234 === 0, `V234: depois de aceitar as sugestões a auditoria ao vivo não tem regra quebrada (${aud234})`);
           const semHora = await p.evaluate(() => Object.entries(selecaoManualDomingo||{}).reduce((n,[d,a]) => n + (a||[]).filter(i => !horarioManualValido(Number(d), Number(i))).length, 0));
@@ -337,8 +338,8 @@ async function testarSetores(browser){
     });
     fs.mkdirSync(path.join(__dirname,'screenshots'),{recursive:true});
     await p.locator('#selecaoDomingosManual .dom-card').first().screenshot({path:path.join(__dirname,'screenshots','setores-v230-lista-manual.png')});
-    ok(resultado.vis.ativo && !resultado.vis.af && !resultado.vis.ep && !resultado.vis.lider,
-      `V230: lista manual mantém ativo com folga dominical e oculta AF/EP/liderança (${JSON.stringify(resultado.vis)})`);
+    ok(resultado.vis.ativo && !resultado.vis.af && !resultado.vis.ep && resultado.vis.lider === LIDER_NA_EQUIPE(APP_SETORES),
+      `V230: lista manual mantém ativo com folga dominical, oculta AF/EP e segue a regra de seleção da liderança (${JSON.stringify(resultado.vis)})`);
     await p.evaluate(backup => { equipe.splice(0,equipe.length,...backup); renderSelecaoDomingosGeracao(); }, resultado.backup);
   }
 
@@ -390,7 +391,7 @@ async function testarSetores(browser){
     ok(logo && logo.h / logo.w > 0.6, `logo do Guanabara completo, com a ponta do triângulo (${logo ? logo.w + '×' + logo.h : 'sem logo'})`);   // a imagem antiga era cortada embaixo (420×214)
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 247){   // V247: otimizações têm que dar exatamente o mesmo resultado
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate(liderNaEquipe => {
       const out = { dom: 0, fer: 0, difDom: 0, difFer: 0, copia: true, chave: 0, difChave: 0, pode: 0, difPode: 0 };
       for(let a = 2025; a <= 2030; a++) for(let m = 0; m < 12; m++){
         const x = domingosDoMes(a, m), y = domingosDoMes.__v247orig(a, m); out.dom++; if(JSON.stringify(x) !== JSON.stringify(y)) out.difDom++;
@@ -398,7 +399,7 @@ async function testarSetores(browser){
       }
       { const x = domingosDoMes(2027, 9); x.push(99); const f = feriados(2027, 9); f[31] = 'teste'; if(domingosDoMes(2027, 9).includes(99) || feriados(2027, 9)[31]) out.copia = false; }   // mexer no resultado não estraga a cópia guardada
       const ano = +$('ano').value, mes = +$('mes').value;
-      equipe.forEach((f, i) => { out.chave++; const c = ehLiderancaDomingo(f) ? '' : normalizeStr(f.cargo || '').replace(/\s+/g, ' '); if(chaveFuncaoDistribuicao(i) !== c) out.difChave++; });
+      equipe.forEach((f, i) => { out.chave++; const c = ehLiderancaDomingo(f) ? (liderNaEquipe?'lideranca':'') : normalizeStr(f.cargo || '').replace(/\s+/g, ' '); if(chaveFuncaoDistribuicao(i) !== c) out.difChave++; });
       for(let d = 1; d <= 28; d += 3){ const dt = new Date(ano, mes, d); equipe.forEach((f, i) => { out.pode++;   // regra antiga: já folga no dia → true; senão “limite respeitado” → true
         const ex = folgasDetalhadasNaData(dt, ''), antigo = ex.some(x => x.i === i) ? true : limiteFolgaRespeitadoNaData(i, dt, '');
         if(candidatoPodeReceberDSRPorTurno(i, dt, '') !== antigo) out.difPode++; }); }
@@ -420,9 +421,9 @@ async function testarSetores(browser){
       out.audit = a1 === b1 && JSON.stringify(a2) === JSON.stringify(b2) && a2.length > 0; out.nAud = a2.length;
       out.fundo = window.v247DomMudou('teste-v247') === true && window.v247DomMudou('teste-v247') === false;   // sem mudança na tela, a rotina de fundo não roda de novo
       return out;
-    });
+    }, LIDER_NA_EQUIPE(APP_SETORES));
     ok(!r.difDom && !r.difFer && r.copia, `V247: domingos e feriados guardados = conta original (${r.dom} meses; diferenças: ${r.difDom + r.difFer}; cópia protegida: ${r.copia ? 'sim' : 'não'})`);
-    ok(!r.difChave && !r.difPode, `V247: chave do cargo (${r.chave}) e “pode receber folga no dia” (${r.pode}) iguais à conta antiga (diferenças: ${r.difChave + r.difPode})`);
+    ok(!r.difChave && !r.difPode, `V247: chave do cargo (${r.chave}) e “pode receber folga no dia” (${r.pode}) seguem a regra da versão (diferenças: ${r.difChave + r.difPode})`);
     ok(so5x2(APP_SETORES)?r.nAud===0:r.audit, so5x2(APP_SETORES)?'V247: a auditoria antiga fica inativa no Setores':'V247: '+`auditoria 6×1 da escala à mão igual à conta antiga, inclusive com ${r.nAud} avisos forçados`);
     ok(r.fundo, 'V247: rotinas de fundo só rodam de novo quando a tela muda');
   }
@@ -478,27 +479,29 @@ async function testarSetores(browser){
     ok(r.apagado && r.temLista && r.trocou && r.semCaixa && r.aDefinir, `V249: folga no domingo por engano pode ser desfeita na escala à mão (apagada: ${r.apagado}, lista: ${r.temLista}, trocou para quarta: ${r.trocou}, caixa some: ${r.semCaixa}, “a definir”: ${r.aDefinir})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 250){   // V250: folga da liderança no lugar da folga fixa e sem 7 dias seguidos
-    const r = await p.evaluate(() => {
-      const bk = { a: $('ano').value, m: $('mes').value, lm: JSON.stringify(liderancaManualDomingo || {}), tf: JSON.stringify(trabalhoFeriado || {}) };
+    const r = await p.evaluate(liderNaEquipe => {
+      const bk = { a: $('ano').value, m: $('mes').value, lm: JSON.stringify(liderancaManualDomingo || {}), tf: JSON.stringify(trabalhoFeriado || {}), sel: JSON.stringify(selecaoManualDomingo||{}), modo: $('modoGeracao').value };
       const i = equipe.findIndex(f => ehLiderancaDomingo(f)), f = equipe[i], bkF = [f.folgaFixa, f.folgaPendente];
       const out = {};
       try{
         $('ano').value = '2026'; $('mes').value = '10'; trabalhoFeriado = {}; f.folgaFixa = 2; f.folgaPendente = false;
         liderancaManualDomingo = { '1': { mais: [i], dsr: { [String(i)]: { ant: '2026-10-28', pos: '2026-11-05' } } } };   // caso do print do dono
+        if(liderNaEquipe){ $('modoGeracao').value='manual'; selecaoManualDomingo={'1':[i]}; }
         out.substitui = !folgaFixaAtivaNaData(i, new Date(2026, 9, 27)) && !folgaFixaAtivaNaData(i, new Date(2026, 10, 3)) && folgaFixaAtivaNaData(i, new Date(2026, 10, 10));
         const h = htmlDsrLider(1);
         out.aviso = h.includes('v250-aviso') && h.includes('7 dias seguidos (de qui 29/10 a qua 04/11)');
         const box = document.createElement('div'); box.innerHTML = h;
         const op = (lado, v) => box.querySelector(`select[data-lado="${lado}"] option[value="${v}"]`);
-        out.bloqueia = op('pos', '2026-11-06').disabled && op('pos', '2026-11-07').disabled && !op('pos', '2026-11-04').disabled && !op('ant', '2026-10-30').disabled;
+        out.temOpcoes = ['2026-11-04','2026-11-06','2026-11-07'].every(v=>!!op('pos',v)) && !!op('ant','2026-10-30');
+        out.bloqueia = out.temOpcoes && op('pos', '2026-11-06').disabled && op('pos', '2026-11-07').disabled && !op('pos', '2026-11-04').disabled && !op('ant', '2026-10-30').disabled;
         liderancaManualDomingo['1'].dsr[String(i)] = { ant: '2026-10-27', pos: '2026-11-03' };   // “Usar a folga fixa”
         out.fixaOk = !htmlDsrLider(1).includes('v250-aviso') && v250Sequencia(i, 1, '', '').n < 7;
         liderancaManualDomingo['1'].dsr[String(i)] = { ant: '2026-10-28', pos: '2026-11-05' };
         out.semMexer = JSON.stringify(liderancaManualDomingo['1'].dsr[String(i)]) === JSON.stringify({ ant: '2026-10-28', pos: '2026-11-05' });
-      } finally { $('ano').value = bk.a; $('mes').value = bk.m; liderancaManualDomingo = JSON.parse(bk.lm); trabalhoFeriado = JSON.parse(bk.tf); f.folgaFixa = bkF[0]; if(bkF[1] === undefined) delete f.folgaPendente; else f.folgaPendente = bkF[1]; }
+      } finally { $('ano').value = bk.a; $('mes').value = bk.m; $('modoGeracao').value=bk.modo; selecaoManualDomingo=JSON.parse(bk.sel); liderancaManualDomingo = JSON.parse(bk.lm); trabalhoFeriado = JSON.parse(bk.tf); f.folgaFixa = bkF[0]; if(bkF[1] === undefined) delete f.folgaPendente; else f.folgaPendente = bkF[1]; }
       return out;
-    });
-    ok(r.substitui&&r.fixaOk&&r.semMexer&&(so5x2(APP_SETORES)?!r.aviso&&!r.bloqueia:r.aviso&&r.bloqueia), `V250: folga da liderança no lugar da folga fixa (${r.substitui}), aviso dos 7 dias seguidos (${r.aviso}), dias proibidos bloqueados (${r.bloqueia}), folga fixa sem aviso (${r.fixaOk}), conferir não muda a escolha (${r.semMexer})`);
+    }, LIDER_NA_EQUIPE(APP_SETORES));
+    ok(r.temOpcoes&&r.substitui&&r.fixaOk&&r.semMexer&&(so5x2(APP_SETORES)?!r.aviso&&!r.bloqueia:r.aviso&&r.bloqueia), `V250: folga da liderança no lugar da folga fixa (${r.substitui}), aviso dos 7 dias seguidos (${r.aviso}), dias proibidos bloqueados (${r.bloqueia}), folga fixa sem aviso (${r.fixaOk}), conferir não muda a escolha (${r.semMexer})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 251){   // V251: equipe separada por função (só arrumação na tela)
     const r = await p.evaluate(async () => {
@@ -517,9 +520,9 @@ async function testarSetores(browser){
     ok(r.cabs === r.funcoes && r.soma === r.n && r.ordemIgual && r.juntos && r.liderPrimeiro, `V251: equipe separada por função (${r.cabs} títulos para ${r.funcoes} funções, ${r.soma} de ${r.n} pessoas, lideranças primeiro: ${r.liderPrimeiro}, ordem guardada igual: ${r.ordemIgual})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 252){   // V252: triângulo para fechar as listas + liderança em dupla
-    const r = await p.evaluate(async () => {
+    const r = await p.evaluate(async liderNaEquipe => {
       const w = ms => new Promise(o => setTimeout(o, ms)), out = {};
-      const bk = { modo: $('modoGeracao').value, lm: JSON.stringify(liderancaManualDomingo || {}), hm: JSON.stringify(horariosManuaisDomingo || {}) };
+      const bk = { modo: $('modoGeracao').value, lm: JSON.stringify(liderancaManualDomingo || {}), hm: JSON.stringify(horariosManuaisDomingo || {}), sel: JSON.stringify(selecaoManualDomingo||{}) };
       try{
         $('modoGeracao').value = 'manual'; renderSelecaoDomingosGeracao(); await w(200);
         let c = document.querySelector('#selecaoDomingosManual .dom-card');
@@ -543,16 +546,28 @@ async function testarSetores(browser){
         liderancaManualDomingo = { __ref: refLideranca() }; renderLiderancaDomingo(); await w(100);
         const doms = domingosDoMes(+$('ano').value, +$('mes').value), bal = balancoDoMes(+$('ano').value, +$('mes').value);
         const k = doms.findIndex((d, n) => d !== bal && doms[n + 1] !== undefined && doms[n + 1] !== bal);
+        if(liderNaEquipe){
+          selecaoManualDomingo={};
+          const id=equipe.findIndex(f=>ehLiderancaDomingo(f)&&!foraDom(f));
+          if(id<0||k<0)return out;
+          renderSelecaoDomingosGeracao();
+          const ch=d=>document.querySelector(`#selecaoDomingosManual input[data-dom="${d}"][data-func="${id}"]`);
+          if(ch(doms[k])?.disabled!==false||!ch(doms[k+1]))return out;
+          ch(doms[k]).click();
+          out.soMarcado=(selecaoManualDomingo[doms[k]]||[]).includes(id)&&!(selecaoManualDomingo[doms[k+1]]||[]).includes(id);
+          return out;
+        }
         const inp = document.querySelector(`[data-v208-busca="${doms[k]}"]`);
         if(inp){ inp.focus(); inp.dispatchEvent(new Event('input')); await w(50); inp.closest('.lider-row').querySelector('.v208-op')?.click(); await w(100); }
         const i0 = lideresSelecionadosDomingo(doms[k])[0];
         out.dupla = i0 !== undefined && lideresSelecionadosDomingo(doms[k + 1]).includes(i0) && /também foi colocado/.test(document.querySelector('.v252-lid-msg')?.textContent || '');
         const m = window.v252Copiar(doms[k + 1], i0); out.terceiro = !!m && !m.ok && /3º domingo seguido/.test(m.t);
-      } finally { $('modoGeracao').value = bk.modo; liderancaManualDomingo = JSON.parse(bk.lm); horariosManuaisDomingo = JSON.parse(bk.hm); renderSelecaoDomingosGeracao(); renderLiderancaDomingo(); }
+      } finally { $('modoGeracao').value = bk.modo; liderancaManualDomingo = JSON.parse(bk.lm); horariosManuaisDomingo = JSON.parse(bk.hm); selecaoManualDomingo=JSON.parse(bk.sel); renderSelecaoDomingosGeracao(); renderLiderancaDomingo(); }
       return out;
-    });
+    }, LIDER_NA_EQUIPE(APP_SETORES));
     ok(r.temSeta && r.fecha && r.lembra && r.abre && r.grupo, `V252: triângulo fecha e abre o domingo da escala à mão (${r.fecha}/${r.abre}), lembra depois de redesenhar (${r.lembra}) e fecha o grupo de função (${r.grupo})`);
-    ok(r.dupla && r.terceiro, `V252: liderança escolhida vai junto para o domingo seguinte (${r.dupla}) e o app diz o motivo quando não pode (3º domingo seguido: ${r.terceiro})`);
+    if(LIDER_NA_EQUIPE(APP_SETORES)) ok(r.soMarcado, 'V402: marcar a liderança na seleção comum não a copia para o domingo seguinte');
+    else ok(r.dupla && r.terceiro, `V252: liderança escolhida vai junto para o domingo seguinte (${r.dupla}) e o app diz o motivo quando não pode (3º domingo seguido: ${r.terceiro})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 253){   // V253: Frente de Loja “Por cargo” — operadoras em 3 horários na sugestão
     const r = await p.evaluate(async () => {
@@ -612,11 +627,11 @@ async function testarSetores(browser){
     ok(/^Escala_Frente_de_Loja_Marco_\d{4}\.xlsx$/.test(r[0]) && /^Escala_Acougue_Marco_\d{4}\.xlsx$/.test(r[1]), `V257: o arquivo Excel leva o nome do setor (${r.join(', ')})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 258){   // V258: promotor = 1 por domingo
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate(liderNaEquipe => {
       const ops = equipe.map((f, i) => i).filter(i => /OPERADOR/.test(equipe[i].cargo)).slice(-3), bk = ops.map(i => equipe[i].cargo), out = {};
       try{
         ops.forEach((i, k) => { equipe[i].cargo = 'PROMOTOR DE VENDAS ' + (k ? 'B' : 'A'); });
-        const ativos = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i]));
+        const ativos = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && (liderNaEquipe || !ehLiderancaDomingo(equipe[i])));
         const doms = domingosDoMes(+$('ano').value, +$('mes').value);
         const metas = calcularMetasDistribuicaoFuncoes(doms, ativos), mp = Object.entries(metas).find(([k]) => /promotor/.test(k))?.[1];
         out.motor = !!mp && mp.porDomingo.every(q => q.total === 1);
@@ -627,7 +642,7 @@ async function testarSetores(browser){
         out.cartaz = window.v157Regras.bloqueioDomingo(equipe[c]) && !/APRENDIZ/.test(equipe[c].cargo); equipe[c].cargo = bkc;
       } finally { ops.forEach((i, k) => { equipe[i].cargo = bk[k]; }); }
       return out;
-    });
+    }, LIDER_NA_EQUIPE(APP_SETORES));
     ok(r.motor && r.porCargo && r.alvo && r.cartaz, `V258: promotor = 1 por domingo no automático (${r.motor}), no “Por cargo” (${r.porCargo}) e na conta da escala à mão (${r.alvo}); cartazista sem domingo (${r.cartaz})`);
   }
   if(+path.basename(APP_SETORES).match(/V(\d+)\.html$/)[1] >= 259){   // V259: aviso “Por grupos” só com 6 pessoas ou mais
@@ -752,6 +767,15 @@ async function testarBalancos(browser, app, nome, v, chave){
   else await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt'));
   await p.waitForTimeout(2500);
   await mudarMes(p, 2, ano); await p.waitForTimeout(900);
+  const balManual=setores && Number(app.match(/V(\d+)\.html$/)?.[1])>=403;
+  let selecionada=null;
+  if(balManual){
+    selecionada=await p.evaluate(d=>{
+      const i=equipe.findIndex(f=>!foraDom(f));
+      selecaoManualDomingo[d]=[i]; renderSelecaoDomingosGeracao?.();
+      return i;
+    },dMar[1]);
+  }
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800);
@@ -759,7 +783,12 @@ async function testarBalancos(browser, app, nome, v, chave){
   const arq = path.join(require('os').tmpdir(), `teste_bal_${v}_` + dl.suggestedFilename()); await dl.saveAs(arq);
   const j = JSON.parse(fs.readFileSync(arq, 'utf8')), dbJ = j?.planejamento?.datasBalanco;
   ok(Array.isArray(dbJ) && dbJ.some(b => b.d === dMar[1] && b.m === 2 && b.a === ano) && dbJ.some(b => b.d === dSet[1] && b.m === 8) && !dbJ.some(b => b.m === 5), `o histórico guardado (${dl.suggestedFilename()}) leva as datas de balanço: março ${dMar[1]} e setembro ${dSet[1]}, junho não`);
+  if(balManual){
+    ok(selecionada>=0 && JSON.stringify(j?.resultado?.trabalhoDomingo?.[dMar[1]])===JSON.stringify([selecionada]) &&
+      JSON.stringify(j?.planejamento?.selecaoManualDomingo?.[dMar[1]])===JSON.stringify([selecionada]), 'a escala de março guardada conserva apenas a pessoa escolhida para o balanço');
+  }else{
   ok(Object.values(j?.resultado?.trabalhoDomingo || {}).some(a => a && a.length > 3) || !!j?.resultado?.trabalhoDomingo?.[dMar[1]], 'a escala de março guardada tem o domingo de balanço com a equipe');
+  }
   await ctx.close();
   // (4) aparelho novo: abrir o histórico traz as datas e grava no aparelho
   { const { p, erros: er2, ctx } = await novaPagina(browser); await abrir(p);
@@ -1725,13 +1754,13 @@ async function testarRodizio2x1Automatico(browser, app, nome, abrir){
   await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(400);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   // mês passado: 1/3 trabalhou os 2 últimos domingos, 1/3 só o último, 1/3 nenhum
-  const grupos = await p.evaluate(() => {
-    const ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i])), g = { dois: [], ult: [], nada: [] };
+  const grupos = await p.evaluate(integrada => {
+    const ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && (integrada || !ehLiderancaDomingo(equipe[i]))), g = { dois: [], ult: [], nada: [] };
     ops.forEach((i, k) => { const cp = $('hist_pen_' + i), cu = $('hist_ult_' + i); const t = k % 3 === 0 ? 'dois' : k % 3 === 1 ? 'ult' : 'nada'; if(cp) cp.checked = t === 'dois'; if(cu) cu.checked = t !== 'nada'; g[t].push(i); });
     $('modoCobertura').value = '50'; $('modoCobertura').dispatchEvent(new Event('change', { bubbles: true }));
     $('modoGeracao').value = 'motor'; $('modoGeracao').dispatchEvent(new Event('change', { bubbles: true }));
     return { ...g, n: ops.length, resumo: $('coberturaResumo').textContent };
-  });
+  }, +app.match(/V(\d+)\.html$/)[1]>=402);
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); window.v45GotoStep?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 80; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(x => x && x.length))) break; }
   await p.waitForTimeout(1200);
@@ -1865,16 +1894,16 @@ async function testarAcougueSemFixo(browser, app, nome){
     await p.evaluate(() => { trabalhoDomingo = {}; document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); window.v45GotoStep?.(5, false); document.getElementById('btnGerar').click(); });
     for(let w = 0; w < 80; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(x => x && x.length))) break; }
     await p.waitForTimeout(800);
-    return p.evaluate(() => { const doms = domingosDoMes(+$('ano').value, +$('mes').value), ops = i => !ehLiderancaDomingo(equipe[i]);
+    return p.evaluate(integrada => { const doms = domingosDoMes(+$('ano').value, +$('mes').value), ops = i => integrada || !ehLiderancaDomingo(equipe[i]);
       const q = d => (trabalhoDomingo[d] || []).map(Number).filter(ops).length, pedido = funcoesDoSetor().reduce((n, fn) => n + qtdFuncaoBase(fn.chave), 0);
-      return { ops: doms.map(q), pedido, alvo: alvoCoberturaAtual(), metadeOps: Math.max(1, Math.round(equipe.filter(f => !foraDom(f) && !ehLiderancaDomingo(f)).length / 2)), bloqueado: /bloqueada/i.test($('validacao').innerText), texto: $('validacao').innerText.replace(/\s+/g, ' ').slice(0, 200) }; });
+      return { ops: doms.map(q), pedido, alvo: alvoCoberturaAtual(), metadeOps: Math.max(1, Math.round(equipe.filter(f => !foraDom(f) && (integrada || !ehLiderancaDomingo(f))).length / 2)), bloqueado: /bloqueada/i.test($('validacao').innerText), texto: $('validacao').innerText.replace(/\s+/g, ' ').slice(0, 200) }; }, +app.match(/V(\d+)\.html$/)[1]>=402);
   };
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200); await abrirAco(p); await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   const cargo = await gerar(p, 'funcao', true);
-  ok(cargo.pedido > 11 && !cargo.bloqueado && cargo.ops.every(n => n === cargo.pedido), nome + ': no Por cargo, cada domingo do Açougue tem o número pedido (' + cargo.ops.join(', ') + ' operacionais; pedido ' + cargo.pedido + ', acima dos antigos 11) — ' + cargo.texto.slice(0, 80));
+  ok(cargo.pedido > 11 && !cargo.bloqueado && cargo.ops.every(n => n === cargo.pedido), nome + ': no Por cargo, cada domingo do Açougue tem o número pedido (' + cargo.ops.join(', ') + ' pessoas; pedido ' + cargo.pedido + ', acima dos antigos 11) — ' + cargo.texto.slice(0, 80));
   const metade = await gerar(p, '50', false);
-  ok(!metade.bloqueado && metade.ops.some(n => n > 11) && metade.alvo === metade.metadeOps, nome + ': no “Metade”, o Açougue segue a conta geral, sem 11 fixo (' + metade.ops.join(', ') + ' operacionais no automático; escala à mão: metade = ' + metade.alvo + ')');
+  ok(!metade.bloqueado && metade.ops.some(n => n > 11) && metade.alvo === metade.metadeOps, nome + ': no “Metade”, o Açougue segue a conta geral, sem 11 fixo (' + metade.ops.join(', ') + ' pessoas no automático; escala à mão: metade = ' + metade.alvo + ')');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
   await p.close();
 }
@@ -1924,10 +1953,13 @@ async function testarMesPassadoGuardado(browser, app, nome, abrir){
 }
 
 /* V314 — 2×1 no Por cargo: quem começa a dupla trabalha o domingo seguinte (nenhum domingo isolado), sem passar do número pedido */
-async function testarDuplaPorCargo(browser, app, nome){
+// O Gerar sorteia um cenário novo no Por cargo. Cubra as duas sequências
+// reproduzíveis: meta completa e falta avisada, já observada na V402.
+async function testarDuplaPorCargo(browser, app, nome, { semente = 42, faltaAvisada = false } = {}){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 314) return;
   console.log('\n▶ ' + nome + ' — 🔁 2×1 no Por cargo: quem começa a dupla trabalha o domingo seguinte');
-  const { p, erros } = await novaPagina(browser);
+  const { p, erros, ctx } = await novaPagina(browser);
+  await p.addInitScript(n => { Math.random = () => (n - 0.5) / 1e9; }, semente);
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
   await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
@@ -1939,20 +1971,27 @@ async function testarDuplaPorCargo(browser, app, nome){
     document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); window.v45GotoStep?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 80; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(x => x && x.length))) break; }
   await p.waitForTimeout(800);
-  const r = await p.evaluate(() => { const doms = domingosDoMes(2026, 10), ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i]));
+  const r = await p.evaluate(integrada => { const doms = domingosDoMes(2026, 10), ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i]));
     let isolado = 0, tres = 0, ultSo = 0, ultSoNo1 = 0, maxFolga = 0, trabMin = 99;
     ops.forEach(i => { const h = historicoManual(i), s = [h.penultimo ? 1 : 0, h.ultimo ? 1 : 0, ...doms.map(d => (trabalhoDomingo[d] || []).includes(i) ? 1 : 0)];
       if(!s[0] && s[1]){ ultSo++; if(s[2]) ultSoNo1++; }
       let run = 0; s.forEach(v => { run = v ? 0 : run + 1; if(run > maxFolga) maxFolga = run; }); trabMin = Math.min(trabMin, s.slice(2).reduce((a, b) => a + b, 0));
       for(let k = 2; k < s.length; k++){ if(s[k - 2] && s[k - 1] && s[k]) tres++; if(!s[k - 2] && s[k - 1] && !s[k] && !(k === 3 && !s[0] && !s[1])) isolado++; } });   // sem mês passado: trabalhar o 1º e folgar o 2º é permitido
     const balc = equipe.map((f, i) => i).filter(i => /BALCONISTA/.test(equipe[i].cargo)).map(i => doms.filter(d => (trabalhoDomingo[d] || []).includes(i)).length);
-    return { balc, maxFolga, trabMin, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => ops.includes(i)).length), isolado, tres, ultSo, ultSoNo1, bloq: /bloqueada/i.test($('validacao').innerText) }; });
+    return { balc, maxFolga, trabMin, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => integrada || ops.includes(i)).length), isolado, tres, ultSo, ultSoNo1, aviso: $('validacao').innerText, bloq: /bloqueada/i.test($('validacao').innerText), total: funcoesDoSetor().reduce((n,fn)=>n+qtdFuncaoBase(fn.chave),0) }; }, +app.match(/V(\d+)\.html$/)[1]>=402);
   ok(r.isolado === 0 && r.tres === 0, nome + ': quem começa a dupla trabalha o domingo seguinte — nenhum domingo isolado (' + r.isolado + ') e ninguém com 3 seguidos (' + r.tres + ')');
-  ok(r.porDom.every(n => n === 11) && !r.bloq, nome + ': o número do Por cargo continua valendo (' + r.porDom.join(', ') + ' operacionais)');
+  if(faltaAvisada){
+    const ultimo = r.porDom.at(-1);
+    ok(!r.bloq && r.porDom.slice(0, -1).every(n => n === r.total) &&
+      (ultimo === r.total || (ultimo === r.total - 1 && /29\/11\/2026: OPERADOR DE CAMARA FRIA 4\/5/.test(r.aviso))),
+      nome + ': o último domingo não pode ficar abaixo da meta sem aviso específico (' + r.porDom.join(', ') + '; meta ' + r.total + ')');
+  }else{
+    ok(r.porDom.every(n => n === r.total) && !r.bloq, nome + ': o número do Por cargo continua valendo (' + r.porDom.join(', ') + ' pessoas; meta ' + r.total + ')');
+  }
   ok(r.ultSoNo1 === r.ultSo, nome + ': quem trabalhou só o último domingo do mês passado trabalha o 1º (' + r.ultSoNo1 + ' de ' + r.ultSo + ')');
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] >= 315) ok(r.trabMin >= 1 && r.maxFolga <= 4, nome + ': com o Por cargo como teto, ninguém disponível fica esperando demais — todos trabalham ao menos 1 domingo (mín. ' + r.trabMin + ') e a maior espera é ' + r.maxFolga + ' domingos (V315: entra primeiro quem está há mais tempo sem domingo)');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
-  await p.close();
+  await ctx.close();
 }
 
 /* V200 — Encarregados: motor 5×2 acrescenta 1 folga quando a folga fixa + feriado no fim da semana deixariam 6 dias seguidos */
@@ -2075,13 +2114,13 @@ async function testarDomingosEquilibrados2x1(browser, app, nome){   // V320: no 
     await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Padaria"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
     await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_padaria_singletons_27.txt')); await p.waitForTimeout(2500);
     await mudarMes(p, mes, 2026); await p.waitForTimeout(600);
-    const r = await p.evaluate(([modo, mes]) => { const g = $('modoGeracao'); g.value = 'motor'; g.dispatchEvent(new Event('change', { bubbles: true }));
+    const r = await p.evaluate(([modo, mes, integrada]) => { const g = $('modoGeracao'); g.value = 'motor'; g.dispatchEvent(new Event('change', { bubbles: true }));
       const c = $('modoCobertura'); c.value = modo; c.dispatchEvent(new Event('change', { bubbles: true })); try{ sugerirLiderancaDomingo(); }catch(e){}
       gerarSetoresCore(); const doms = domingosDoMes(2026, mes), lid = i => ehLiderancaDomingo(equipe[i]);
       const ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !lid(i));
       const conta = {}; ops.forEach(i => { const k = chaveFuncaoDistribuicao(i); conta[k] = (conta[k] || 0) + 1; });
       const sozinhos = ops.filter(i => conta[chaveFuncaoDistribuicao(i)] === 1);
-      return { ops: ops.length, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => !lid(i)).length), sozinhosPorDom: doms.map(d => sozinhos.filter(i => (trabalhoDomingo[d] || []).includes(i)).length), nSozinhos: sozinhos.length }; }, [modo, mes]);
+      return { ops: integrada ? equipe.filter(f=>!foraDom(f)).length : ops.length, porDom: doms.map(d => (trabalhoDomingo[d] || []).filter(i => integrada || !lid(i)).length), sozinhosPorDom: doms.map(d => sozinhos.filter(i => (trabalhoDomingo[d] || []).includes(i)).length), nSozinhos: sozinhos.length }; }, [modo, mes, +app.match(/V(\d+)\.html$/)[1]>=402]);
     await p.close(); return { ...r, erros };
   };
   const a = await medir('50', 11);
@@ -2384,7 +2423,7 @@ async function testarQuantidadeManualNaoBloqueia(browser, app, nome){   // V329:
   const r = await p.evaluate(() => {
     const mg = $('modoGeracao'); if(mg){ mg.value = 'manual'; mg.dispatchEvent(new Event('change', { bubbles: true })); }
     const mc = $('modoCobertura'); if(mc){ mc.value = '50'; mc.dispatchEvent(new Event('change', { bubbles: true })); }
-    const alvo = alvoCoberturaAtual();   // CPD: 4 operacionais → 2 por domingo
+    const alvo = alvoCoberturaAtual();   // CPD: a meta inclui todos os elegíveis na V402
     // dia 8: 1 operacional (Fabiana=2) + 1 liderança (Encarregado=0); dia 15: 0 operacionais + 2 lideranças — os dois casos da tela do Gerente
     selecaoManualDomingo = { '8': [2], '15': [2] };
     liderancaManualDomingo = { '8': { enc: 0 }, '15': { enc: 0, sub: 1 } };
@@ -2395,14 +2434,15 @@ async function testarQuantidadeManualNaoBloqueia(browser, app, nome){   // V329:
     const fora = temFn ? domingosQuantidadeForaDoSugerido().map(x => x.d) : [];
     // marcar a MAIS que o sugerido: direto na auditoria final (validarEscalaSetores)
     const domOver = { '8': [0, 2, 3, 4, 5] };   // 1 líder + 4 operacionais = 5 > alvo+liderança
-    const errOverManual = validarEscalaSetores(domOver, alvo).filter(e => /escalados; alvo total/.test(e));
+    const avisoQuantidade=e=>/escalados; (alvo total|meta de)/.test(e);
+    const errOverManual = validarEscalaSetores(domOver, alvo).filter(avisoQuantidade);
     if(mg){ mg.value = 'motor'; mg.dispatchEvent(new Event('change', { bubbles: true })); }
-    const errOverMotor = validarEscalaSetores(domOver, alvo).filter(e => /escalados; alvo total/.test(e));
+    const errOverMotor = validarEscalaSetores(domOver, alvo).filter(avisoQuantidade);
     return { alvo, qtdErros, fora, temFn, errOverManual, errOverMotor };
   });
   ok(r.temFn, nome + ': existe a função de aviso de quantidade (domingosQuantidadeForaDoSugerido)');
   ok(r.qtdErros.length === 0, nome + ': Manual NÃO bloqueia por quantidade (a menos ou a mais que o sugerido) — ' + JSON.stringify(r.qtdErros));
-  ok(r.fora.includes(8) && r.fora.includes(15), nome + ': o aviso amarelo lista os domingos fora do sugerido (8 e 15) — fora: ' + r.fora.join(','));
+  ok(r.fora.includes(8) && (LIDER_NA_EQUIPE(app)?!r.fora.includes(15):r.fora.includes(15)), nome + ': aviso compara a seleção com a meta da versão, sem contar liderança duas vezes — fora: ' + r.fora.join(','));
   ok(r.errOverManual.length === 0, nome + ': Manual NÃO bloqueia marcar a mais que o sugerido');
   ok(r.errOverMotor.length > 0, nome + ': no Automático o limite de quantidade por domingo continua valendo');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
@@ -2428,7 +2468,7 @@ async function testarCpdManualPiloto(browser, app, nome){   // V329 (piloto do G
     selecaoManualDomingo = { '8': [], '22': [2, 3] };
     liderancaManualDomingo = { '8': { enc: 0, sub: 1, dsr: { '0': dsrDe(8), '1': dsrDe(8) } }, '22': {} };
     antecipacoesFolgaManual = {}; horarios(); if(typeof renderSelecaoDomingosGeracao === 'function') renderSelecaoDomingosGeracao();
-    const op8 = (selecaoManualDomingo['8'] || []).length, lid8 = lideresSelecionadosDomingo(8).length;
+    const op8 = (selecaoManualDomingo['8'] || []).filter(i=>!ehLiderancaDomingo(equipe[i])).length, lid8 = lideresSelecionadosDomingo(8).length;
     const op22 = (selecaoManualDomingo['22'] || []).length, lid22 = lideresSelecionadosDomingo(22).length;
     const errosA = auditarSelecaoAntesDaGeracao('manual');
     let gerou = false, txtA = '';
@@ -2490,7 +2530,7 @@ async function testarTabelaDomingoClicavel(browser, app, nome){   // V330: tabel
   ok(!r.quebra3Depois, nome + ': tocar na tabela para tirar a liderança remove a quebra dos 3 domingos seguidos');
   ok(r.lid8 === 0, nome + ': tocar no domingo da liderança tira ela daquele domingo');
   ok(r.tirou && r.colocou, nome + ': tocar tira e coloca o operacional no domingo (com horário)');
-  ok(r.naoAddLider, nome + ': tocar numa liderança que não trabalha não a adiciona (colocar é no passo 3)');
+  ok(r.naoAddLider !== LIDER_NA_EQUIPE(app), nome + ': editar liderança pela prévia segue a mesma regra da seleção da versão');
   ok(r.okDepois, nome + ': depois de tirar pela tabela, a escala gera (2×1 resolvido)');
   ok(!erros.length, nome + ': sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
   await p.close();
@@ -3229,7 +3269,7 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     const n4 = ops.filter(i => ciclo[i] === 4).length, n3 = ops.length - n4;
     const esperado = Math.round(n3 * 2 / 3 + n4 * 0.5);
     const plano=window.motor5x2?.plano?.();
-    return { planoOk:plano?.auditoria?.ok===true&&plano.periodo===`${ano}-${String(mes+1).padStart(2,'0')}`, dom: doms.map(d => (trabalhoDomingo[d] || []).length).join('/'), status: document.getElementById('statusBadge')?.textContent, viol3, viol2x2, covOps, esperado, nOps: ops.length };
+    return { coberturaAvisada: $('validacao').textContent.includes('Folgas do 5×2 conferidas') && /\d+ de \d+ pessoas/.test($('validacao').textContent), planoOk:plano?.auditoria?.ok===true&&plano.periodo===`${ano}-${String(mes+1).padStart(2,'0')}`, dom: doms.map(d => (trabalhoDomingo[d] || []).length).join('/'), status: document.getElementById('statusBadge')?.textContent, viol3, viol2x2, covOps, esperado, nOps: ops.length };
   });
   // ── 2×2: todos trabalham 2 e folgam 2 ──
   { const { p, erros } = await novaPagina(browser);
@@ -3255,7 +3295,9 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     ok(sel.n === Math.min(16, sel.ops), nome + ': Misto coloca a quantidade pedida no 2×2 (' + sel.n + ' de ' + sel.ops + ')');
     await gerarMes(p, 9, 2027); await gerarMes(p, 10, 2027);
     const r = await checar(p);
-    ok(/pronta|validada/i.test(r.status || '') && !r.viol3 && !r.viol2x2 && (+app.match(/V(\d+)\.html$/)[1]<371||r.planoOk), nome + ': Misto gera escala válida, cada um no seu ciclo (domingos ' + r.dom + ' | 3 seguidos=' + r.viol3 + ' | quebra 2×2=' + r.viol2x2 + ')');
+    const avisoValido=LIDER_NA_EQUIPE(app)&&r.status==='Revisar escala'&&r.planoOk&&r.coberturaAvisada
+      && r.covOps.every(c=>Math.abs(c-r.esperado)<=1);
+    ok((/pronta|validada/i.test(r.status || '')||avisoValido) && !r.viol3 && !r.viol2x2 && (+app.match(/V(\d+)\.html$/)[1]<371||r.planoOk), nome + ': Misto gera escala válida, cada um no seu ciclo (domingos ' + r.dom + ' | 3 seguidos=' + r.viol3 + ' | quebra 2×2=' + r.viol2x2 + ')');
     ok(r.covOps.every(c => Math.abs(c - r.esperado) <= 3), nome + ': Misto trabalha o meio-termo por domingo (operacionais ' + r.covOps.join('/') + ', esperado ~' + r.esperado + ')');
     ok(!erros.length, nome + ': Misto sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
     await p.close();
@@ -4129,6 +4171,29 @@ async function testarPorCargo(browser, app){
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
   await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(1800);
   await p.evaluate(() => { v45GotoStep(3, false); const s = $('modoCobertura'); s.value = 'funcao'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(600);
+  if(LIDER_NA_EQUIPE(app)){
+    const lerMeta = () => p.evaluate(() => {
+      const campos=[...document.querySelectorAll('#configFuncao [data-fn-base]')];
+      const lideres=campos.filter(e=>e.dataset.fnBase==='lideranca');
+      const total=Number(document.querySelector('#configFuncao .alert.info b')?.textContent);
+      return {n:lideres.length,lideres:Number(lideres[0]?.value),total,
+        soma:campos.reduce((n,e)=>n+Number(e.value),0),meta:alvoCoberturaAtual()};
+    });
+    const antes=await lerMeta();
+    ok(antes.n===1&&antes.lideres>0&&antes.total===antes.soma&&antes.meta===antes.total,
+      'V402: meta por cargo tem uma só linha de liderança, incluída no total');
+    await p.locator('#configFuncao [data-fn-mais="lideranca"]').click();
+    const depois=await lerMeta();
+    ok(depois.lideres===antes.lideres+1&&depois.total===antes.total+1&&depois.total===depois.soma&&depois.meta===depois.total,
+      'V402: adicionar uma vaga de liderança acrescenta exatamente uma pessoa à meta');
+    await p.locator('#configFuncao [data-fn-menos="lideranca"]').click();
+    const volta=await lerMeta();
+    ok(volta.lideres===antes.lideres&&volta.total===antes.total&&volta.meta===antes.meta,
+      'V402: tirar a vaga adicional restaura a meta anterior');
+    ok(!erros.length,'sem erro de JavaScript'+(erros.length?': '+erros[0]:''));
+    await p.close();
+    return;
+  }
   // V241: a Frente de Loja começa “Por turno”; aqui o teste é da linha única (modo Várias)
   await p.evaluate(() => { if(window.liderTurno && liderTurno()) definirModoLideranca('varias'); }); await p.waitForTimeout(300);
   const ler = () => p.evaluate(() => ({ n: document.querySelector('.v240-lider [data-v240-n]')?.value, modo: modoLideranca(), total: document.querySelector('#configFuncao .alert.info')?.textContent || '' }));
@@ -4145,19 +4210,39 @@ async function testarPorCargo(browser, app){
 }
 
 async function testarLiderTurno(browser, app){
-  if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 241) return;
+  const versao=+path.basename(app).match(/V(\d+)\.html$/)[1];
+  if(versao < 241) return;
   console.log('\n▶ Setores — liderança por turno (Frente de Loja e CPD)');
   const abrir = async (setor, dados) => { const { p, erros } = await novaPagina(browser);
     await p.goto('file://' + app); await p.waitForTimeout(1200);
     await p.click('#comeceFechar').catch(() => {}); await p.click(`[data-home-setor="${setor}"]`); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
     await p.setInputFiles('#arquivoTxt', path.join(DADOS, dados)); await p.waitForTimeout(1800);
+    if(versao>=402){ await mudarMes(p,5,2027); await p.evaluate(()=>{datasBalanco=[];}); }
     await p.evaluate(() => v45GotoStep(3, false)); await p.waitForTimeout(300); return { p, erros }; };
   const porDomingo = p => p.evaluate(() => { const doms = domingosDoMes(+$('ano').value, +$('mes').value), bal = balancoDoMes(+$('ano').value, +$('mes').value);
     return doms.filter(d => d !== bal).map(d => { const ls = lideresSelecionadosDomingo(d), todos = [...new Set([...ls, ...(trabalhoDomingo[d] || [])])];
       return { d, lA: ls.filter(i => turnoLider(i) === 'ABERTURA').length, lF: ls.filter(i => turnoLider(i) === 'FECHAMENTO').length,
         A: todos.filter(i => turnoLider(i) === 'ABERTURA').length, F: todos.filter(i => turnoLider(i) === 'FECHAMENTO').length }; }); });
+  const gerar = p => p.evaluate(() => { gerarSetoresCore(); return $('validacao')?.innerText; });
+  const porCargo = p => p.evaluate(() => { const s=$('modoCobertura'); s.value='funcao'; s.dispatchEvent(new Event('change',{bubbles:true})); });
+  if(versao>=402){
+    const {p,erros}=await abrir('Frente de Loja','setores_frente_de_loja_50.txt');
+    await porCargo(p);
+    const q = await p.locator('[data-fn-base="lideranca"]').inputValue();
+    const aviso=await gerar(p);
+    const r=await porDomingo(p);
+    const audit=await p.evaluate(() => {
+      const ds=domingosDoMes(+$('ano').value,+$('mes').value);
+      return ds.slice(2).every((d,k)=>!(trabalhoDomingo[d]||[]).filter(i=>ehLiderancaDomingo(equipe[i]))
+        .some(i=>(trabalhoDomingo[ds[k]]||[]).includes(i)&&(trabalhoDomingo[ds[k+1]]||[]).includes(i)));
+    });
+    ok(q==='2' && r.every(x=>x.lA===1&&x.lF===1), 'Frente: liderança dentro da meta, uma por turno ('+JSON.stringify(r)+'; '+aviso?.slice(0,300)+')');
+    ok(audit,'Frente: liderança não trabalha três domingos seguidos');
+    ok(!erros.length,'Frente: sem erro de JavaScript');
+    await p.context().close();
+  }
   // Frente de Loja: começa em “Por turno” (1 + 1) e o 🤖 Sugerir põe 1 liderança em cada turno, de qualquer cargo
-  { const { p, erros } = await abrir('Frente de Loja', 'setores_frente_de_loja_50.txt');
+  if(versao<402){ const { p, erros } = await abrir('Frente de Loja', 'setores_frente_de_loja_50.txt');
     const modo = await p.evaluate(() => modoLideranca());
     await p.click('#btnSugerirLideranca'); await p.waitForTimeout(500);
     const r = await porDomingo(p);
@@ -4167,7 +4252,13 @@ async function testarLiderTurno(browser, app){
   // V280: liderança continua opcional; a escala gera primeiro, o aviso pede
   // concordância depois e guarda essa decisão no resultado.
   { const { p, erros } = await abrir('Frente de Loja', 'setores_frente_de_loja_50.txt');
-    await p.evaluate(() => { liderancaManualDomingo = { __ref: refLideranca() }; renderLiderancaDomingo(); }); await p.waitForTimeout(300);
+    if(versao>=402) await p.evaluate(() => {
+      $('modoGeracao').value='manual'; atualizarModoGeracao();
+      const ano=+$('ano').value, mes=+$('mes').value;
+      const ids=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i])&&!ehLiderancaDomingo(equipe[i]));
+      domingosDoMes(ano,mes).filter(d=>d!==balancoDoMes(ano,mes)).forEach((d,k)=>{ selecaoManualDomingo[d]=ids.slice(k*3,k*3+3); });
+    });
+    else await p.evaluate(() => { liderancaManualDomingo = { __ref: refLideranca() }; renderLiderancaDomingo(); }); await p.waitForTimeout(300);
     await p.evaluate(() => { v45GotoStep(5, false); document.getElementById('btnGerar').click(); }); await p.waitForTimeout(3000);
     const aviso = await p.evaluate(() => ({
       dlg: !!document.getElementById('v280LiderAlt'),
@@ -4176,12 +4267,12 @@ async function testarLiderTurno(browser, app){
     }));
     ok(aviso.dlg && /sem liderança/i.test(aviso.texto) && /não bloqueou/i.test(aviso.texto) && aviso.gerou,
       `V280: domingo sem liderança gera a escala e abre aviso sem bloquear o resultado (${aviso.dlg}; gerou: ${aviso.gerou})`);
-    await p.click('#v280Nao'); await p.waitForTimeout(300);
+    await p.click('#v280Nao',{timeout:4000}); await p.waitForTimeout(300);
     ok(await p.evaluate(() => !document.getElementById('v280LiderAlt') && Object.values(trabalhoDomingo || {}).some(a => Array.isArray(a) && a.length)),
       'V280: “Voltar e escolher liderança” fecha o aviso sem apagar a escala já gerada');
     await p.evaluate(() => { v45GotoStep(5, false); document.getElementById('btnGerar').click(); }); await p.waitForTimeout(3000);
     ok(await p.evaluate(() => !!document.getElementById('v280LiderAlt')), 'V280: sem concordância o aviso volta a aparecer');
-    await p.click('#v280Sim'); await p.waitForTimeout(500);
+    await p.click('#v280Sim',{timeout:4000}); await p.waitForTimeout(500);
     const aceito = await p.evaluate(() => ({
       gerou: Object.values(trabalhoDomingo || {}).some(a => Array.isArray(a) && a.length),
       ok: estadoFinalMes?.v280SemLideranca?.concordou === true,
@@ -4196,10 +4287,34 @@ async function testarLiderTurno(browser, app){
       const qs = ['Como funciona a liderança no domingo?', 'A liderança é obrigatória?', 'O que acontece se faltar liderança?'];
       return qs.map(q => t(window.v265Chat.responder(q))); });
     ok(g.every(x => /opcional/.test(x) && /pode ser gerada/.test(x) && /aviso amarelo/.test(x)), 'V281: Gabriel explica que liderança é opcional, a escala gera mesmo sem ela e o aviso aparece depois');
-    ok(g.every(x => /Sim, concordo/.test(x) && /Voltar e escolher liderança/.test(x) && /passo 3/.test(x)), 'V281: Gabriel explica os dois botões e onde escolher a liderança');
+    ok(g.every(x => /Sim, concordo/.test(x) && /Voltar e escolher liderança/.test(x) && (versao>=402?/passo Domingos e a seleção da equipe/.test(x):/passo 3/.test(x))), 'V281: Gabriel explica os dois botões e onde escolher a liderança');
     ok(!erros.length, 'sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : '')); }
+  if(versao>=402){
+    const {p,erros}=await abrir('CPD','setores_cpd_6.txt');
+    await porCargo(p);
+    const t=await p.evaluate(() => {
+      const sub=$('configFuncao').querySelector('[data-fn-subst="lideranca"]')?.value;
+      coberturaFuncao.base[sub]=0;
+      const ano=+$('ano').value, mes=+$('mes').value, d=domingosDoMes(ano,mes)[0];
+      const segundo=domingosDoMes(ano,mes)[1];
+      for(const [i,f] of equipe.entries()){
+        if(!ehLiderancaDomingo(f))continue;
+        const inicio=chaveDataLocal(new Date(ano,mes,turnoLider(i)==='FECHAMENTO'?d:segundo));
+        const fim=chaveDataLocal(new Date(ano,mes,segundo));
+        window.feriasProgramadas.push({matricula:String(f.matricula),nome:f.nome,inicio,fim});
+      }
+      return {sub,d,segundo,ferias:equipe.map((_,i)=>window.estaDeFeriasNaData(i,new Date(ano,mes,d)))};
+    });
+    const aviso=await gerar(p);
+    const r=await porDomingo(p);
+    ok(/preparador/.test(t.sub||''),'CPD: Preparador é o substituto padrão, na mesma configuração de cargos');
+    ok(r.every(x=>x.A===1&&x.F===1),'CPD: uma vaga coberta por turno, sem exceder a meta ('+JSON.stringify(r)+'; '+aviso?.slice(0,300)+')');
+    ok(r.find(x=>x.d===t.d)?.lF===0 && r.find(x=>x.d===t.segundo)?.lA===0 && r.find(x=>x.d===t.segundo)?.lF===0,'CPD: férias de um e de dois líderes são cobertas por Preparadores ('+JSON.stringify(t)+')');
+    ok(!erros.length,'CPD: sem erro de JavaScript');
+    await p.context().close();
+  }
   // CPD: falta liderança no turno → entra Preparador de dados; sempre 1 na abertura e 1 no fechamento
-  { const { p, erros } = await abrir('CPD', 'setores_cpd_6.txt');
+  if(versao<402){ const { p, erros } = await abrir('CPD', 'setores_cpd_6.txt');
     const T = await p.evaluate(() => { const s = $('modoCobertura'); s.value = 'funcao'; s.dispatchEvent(new Event('change', { bubbles: true })); const T = liderTurno(); coberturaFuncao.base[T.comp] = 0; salvarCfgFuncao(); return T; });
     await p.click('#btnSugerirLideranca'); await p.waitForTimeout(500);
     // um domingo sem o Sub (fechamento) → Encarregado + Preparador
@@ -4548,7 +4663,7 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 294) await testarSugestao5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 295) await testarTabelaMensal5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 296) await testarDomingos2x1(browser, APP_SETORES, 'Setores', abrirSetoresFL);
-       if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 297) await testarFeriados(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarFeriadoDomingo5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDomingoPorFuncao5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarRodizio2x1Automatico(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaio2x1MesPassado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarLiderancaDuplas5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaioUsaEscolhas6x1(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarAcougueSemFixo(browser, APP_SETORES, 'Setores'); await testarConfirmadosPorCargo(browser, APP_SETORES, 'Setores'); await testarMesPassadoGuardado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDuplaPorCargo(browser, APP_SETORES, 'Setores'); await testarVagaUnicaSemTurno(browser, APP_SETORES, 'Setores'); await testarAvisoTetoPorCargo(browser, APP_SETORES, 'Setores'); await testarConcordoCenarioLimpar(browser, APP_SETORES, 'Setores'); await testarDomingosEquilibrados2x1(browser, APP_SETORES, 'Setores');
+       if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 297) await testarFeriados(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarFeriadoDomingo5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDomingoPorFuncao5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarRodizio2x1Automatico(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaio2x1MesPassado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarLiderancaDuplas5x2(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarEnsaioUsaEscolhas6x1(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarAcougueSemFixo(browser, APP_SETORES, 'Setores'); await testarConfirmadosPorCargo(browser, APP_SETORES, 'Setores'); await testarMesPassadoGuardado(browser, APP_SETORES, 'Setores', abrirSetoresFL); await testarDuplaPorCargo(browser, APP_SETORES, 'Setores'); if(LIDER_NA_EQUIPE(APP_SETORES)) await testarDuplaPorCargo(browser, APP_SETORES, 'Setores (cenário de falta)', { semente: 999999, faltaAvisada: true }); await testarVagaUnicaSemTurno(browser, APP_SETORES, 'Setores'); await testarAvisoTetoPorCargo(browser, APP_SETORES, 'Setores'); await testarConcordoCenarioLimpar(browser, APP_SETORES, 'Setores'); await testarDomingosEquilibrados2x1(browser, APP_SETORES, 'Setores');
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 297) await testarImprimirMensal(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 298) await testarCenariosVariados(browser, APP_SETORES, 'Setores', abrirSetoresFL);
        if(+APP_SETORES.match(/V(\d+)\.html$/)[1] >= 365) await testarFolgaMoavi(browser, APP_SETORES, 'Setores', abrirSetoresFL);
@@ -4594,9 +4709,22 @@ async function testarSetoresAlternada(browser){   // V269: escala Manual FORA do
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + APP_SETORES); await p.waitForTimeout(1200); await abrirSetoresFL(p); await p.waitForTimeout(800);
   await p.evaluate(() => { window.v206IrParaManual(); selecaoManualDomingo = {}; const m = $('modoGeracao'); m.value = 'manual'; m.dispatchEvent(new Event('change', { bubbles: true })); renderSelecaoDomingosGeracao(); }); await p.waitForTimeout(900);
-  const info = await p.evaluate(() => { const ano = +$('ano').value, mes = +$('mes').value, bal = balancoDoMes(ano, mes), doms = domingosDoMes(ano, mes).filter(d => d !== bal), alvo = alvoCoberturaAtual(), folga = window.v258Folga?.() || 0;
-    const livres = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && !ehLiderancaDomingo(equipe[i]) && Number(equipe[i].folgaFixa) !== 0 && !historicoManual(i).ultimo && !historicoManual(i).penultimo);
-    return { doms, alvo, folga, livres }; });
+  const info = await p.evaluate(liderNaEquipe => {
+    if(liderNaEquipe){
+      // Meta explícita permite duas equipes completas, sem excluir a liderança nem
+      // forçar a mesma pessoa a trabalhar nos dois domingos.
+      const seletor=$('modoCobertura'); seletor.value='funcao'; seletor.dispatchEvent(new Event('change',{bubbles:true}));
+      const funcoes=funcoesDoSetor();
+      let vagas=20;
+      coberturaFuncao.base=Object.fromEntries(funcoes.map(f=>{
+        const n=Math.min(vagas,Math.floor(f.ids.length/2)); vagas-=n;
+        return [f.chave,n];
+      }));
+      coberturaFuncao.dom={};
+    }
+    const ano = +$('ano').value, mes = +$('mes').value, bal = balancoDoMes(ano, mes), doms = domingosDoMes(ano, mes).filter(d => d !== bal), alvo = alvoCoberturaAtual(), folga = window.v258Folga?.() || 0;
+    const livres = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && (liderNaEquipe||!ehLiderancaDomingo(equipe[i])) && Number(equipe[i].folgaFixa) !== 0 && !historicoManual(i).ultimo && !historicoManual(i).penultimo);
+    return { doms, alvo, folga, livres }; }, LIDER_NA_EQUIPE(APP_SETORES));
   const [d0, d1, d2] = info.doms, alvo = info.alvo, minimo = Math.max(1, alvo - info.folga);
   ok(info.doms.length >= 3 && info.livres.length >= alvo * 2, `cenário: ${info.doms.length} domingos, meta ${alvo} por domingo, ${info.livres.length} pessoas livres`);
   const A = info.livres.slice(0, alvo), B = info.livres.slice(alvo, alvo * 2), ultimaB = B[B.length - 1];
@@ -5020,12 +5148,24 @@ async function testarRegime274(browser, app, nome, abrir, versaoMin){
     ok(r.m === 6 && r.s.maxSeguidos === 6 && r.s.regime === '6x1', `valor guardado estragado (${lixo.slice(0, 30)}) volta ao padrão 6×1`);
   }
   await p.evaluate(k => localStorage.removeItem(k), chave);
-  // 5) Gabriel
+  // 5) Gabriel: exercita os três períodos sem depender da data da CI.
   await p.reload(); await p.waitForTimeout(1500); await abrir(p); await p.waitForTimeout(1000);
-  const g = await p.evaluate(() => { const t = h => String(h).replace(/<[^>]+>/g, ''), C = window.v265Chat; return { a: t(C.responder('qual regime está valendo?')), b: t(C.responder('a escala 5x2 já está ligada?')), c: t(C.responder('como funciona o 6x1')) }; });
-  if(semEnsaio(app))   // V322/V202: de 01/11 a 13/12/2026 o usuário escolhe 6×1 ou 5×2; a partir de 14/12/2026 só 5×2
-    ok([g.a, g.b].every(x => /6×1/.test(x) && /01\/11/.test(x) && /14\/12\/2026/.test(x) && /5×2/.test(x)), `Gabriel diz qual regime vale: 6×1 até 31/10, escolha de 01/11 a 13/12 e só 5×2 a partir de 14/12/2026: “${g.a.slice(0, 80)}…”`);
-  else ok(/6×1/.test(g.a) && /desligada/.test(g.a) && /desligada/.test(g.b), `Gabriel diz qual regime vale e que a 5×2 está desligada: “${g.a.slice(0, 80)}…”`);
+  const perguntar = () => p.evaluate(() => { const t = h => String(h).replace(/<[^>]+>/g, ''), C = window.v265Chat; return { a: t(C.responder('qual regime está valendo?')), b: t(C.responder('a escala 5x2 já está ligada?')), c: t(C.responder('como funciona o 6x1')) }; });
+  let g;
+  if(semEnsaio(app)){
+    for(const [data, padroes] of [
+      ['2026-10-31', [/6×1/, /31\/10\/2026/, /01\/11/, /14\/12\/2026/, /5×2/]],
+      ['2026-11-01', [/01\/11/, /13\/12\/2026/, /escolhe/, /6×1/, /5×2/]],
+      ['2026-12-14', [/5×2 desde 14\/12\/2026/, /6×1 foi desligado/]]
+    ]){
+      await p.clock.setFixedTime(new Date(data+'T12:00:00Z'));
+      g=await perguntar();
+      ok([g.a,g.b].every(x=>padroes.every(re=>re.test(x))), `Gabriel explica o regime em ${data}: “${g.a.slice(0,110)}…”`);
+    }
+  }else{
+    g=await perguntar();
+    ok(/6×1/.test(g.a) && /desligada/.test(g.a) && /desligada/.test(g.b), `Gabriel diz qual regime vale e que a 5×2 está desligada: “${g.a.slice(0, 80)}…”`);
+  }
   ok(/6 dias seguidos/.test(g.c) && !/desligada/.test(g.c), 'a pergunta de regra “como funciona o 6x1” continua com a resposta de sempre');
   if(!enc)await mudarMes(p,0,2027);
   // 6) o histórico anota o regime, mas abrir histórico NÃO liga nem desliga o regime
@@ -5394,6 +5534,7 @@ async function testarDialogosGabriel(browser, app, nome){
     if(await p.evaluate(()=>Object.values(trabalhoDomingo||{}).some(a=>a&&a.length)))break;
     await p.waitForTimeout(150);
   }
+  if(semEnsaio(app)&&!so5x2(app)) await p.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'));
   const identity=await p.evaluate(()=>({version:String(window.v265Chat.responder('Qual sua versão?')||''),unknown:String(window.v265Chat.responder('Qual a capital da França?')||''),regime:String(window.v265Chat.responder('Como vai ser a escala 5x2?')||'')}));
   const normCheck=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const intentPairs=await p.evaluate(()=>{const ask=q=>String(window.v265Chat.responder(q)||'');return {ambiguous:ask('Como funcionam as férias?'),vacationRights:ask('Quantos dias de férias tenho por lei?'),salary:ask('Qual é o salário da Ana?'),holidayPay:ask('Quanto recebo pelo feriado?'),holidayComp:ask('Quem recebe a folga compensatória do feriado?'),holidaySchedule:ask('Como funciona a folga de feriado?')};});
@@ -5405,7 +5546,7 @@ async function testarDialogosGabriel(browser, app, nome){
   ok(!normCheck(intentPairs.holidayComp).includes('subgerente administrativo'),`${nome}: folga compensatória não é confundida com remuneração pelo feriado`);
   ok(normCheck(intentPairs.holidaySchedule).includes('folga')&&normCheck(intentPairs.holidaySchedule).includes('feriado')&&!normCheck(intentPairs.holidaySchedule).includes('subgerente administrativo'),`${nome}: regra de folga de feriado continua sendo respondida pelo app`);
   if(so5x2(app))ok(/5×2/.test(identity.regime)&&!/6×1/.test(identity.regime), 'Gabriel diz que o Setores só gera em 5×2');
-  else if(semEnsaio(app)) ok(/regime em vigor/.test(normCheck(identity.regime))&&/01\/11/.test(identity.regime)&&/14\/12\/2026/.test(identity.regime)&&/5×2/.test(identity.regime),`${nome}: explica 6×1 até 31/10, a escolha de 01/11 a 13/12 e só 5×2 a partir de 14/12/2026`);   // V322/V202
+  else if(semEnsaio(app)) ok(/regime em vigor/.test(normCheck(identity.regime))&&/5×2 desde\s*(?:<[^>]+>\s*)?14\/12\/2026/.test(identity.regime.replace(/<[^>]+>/g,''))&&/6×1 foi desligado/.test(identity.regime),`${nome}: explica que o 5×2 está vigente e o 6×1 foi desligado`);
   else ok(/regime em vigor/.test(normCheck(identity.regime))&&/6/.test(identity.regime)&&/5/.test(identity.regime)&&/desligad/.test(normCheck(identity.regime)),`${nome}: explica 6×1 vigente e 5×2 preparada/desligada`);
   const ferias=await p.evaluate(()=>{const f=equipe[0],sit=f.situacao,det=f.situacaoDetalhe;f.situacao='AF';f.situacaoDetalhe='FERIAS TESTE';window.v270Gabriel?.reset();const a=String(window.v265Chat.responder('Quem está de férias?')||'');f.situacao=sit;f.situacaoDetalhe=det;return {a,n:f.nome};});
   ok(normCheck(ferias.a).includes(normCheck(ferias.n.split(/\s+/)[0]))&&normCheck(ferias.a).includes('ferias teste')&&!normCheck(ferias.a).includes('subgerente administrativo'),`${nome}: quem está de férias continua sendo respondido a partir do status da equipe`);

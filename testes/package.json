@@ -3,12 +3,13 @@
   "private": true,
   "description": "Testes automáticos da Escala de Setores e da Escala 2×1 de Encarregados (dados fictícios).",
   "scripts": {
-    "test": "node --test geracao-sem-trava.test.cjs misto-domingo-fechado.test.cjs impressao-setores.test.cjs && node rodar.js",
+    "test": "node --test geracao-sem-trava.test.cjs misto-domingo-fechado.test.cjs impressao-setores.test.cjs otimizar-folgas.test.cjs && node rodar.js",
     "test:completo": "node rodar.js --completo",
     "test:gabriel-dialogos": "node rodar.js --gabriel-dialogos",
     "test:gabriel-100": "node bateria-gabriel-100.js"
   },
   "devDependencies": {
-    "playwright": "^1.47.0"
+    "playwright": "^1.47.0",
+    "@electric-sql/pglite": "0.6.3"
   }
 }

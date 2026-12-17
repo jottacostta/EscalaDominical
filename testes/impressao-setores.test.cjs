@@ -70,3 +70,80 @@ test('PDF Setores: largura útil do A4, até o último dia, sem encolher a fonte
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
 });
+
+test('Resumo: tabela mensal agrupa cargos, ordena nomes A–Z e preserva as escalas',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const p=await b.newPage();
+    const erros=[];
+    p.on('pageerror',e=>erros.push(e.message));
+    await p.route('https://**',r=>r.abort());
+    await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    const r=await p.evaluate(()=>{
+      const pessoas=[['Zélia','Padeiro'],['Zoe','Balconista'],['Álvaro',' PADEIRO '],['Ana','Balconista'],['Bia','Padeiro']];
+      equipe=pessoas.map(([nome,cargo],i)=>({nome,cargo,matricula:String(100+i),setor:'Padaria',situacao:'A',folgaPendente:true}));
+      const antes=equipe.map(f=>f.matricula);
+      ultimaEscala=null;
+      trabalhoDomingo={6:[2,3]};
+      renderTabela(11,2026,27);
+      return {antes,depois:equipe.map(f=>f.matricula),linhas:[...document.querySelectorAll('#tabelaEscala tbody tr')].map(tr=>[
+        tr.cells[0].textContent,tr.cells[1].textContent.trim(),tr.cells[8].textContent==='FOLGA DOM'
+      ])};
+    });
+    assert.deepEqual(r.linhas,[
+      ['ANA','BALCONISTA',false],['ZOE','BALCONISTA',true],
+      ['ÁLVARO','PADEIRO',false],['BIA','PADEIRO',true],['ZÉLIA','PADEIRO',true]
+    ]);
+    assert.deepEqual(r.depois,r.antes);
+    await p.emulateMedia({media:'print'});
+    assert.deepEqual(await p.locator('#tabelaEscala tbody tr td:first-child').allTextContents(),r.linhas.map(l=>l[0]));
+    assert.deepEqual(erros,[]);
+  }finally{await b.close();}
+});
+
+test('Resumo: os totais semanais reproduzem as folgas da tabela mensal em cada data',async()=>{
+  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const p=await b.newPage({viewport:{width:360,height:800}});
+    const erros=[];p.on('pageerror',e=>erros.push(e.message));
+    await p.route('https://**',r=>r.abort());
+    await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    await p.evaluate(()=>{
+      equipe=[{nome:'Zélia fictícia',cargo:'Padeiro',setor:'Padaria',folgaFixa:2},
+        {nome:'Ana fictícia',cargo:'Balconista',setor:'Padaria',folgaFixa:2}];
+      trabalhoDomingo={6:[0,1],13:[0],20:[1],27:[0,1]};
+      trabalhoFeriado={}; descansosDomingo={};
+      const data=dt=>dt.getDate();
+      // A escala exibida tem folgas automáticas, DSR no Natal, sábado e semana final parcial.
+      window.ehDescansoAssociado=(i,dt)=>(i===0?[2,12,25,30]:[3,10,21,31]).includes(data(dt));
+      ultimaEscala={mes:11,ano:2026,doms:[6,13,20,27],bal:null,setor:$('setorSelecionado').value};
+      renderTabela(11,2026,null);
+      window.v45EnsureResultSummary?.();
+    });
+    const ler=()=>p.evaluate(()=>{
+      const linhas=[...document.querySelectorAll('#tabelaEscala tbody tr')];
+      const tabela=Array.from({length:31},(_,i)=>linhas.filter(tr=>/^(?:FOLGA|FOLGA DOM|DSR)$/.test(tr.cells[i+3].textContent.trim())).length);
+      const grade=[...document.querySelectorAll('.summary-dsr-day[data-dia-mes]')];
+      const dias=Object.fromEntries(grade.map(el=>[el.dataset.diaMes,Number(el.querySelector('.summary-dsr-value').textContent)]));
+      return {tabela,dias,total:grade.length,natal:linhas.map(tr=>tr.cells[27].textContent.trim()),larguraOk:grade.every(x=>x.getBoundingClientRect().right<=360)};
+    });
+    const antes=await ler();
+    assert.equal(antes.total,31);
+    assert.deepEqual(Object.values(antes.dias),antes.tabela);
+    assert.deepEqual(antes.natal,['FOLGA FER.','DSR']);
+    assert.equal(antes.dias[12],1);
+    assert.equal(antes.dias[13],1);
+    assert.equal(antes.dias[31],1);
+    assert.ok(antes.larguraOk);
+    await p.evaluate(()=>{
+      window.ehDescansoAssociado=(i,dt)=>i===0&&dt.getDate()===4;
+      // Atualiza a tabela, como no fluxo de Otimizar folgas, sem chamar o gráfico separadamente.
+      renderTabela(11,2026,null);
+    });
+    const depois=await ler();
+    assert.deepEqual(Object.values(depois.dias),depois.tabela);
+    assert.equal(depois.dias[4],1);
+    assert.equal(depois.dias[25],0);
+    assert.deepEqual(erros,[]);
+  }finally{await b.close();}
+});
