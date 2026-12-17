@@ -20,7 +20,7 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 
 | App | Versão atual (arquivo na raiz) | Link fixo |
 |---|---|---|
-| Escala de Setores | `Escala_de_Setores_V407.html` | `setores/index.html` (cópia idêntica) |
+| Escala de Setores | `Escala_de_Setores_V408.html` | `setores/index.html` (cópia idêntica) |
 | Escala 2×1 de Encarregados | `Escala_2x1_encarregados_V237.html` | `encarregados/index.html` (cópia idêntica) |
 
 - **Testes no GitHub:** `.github/workflows/testes.yml` roda a suíte rápida (inclui 50 diálogos/250 turnos por app, com classificação de intenção interna/externa/ambígua/desconhecida), a completa de 12 meses e a bateria exploratória Gabriel de **100 perguntas (50 por app)** via `npm run test:gabriel-100`. O relatório ativo é `testes/relatorio-gabriel-100.json`; `testes/relatorio-gabriel-500.json` é histórico e não representa a bateria atual. Em cada PR, push no `main` e execução manual, o workflow mantém um único job com timeout de 60 minutos e cancelamento de execução obsoleta; após instalar o Playwright, as três etapas continuam mesmo se uma reprovar, para preservar o diagnóstico e o relatório. O resultado aparece na aba **Checks** do PR.
@@ -395,3 +395,8 @@ No Setores, a liderança passa a participar da mesma seleção e conta uma únic
 
 - Setores recalcula semanas inteiras do mês atual, sem importar folga projetada do mês anterior como já cumprida. Semanas atravessadas, feriados e rodízio de domingos mantêm o fluxo anterior.
 - Teste: domingo 24 continua trabalhado; semana de 25 a 31 exibe só quinta e domingo, sem apagar a origem da projeção.
+
+### 2026-12-17 — V408 — Domingo de folga e dia fixo — ChatGPT
+
+- Ao escolher a folga automática, o motor antecipa a semana em que a pessoa folgará no domingo e terá um dia fixo.
+- Se não houver combinação válida sem mudar o domingo ou a folga fixa, a auditoria indica a sequência em vez de adicionar uma terceira folga semanal.

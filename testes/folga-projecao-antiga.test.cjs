@@ -37,3 +37,37 @@ test('Setores: domingo de folga completa o 5×2, sem acumular descanso legado ne
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
+
+test('Setores: domingo de folga conta como descanso, preservando a fixa sem acrescentar uma terceira',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();
+  await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const resultados=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';
+   return [null,4,5,6].map(folgaFixa=>{
+    motor5x2.aplicar(null);localStorage.clear();
+    equipe=[{nome:'Pessoa fictícia',matricula:'99902',horario:'06:00-14:20',turno:'Abertura',cargo:'Padeiro',setor:'Padaria',situacao:'A',folgaFixa,folgaPendente:folgaFixa===null}];
+    trabalhoDomingo={3:[],10:[0],17:[],24:[0],31:[]};
+    trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+    const plano=motor5x2.construir(),w=plano.pessoas[0].semanas.find(s=>s.inicio==='2027-01-25');
+    const aplicado=motor5x2.aplicar(plano);
+    renderTabela(0,2027,null);
+    const dias=[...$('tabelaEscala').querySelector('tbody tr').children].slice(3);
+    return {domingo:w.domingoFolga,folgas:w.folgas,aplicado,erros:plano.auditoria.erros,
+      domingo24:dias[23].className,tabela:dias.slice(24,31).flatMap((c,n)=>c.classList.contains('f')?[25+n]:[])};
+   });
+  });
+  for(const r of resultados){assert.equal(r.domingo,true);assert.equal(r.folgas.length,1);}
+  for(const r of resultados.slice(0,3)){
+   assert.equal(r.aplicado,true,JSON.stringify(r.erros));assert.equal(r.domingo24,'dom');
+   assert.deepEqual(r.tabela,[Number(r.folgas[0].slice(-2)),31]);
+  }
+  assert.deepEqual(resultados[1].folgas,['2027-01-28']);
+  assert.deepEqual(resultados[2].folgas,['2027-01-29']);
+  assert.deepEqual(resultados[3].folgas,['2027-01-30']);
+  assert.equal(resultados[3].aplicado,false);
+  assert.ok(resultados[3].erros.some(s=>s.includes('6 dias seguidos')));
+ }finally{await b.close();}
+});
