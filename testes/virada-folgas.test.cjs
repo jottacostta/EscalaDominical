@@ -16,6 +16,7 @@ test('Setores: seis meses seguidos respeitam folga fixa e dois descansos nas sem
   await p.locator('.is-abrir:visible').first().click();
   await p.locator('#arquivoTxt').setInputFiles(path.join(__dirname,'dados','setores_frente_de_loja_50.txt'));
   await p.waitForFunction(()=>equipe.length===50);
+  const avisosSabado=[];
   for(const mes of [6,7,8,9,10,11]){
    const r=await p.evaluate(m=>{
     for(const [k,val] of [['ano',2027],['mes',m]]){
@@ -31,11 +32,13 @@ test('Setores: seis meses seguidos respeitam folga fixa e dois descansos nas sem
     const plano=motor5x2.plano(),prefixo='2027-'+String(m+1).padStart(2,'0');
     const semanas=plano?Object.values(plano.pessoas).flatMap(x=>x.semanas).filter(x=>x.inicio.startsWith(prefixo)&&x.fim.startsWith(prefixo)):[];
     return {ok:plano?.auditoria.ok,status:$('validacao').innerText,quantidade:semanas.length,
-      inconsistencias:semanas.filter(x=>x.folgas.length+Number(x.domingoFolga)!==2)};
+      avisoSabado:$("validacao").textContent.includes("O motor preservou o sábado fixo"), inconsistencias:semanas.filter(x=>x.folgas.length+Number(x.domingoFolga)!==2)};
    },mes);
    assert.equal(r.ok,true,`mês ${mes+1}: ${r.status}`);
    assert.ok(r.quantidade>=150);
    assert.deepEqual(r.inconsistencias,[]);
+   if(r.avisoSabado)avisosSabado.push(mes);
   }
+  assert.ok(avisosSabado.length>0,"A falta de cobertura por sábado fixo deve ser explicada em ao menos um dos cenários");
  }finally{await b.close();}
 });

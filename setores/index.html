@@ -6238,9 +6238,16 @@ function trabalharBaseNaData(i,dt,domOverride={}){
 function candidatoPodeDomingo5x2(i,d){
   const f=equipe[i];
   if(!f||foraDom(f))return false;
-  // Com sábado fixo, trabalhar domingo antes da próxima semana de domingo livre
-  // criaria 6 dias seguidos. A seleção manual continua possível, com auditoria.
-  if((!f.folgaPendente&&diaFolgaExtra(f.folgaFixa)===6)||diaFolgaExtra(f.folgaFixaExtra)===6)return false;
+  // Se a próxima semana terminar com sábado e domingo de folga,
+  // este domingo seguido de segunda a sexta formaria seis jornadas.
+  // Férias confirmadas de seg–sex interrompem a sequência sem inventar DSR.
+  // Não presumir feriado de folga: a escala de feriados ainda pode mudar.
+  if((!f.folgaPendente&&diaFolgaExtra(f.folgaFixa)===6)||diaFolgaExtra(f.folgaFixaExtra)===6){
+    const ano=+$('ano').value,mes=+$('mes').value;
+    const proximaFolgaConfirmada=[1,2,3,4,5].some(offset=>
+      window.estaDeFeriasNaData?.(i,new Date(ano,mes,Number(d)+offset,12))===true);
+    if(!proximaFolgaConfirmada)return false;
+  }
   return Number(d)!==1||window.motor5x2?.podeDomingoDeVirada?.(i)!==false;
 }
 function diasDescansoProibidosBalance(f,dt){
@@ -9238,6 +9245,16 @@ function gerarSetoresCore(){
     if(modoGeracaoAtual!=='manual' && !ehBalanco){
       const cob=coberturaOperacional(esc,d);
       if(!cob.ok) avisos.push(`${formatarDataDomingo(d)}: cobertura funcional insuficiente — ${cob.faltas.join('; ')}.`);
+    }
+    if(!ehBalanco&&!semComplemento&&modoGeracaoAtual!=='manual'&&esc.length<alvoDia){
+      const date=new Date(ano,mes,d,12);
+      const fixosSabado=ativosOperacionais.filter(i=>{
+        const f=equipe[i];
+        const fixou=(!f.folgaPendente&&diaFolgaExtra(f.folgaFixa)===6)||diaFolgaExtra(f.folgaFixaExtra)===6;
+        return fixou&&!foraDom(f)&&!esc.includes(i)&&!window.estaDeFeriasNaData?.(i,date)&&
+          podeDomingo(i,idx)&&!candidatoPodeDomingo5x2(i,d);
+      });
+      if(fixosSabado.length) avisos.push(`${formatarDataDomingo(d)}: ${esc.length} de ${alvoDia} pessoas. O motor preservou o sábado fixo: escalar ${fixosSabado.length===1?'mais uma pessoa nessas condições':'essas pessoas'} sem uma pausa confirmada na semana seguinte poderia gerar seis dias seguidos. Revise a cobertura sem alterar as folgas fixas.`);
     }
     trabalhoDomingo[d]=esc;
     esc.forEach(i=>registrarDescansosDoDomingo(d,i));
