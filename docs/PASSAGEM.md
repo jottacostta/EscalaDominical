@@ -390,3 +390,8 @@ No Setores, a liderança passa a participar da mesma seleção e conta uma únic
 
 - Libera somente a reserva técnica do próprio app para o rascunho atual; se a quota continuar indisponível, tenta a cópia de recuperação no IndexedDB.
 - Com acesso à filial validado, a falta de espaço na fila local não impede por si só o envio à nuvem; o app só confirma o envio direto quando recebe o recibo correto.
+
+### 2026-12-17 — V407 — Folga de previsão do mês anterior
+
+- Setores recalcula semanas inteiras do mês atual, sem importar folga projetada do mês anterior como já cumprida. Semanas atravessadas, feriados e rodízio de domingos mantêm o fluxo anterior.
+- Teste: domingo 24 continua trabalhado; semana de 25 a 31 exibe só quinta e domingo, sem apagar a origem da projeção.
