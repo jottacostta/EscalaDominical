@@ -399,4 +399,4 @@ No Setores, a liderança passa a participar da mesma seleção e conta uma únic
 ### 2026-12-17 — V408 — Domingo de folga e dia fixo — ChatGPT
 
 - Ao escolher a folga automática, o motor antecipa a semana em que a pessoa folgará no domingo e terá um dia fixo.
-- Se não houver combinação válida sem mudar o domingo ou a folga fixa, a auditoria trata a sequência separadamente. Seis dias de domingo a sexta com sábado fixo e domingo de repouso não geram terceira folga; a auditoria emite um aviso sem confundir a sequência com o total semanal. Sete dias continuam reprovados.
+- Se não houver combinação válida sem mudar o domingo ou a folga fixa, a auditoria trata a sequência separadamente. Seis dias na virada da semana que terminam antes do descanso fixo, com o domingo da semana de repouso, não geram terceira folga; a auditoria emite um aviso sem confundir a sequência com o total semanal. Sete dias continuam reprovados.

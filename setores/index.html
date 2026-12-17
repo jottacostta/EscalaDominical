@@ -9373,7 +9373,9 @@ function gerarSetoresCore(){
   if(plano5x2){
     const excecoes=plano5x2.compensacoes6x3?.length||0;
     $('validacao').textContent+='\n\n'+(excecoes?'✅ O motor aplicou o 6+3 a '+excecoes+' pessoa(s) para cobrir o turno.':'✅ Folgas do 5×2 conferidas.');
-    if(plano5x2.auditoria?.avisos?.length)$('validacao').textContent+='\n⚠️ '+plano5x2.auditoria.avisos.slice(0,2).join(' · ');
+    const alertasJornada=plano5x2.auditoria?.avisosJornada||[], alertasGerais=(plano5x2.auditoria?.avisos||[]).filter(a=>!alertasJornada.includes(a));
+    if(alertasJornada.length)$('validacao').textContent+='\n⚠️ Jornada: '+alertasJornada.slice(0,2).join(' · ')+(alertasJornada.length>2?' · Mais '+(alertasJornada.length-2)+' caso(s) no mês.':'');
+    if(alertasGerais.length)$('validacao').textContent+='\n⚠️ '+alertasGerais.slice(0,2).join(' · ');
   }
 }
 
@@ -18575,7 +18577,7 @@ function domingosQuantidadeForaDoSugerido(){
   function trabalhandoNoPlano(plano,i,dt){return !descansoExistente(i,dt)&&!chaveNoPlano(plano,i,dataKey(dt));}
   function auditar(plano){
     if(plano?.experimento==='v292')return {ok:false,erros:['Teste sem validade real: não pode ser usado na escala oficial.'],avisos:[]}; // V292: trava só planos experimentais.
-    const erros=[...(Array.isArray(plano?.erros)?plano.erros:[])],avisos=[];
+    const erros=[...(Array.isArray(plano?.erros)?plano.erros:[])],avisos=[],avisosJornada=[];
     if(!plano||typeof plano!=='object'||plano.regime!=='5x2'||!plano.pessoas||typeof plano.pessoas!=='object')return{ok:false,erros:['Plano 5×2 ausente ou inválido.'],avisos:[]};
     const equipeAtualLista=equipeAtual(),semanas=semanasDoMes(),esperadas=semanas.filter(semanaTem5x2),designadas=plano.designadas||plano.adicionadas||{},porData=new Map();
     const add=(msg)=>{if(msg&&!erros.includes(msg))erros.push(msg);};
@@ -18632,18 +18634,21 @@ function domingosQuantidadeForaDoSugerido(){
           seq++;
           if(dt>=primeiro&&seq>lim){
             const nome=f?.nome||'Pessoa '+(i+1);
-            const sabado=new Date(dt);sabado.setDate(dt.getDate()+1);
-            const sem=dt.getDay()===5&&SETORES&&seq===6&&lim===5&&
-              esperadas.find(dias=>dataKey(dias[5])===dataKey(sabado));
-            const wk=sem&&plano.pessoas[String(i)]?.semanas?.find(w=>w.inicio===dataKey(sem[0]));
-            const anterior=sem&&new Date(sem[0]);if(anterior)anterior.setDate(anterior.getDate()-7);
+            const proximo=new Date(dt);proximo.setDate(dt.getDate()+1);
+            const segunda=segundaDaSemana(dt),inicioSemana=dataKey(segunda);
+            const cruzouSemana=dt.getDay()>=1&&dt.getDay()<=5;
+            const sem=SETORES&&seq===6&&lim===5&&cruzouSemana&&
+              esperadas.find(dias=>dataKey(dias[0])===inicioSemana);
+            const wk=sem&&plano.pessoas[String(i)]?.semanas?.find(w=>w.inicio===inicioSemana);
+            const anterior=sem&&new Date(segunda);if(anterior)anterior.setDate(anterior.getDate()-7);
             const prev=anterior&&plano.pessoas[String(i)]?.semanas?.find(w=>w.inicio===dataKey(anterior));
-            const sabadoFixo=(!f?.folgaPendente&&diaFolgaExtra(f?.folgaFixa)===6)||diaFolgaExtra(f?.folgaFixaExtra)===6;
-            // A sequência cruza a semana civil, mas sábado fixo e domingo
-            // já completam os dois descansos da semana que começa na segunda.
-            if(wk&&domingoDeFolga(i,sem)&&sabadoFixo&&wk.folgas?.length===1&&wk.folgas.includes(dataKey(sabado))&&
-               (!prev||prev.folgas?.length===2)&&!trabalhandoNoPlano(plano,i,sabado))
-              avisos.push(`${nome}: 6 dias consecutivos na virada da semana até ${k}. Sábado e domingo são as duas folgas; confira a jornada.`);
+            const dia=proximo.getDay();
+            const fixo=dia!==0&&((!f?.folgaPendente&&diaFolgaExtra(f?.folgaFixa)===dia)||diaFolgaExtra(f?.folgaFixaExtra)===dia);
+            // Os seis dias cruzam a segunda-feira; a folga fixa do dia seguinte
+            // e o domingo já completam os descansos, sem alterar o rodízio.
+            if(wk&&domingoDeFolga(i,sem)&&fixo&&wk.folgas?.length===1&&wk.folgas.includes(dataKey(proximo))&&
+               (!prev||prev.folgas?.length===prev.alvo)&&!trabalhandoNoPlano(plano,i,proximo))
+              avisosJornada.push(`${nome}: 6 dias consecutivos na virada da semana até ${k}. A folga fixa e o domingo são os dois descansos; confira a jornada.`);
             else add(`${nome}: ${seq} dias seguidos na fronteira ${k} (máximo ${lim}).`);
           }
         }else seq=0;
@@ -18663,7 +18668,7 @@ function domingosQuantidadeForaDoSugerido(){
       }
       if(Math.abs(a-b)>1)avisos.push('Folgas de '+data+': '+a+' na abertura e '+b+' no fechamento. Confira a cobertura.');
     }
-    return{ok:erros.length===0,erros:[...new Set(erros)],avisos:[...new Set(avisos)]};
+    return{ok:erros.length===0,erros:[...new Set(erros)],avisos:[...new Set([...avisos,...avisosJornada])],avisosJornada:[...new Set(avisosJornada)]};
   }
   function aplicar(plano){
     window.v388PreviaPlanoVersao=(window.v388PreviaPlanoVersao||0)+1; // V386: invalida a apresentação, não o cálculo
