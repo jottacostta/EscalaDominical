@@ -167,6 +167,56 @@ function escalaTesteCobertura(setor,cargo,ajustar=()=>{}){
   ajustar(c);
   return c.motor5x2.construir();
 }
+
+test('V409: semana de segunda a domingo, fixa de sábado preservada e seis dias na virada só com aviso',()=>{
+  let ctx;
+  const plano=escalaTesteCobertura('PADARIA','Padeiro',c=>{
+    ctx=c;
+    c.equipe=[{matricula:'teste-01',nome:'Pessoa fictícia',folgaFixa:6,folgaPendente:false,turno:'ABERTURA',cargo:'Padeiro',situacao:'A'}];
+    c.trabalhoDomingo={3:[],10:[0],17:[],24:[0],31:[]};
+  });
+  assert.equal(plano.auditoria.ok,true,JSON.stringify(plano.auditoria.erros));
+  assert.ok(plano.auditoria.avisosJornada.some(e=>e.includes('6 dias consecutivos')));
+  const semanas=plano.pessoas[0].semanas.filter(w=>w.inicio.startsWith('2027-01')&&w.fim.startsWith('2027-01'));
+  for(const w of semanas){
+    assert.equal(w.folgas.length+Number(w.domingoFolga),2);
+    assert.ok(w.folgas.some(k=>new Date(k+'T12:00:00').getDay()===6),'preserva sábado fixo');
+  }
+  assert.deepEqual([...plano.pessoas[0].semanas.find(w=>w.inicio==='2027-01-25').folgas],['2027-01-30']);
+  const adulterado=JSON.parse(JSON.stringify(plano));
+  const w=adulterado.pessoas[0].semanas.find(w=>w.inicio==='2027-01-25');
+  w.folgas.push('2027-01-29');w.designadas.push('2027-01-29');
+  adulterado.designadas['2027-01-29']=[0];adulterado.adicionadas=adulterado.designadas;
+  const extra=ctx.motor5x2.auditar(adulterado);
+  assert.equal(extra.ok,false);
+  assert.ok(extra.erros.some(e=>e.includes('2027-01-25')&&e.includes('esperadas 1')));
+  // Falsifica a semana anterior, retirando a última pausa. Sete consecutivos
+  // devem continuar reprovados, mesmo se a opção 6+3 estiver desativada.
+  const longa=JSON.parse(JSON.stringify(plano)),p=longa.pessoas[0];
+  const anterior=p.semanas.find(w=>w.inicio==='2027-01-18');
+  anterior.folgas=['2027-01-18','2027-01-19'];anterior.designadas=anterior.folgas.slice();
+  for(const data of Object.keys(longa.designadas))if(data>='2027-01-18'&&data<='2027-01-24')delete longa.designadas[data];
+  for(const data of anterior.folgas)longa.designadas[data]=[0];
+  longa.adicionadas=longa.designadas;
+  const sete=ctx.motor5x2.auditar(longa);
+  assert.equal(sete.ok,false);
+  // Sábado fixo também é reconhecido pelo cadastro, por isso este cenário
+  // remove temporariamente a folga fixa e testa uma jornada sem pausa.
+  assert.ok(sete.erros.some(e=>e.includes('faltou respeitar a folga fixa')));
+  ctx.equipe[0].folgaFixa=null;ctx.equipe[0].folgaPendente=true;
+  const seteSemFixa=ctx.motor5x2.auditar(longa);
+  assert.ok(seteSemFixa.erros.some(e=>/7 dias seguidos/.test(e)),JSON.stringify(seteSemFixa.erros));
+});
+
+test('V409: cadastro automático nunca serializa o valor provisório de terça',()=>{
+  const c=vm.createContext({norm:v=>String(v).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()});
+  vm.runInContext(select('function normalizarFolgaFixa(', 'const nomeDiaFolga='),c);
+  assert.equal(vm.runInContext('textoFolgaDoCadastro({folgaFixa:2,folgaPendente:true})',c),'');
+  assert.equal(vm.runInContext('textoFolgaDoCadastro({folgaFixa:null})',c),'');
+  assert.equal(vm.runInContext('textoFolgaDoCadastro({folgaFixa:2,folgaPendente:false})',c),'TER');
+  assert.equal(vm.runInContext('textoFolgaDoCadastro({folgaFixa:6,folgaPendente:false})',c),'SÁB');
+});
+
 test('5×2 protege o mesmo cargo e horário na Padaria e nos demais setores',()=>{
   for(const [setor,cargo] of [['PADARIA','Padeiro'],['AÇOUGUE','Açougueiro']]){
     const plano=escalaTesteCobertura(setor,cargo);
@@ -244,7 +294,7 @@ test('6+3 escolhe a próxima semana de segunda a domingo, sem mexer no domingo',
 test('6+3 oficial depende da marcação no mês, filial e setor; histórico preserva a confirmação',()=>{
   const exec=()=> {
     const ls=new Map(), campos={mes:{value:0},ano:{value:2027},setorSelecionado:{value:'TESTE'}};
-    const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2027-01-28','2026-12-31','2027-02-02','2027-02-05'];
+    const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2026-12-31','2027-02-02','2027-02-05'];
     const c={console,Date,document:{readyState:'loading',getElementById:k=>campos[k]?{...campos[k],addEventListener(){}}:null,addEventListener(){}},
       localStorage:{getItem:k=>ls.get(k),setItem:(k,v)=>ls.set(k,v)},equipe:[{matricula:'ficticia',nome:'Pessoa A',folgaPendente:true,turno:'ABERTURA'}],
       trabalhoDomingo:{3:[],10:[0],17:[0],24:[0],31:[]},trabalhoFeriado:{},folgasCompensatorias:{},feriados:()=>({}),estadoFinalMes:{},
