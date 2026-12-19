@@ -18,9 +18,11 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 
 ## 1. Estado atual
 
+- **V409 (proposta):** consolidação única #213, #224 e #226 sobre main V407; não mesclar até CI integral verde e autorização do gerente. Preservar os branches antigos para rastreabilidade.
+
 | App | Versão atual (arquivo na raiz) | Link fixo |
 |---|---|---|
-| Escala de Setores | `Escala_de_Setores_V407.html` | `setores/index.html` (cópia idêntica) |
+| Escala de Setores | `Escala_de_Setores_V409.html` | `setores/index.html` (cópia idêntica) |
 | Escala 2×1 de Encarregados | `Escala_2x1_encarregados_V237.html` | `encarregados/index.html` (cópia idêntica) |
 
 - **Testes no GitHub:** `.github/workflows/testes.yml` roda a suíte rápida (inclui 50 diálogos/250 turnos por app, com classificação de intenção interna/externa/ambígua/desconhecida), a completa de 12 meses e a bateria exploratória Gabriel de **100 perguntas (50 por app)** via `npm run test:gabriel-100`. O relatório ativo é `testes/relatorio-gabriel-100.json`; `testes/relatorio-gabriel-500.json` é histórico e não representa a bateria atual. Em cada PR, push no `main` e execução manual, o workflow mantém um único job com timeout de 60 minutos e cancelamento de execução obsoleta; após instalar o Playwright, as três etapas continuam mesmo se uma reprovar, para preservar o diagnóstico e o relatório. O resultado aparece na aba **Checks** do PR.
@@ -31,8 +33,8 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 - **PR #88 (Manus):** Setores V279 / Encarregados V187, bateria de diálogos e separação de intenções do Gabriel; mesclada em 18/10/2026 no merge commit `8f1e2fb`; o branch `chatgpt/gabriel-responde-versao` foi mantido.
 - **Conversa nova?** Comece por [`docs/INICIO_NOVA_CONVERSA.txt`](INICIO_NOVA_CONVERSA.txt): regras de continuidade e a mensagem para colar.
 - **Branches antigos do ChatGPT** (todos já incorporados ao `main` ou com PR fechado): `chatgpt/teste-integracao`, `chatgpt/propostas-*`, `chatgpt/setores-filtro-escala-manual`, `chatgpt/setores-v231-…`, `chatgpt/setores-v232-…`, `chatgpt/sugestoes-escala-manual` e os dois `chatgpt/setores-v233-…`. **Não use nenhum deles.** O Claude não consegue apagar branches deste ambiente; o dono pode apagá-los no GitHub (aba **Branches** → 🗑️).
-- **Próximo número de versão:** Setores **V389**, Encarregados **V238**.
-- **Política automática atual:** antes de `2026-12-14`, o plano seleciona 6×1; em `2026-12-14` e depois, seleciona 5×2 (corte adiantado pela empresa; a EC 141 entra em vigor em 16/12/2026). No app de Encarregados, os domingos continuam como política separada 2×1. `window.escalaMotor` expõe `motorParaData()`, `planoPeriodo()` e `historico()`; nesta entrega o motor 6×1 e seus validadores ainda não foram substituídos pelo dispatcher 5×2.
+- **Próximo número de versão:** Setores **V410**, Encarregados **V238**.
+- **Política automática atual:** no Setores, gerar/recalcular usa só 5×2; 6×1 é histórico. Semana segunda–domingo, duas folgas totais: domingo trabalhado = duas de segunda a sábado; domingo de folga = uma de segunda a sábado. Uma fixa opcional permanece; o motor escolhe as demais. Seis dias consecutivos na virada só com aviso e fixa preservada; sete são rejeitados. Encarregados mantém política própria.
 - **Plano legal e de execução:** [`docs/PLANO_5x2.md`](PLANO_5x2.md) foi copiado da PR #96 para esta branch. Ele organiza o diagnóstico, o motor 5×2, os avisos de transição, a homologação e o go-live antes de 16/12/2026.
 - **Documentação em seis pilares:** PRD, TRD, fluxos, Design System, modelo de dados e plano foram iniciados na PR #82 (`chatgpt/documentacao-seis-pilares`). São mapas iniciais; as lacunas precisam ser verificadas contra o código, os testes e as decisões do gerente.
 - **Manuais de uso (Claude Docs, atualizados pelo Claude — decisão do dono em 12/10/2026):**
@@ -45,6 +47,9 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 ---
 
 ## 2. Mapa técnico — Escala de Setores (`Escala_de_Setores_Vnnn.html`, ~12,7 mil linhas)
+
+### V409 — motor semanal e importação
+- A chave da semana é segunda a domingo; o plano aprovado prevalece sobre projeções de DSR antigas no mês atual. `folgaPendente` distingue ausência de fixa; `auditar` exige alvo semanal exato em semanas completas e registra `avisosJornada` para a exceção de seis dias na virada, sem aceitar sete. O rodízio continua independente.
 
 ### Camadas recentes (V322–V337) — detalhes no Diário
 - **V337 — janela do horário ao colocar pela tabela:** `window.v337HorarioTabela = {abrir(d,i), escolher(h), cancelar(), vaiColocar(d,i)}`. Ouve o clique em `#previaTabelaFolgas td[data-pv-dom]` na **fase de captura** (antes da V330) e só segura o toque que vai **colocar** um operacional (não liderança, não balanço, não `foraDom`); abre `#v337Janela` (CSS `<style id="v337-horario-tabela">`) com `listaHorariosDomingoParaData(d)` e marca com ⭐ o início mais perto de `horarioHabitualInicio(i)`. Ao escolher chama `window.v330DomingoClicavel.toggle(d,i,h)` — o `toggle` da V330 ganhou o 3º parâmetro opcional `hEscolhido` (linha `// V337`); sem ele continua o 1º horário da lista (os testes antigos usam assim). Sem horários cadastrados, cai no comportamento antigo.
@@ -159,6 +164,19 @@ As camadas mais novas ficam por último e podem "embrulhar" funções antigas: g
   - V169: `window.bloqueioFolgaFeriado` é embrulhado — no À mão/Misto, a folga (DSR, `descansosDoCandidato`) de quem foi marcado num domingo bloqueia o feriado nesse dia, mesmo antes de gerar. No Gerar, `#v169Resumo` mostra o modo e…48125 tokens truncated… melhor que na V235.
 - **Teste:** `testes/rodar.js` também confere o logo completo (altura/largura > 0,6).
 - **Para trocar/acrescentar figura:** as figuras vêm de `googlefonts/noto-emoji`, pasta `2D/png/72/emoji_uXXXX.png`, convertidas para WebP (qualidade 88). Com isso, monte o `IMG`/`MAPA`.
+
+## 4. Armadilhas — atualização V409
+
+- Não confundir descanso projetado do mês anterior com descanso já realizado na semana atual. Auditar e renderizar o plano aprovado; não remover dados históricos nem contar uma terceira folga.
+- Os testes antigos que exigiam sempre cinco dias seguidos não cobrem a exceção de virada aprovada pelo Gerente; exigir aviso explícito e rejeitar sete.
+- A main V407 já continha um trecho truncado literalmente neste documento. Preservamos o texto disponível e registramos a recuperação do trecho perdido como pendência, sem inventar informações.
+
+## 5. Diário — entradas recentes
+
+### 2026-12-18 — Setores V409 — ChatGPT
+- **O que mudou:** consolidação #213/#224/#226 sobre a V407, reposicionando as folgas pendentes/legadas e mantendo o rodízio dominical. Semana segunda–domingo; exatamente duas folgas; fixa opcional preservada. Seis dias na virada com aviso; sete nunca aceitos.
+- **Testes:** regressões unitárias e de navegador incorporadas; CI integral pendente. Encarregados V237 e Supabase não alterados.
+- **Para continuar:** confirmar checks verdes e autorização do Gerente antes da integração; atualizar manual externo e recuperar a parte antiga truncada desta passagem.
 
 ### 2026-10-12 — Documentação — regra de ouro de UX/UI — Claude
 - **O que mudou e por quê:** o dono pediu que o app seja fácil de entender **como se fosse usado por uma criança de 10 anos aprendendo informática**. Isso virou regra para os dois assistentes: a seção **4.1 do `AGENTS.md`**, um checklist de 10 itens para conferir antes de todo PR que mexe em tela. Está repetida no `CLAUDE.md` e no texto de colar do ChatGPT.
@@ -331,6 +349,9 @@ O detalhe de cada versão está no `CHANGELOG.md`.
 ---
 
 ## 6. Pendências e ideias (atualize ao resolver ou criar)
+
+- **Integridade do diário:** a main V407 já continha um marcador literal de truncamento; recuperar o trecho antigo a partir de commits anteriores em uma revisão documental separada (não reconstruir por suposição).
+- **V409 — consolidação #213/#224/#226:** código e regressões consolidados; conferir CI rápido, completo e Gabriel no SHA da nova PR, inclusive tabela/PDF, virada do mês e cobertura por turno. Manual externo no Claude Docs precisa de texto atualizado sobre a fixa opcional e o aviso de seis dias; não atualizado aqui. Merge apenas após aprovação do Gerente.
 
 - **Auditoria documental de 17/10/2026:** validar as referências e confrontar integralmente PRD, TRD, fluxos, Design System, modelo de dados e plano com os apps atuais, Setores V286, Encarregados V190 e `testes/rodar.js`. A auditoria confirmou que os seis pilares são mapas iniciais, não validados por completo; não declarar a documentação concluída antes de registrar evidências por documento. Conferir também o resultado final do workflow da PR #82.
 - **Motor 5×2 — feito na V303/V199 (Claude, 23/10/2026):** alvo de 2 descansos contando o domingo de folga, ≤5 dias seguidos com a fronteira 15/16/12, compensatória fora do descanso, plano montado depois do Gerar e sem plano fantasma do mesmo mês. **Falta:** limite de cobertura por dia no motor oficial (#116 item 2, decisão do Gerente), CCT mensal com 2 descansos na média (**base feita na V362/V231 — Portaria MTE 2.041/2026, 24/11/2026: o app calcula o mínimo mensal `⌈dias×2÷7⌉` e confere com `window.v362Compensatorio`; falta LIGAR no gerador para distribuir as folgas**), e homologação com dados reais. Texto anterior: ligar `window.escalaMotor` a um dispatcher separado, gerar duas folgas semanais de verdade sem apenas trocar o limite de dias consecutivos, carregar o estado dos últimos 7 dias na fronteira 15/16/12/2026, manter domingos 2×1 no app de Encarregados, auditar o mesmo plano usado na geração e persistir `motorPolicy`/`engineSegments` no histórico sem permitir que históricos antigos mudem a política vigente.

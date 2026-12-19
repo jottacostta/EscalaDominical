@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V407</title>
+<title>Escala de Setores — V409</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V409 [ChatGPT] — FOLGAS 5×2: consolida as PRs #213, #224 e #226 sobre a V407. Preserva folgas automáticas na importação e no histórico; duas folgas por semana de segunda a domingo. Domingo de folga conta no total. Seis dias na virada com aviso quando preservada a folga fixa; sete dias são recusados.
 V407 [ChatGPT] — FOLGAS: não reaplica previsão antiga em semana já incluída no mês, sem mudar o rodízio.
 V406 [Claude] — GABRIEL APRENDE COM VOCÊ: embaixo de cada resposta do Gabriel aparece “🙋 Não era isso? Me ensine” (só em aparelho que entrou com o código do setor).
        A pessoa pode escrever o que queria saber (opcional). Antes de sair do aparelho, nomes da equipe viram [pessoa] e matrículas viram [matrícula].
@@ -3248,7 +3249,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V407 · Folga duplicada na virada</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V409 · Folgas semanais 5×2</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3926,7 +3927,7 @@ $('setorSelecionado').onchange=()=>{
 };
 
 function renderEquipe(){
-  $('equipeLista').innerHTML=equipe.map(f=>{ const naoApto=estaNaoAptoDomingo(f); return `<div class="person ${String(f.situacao||'A').toUpperCase()==='EP'?'emprestado-origem':''}"><div class="person-info"><b>${htmlEsc(String(f.nome||'').toUpperCase())}</b><small>${htmlEsc(String(f.cargo||'').toUpperCase())} • ${htmlEsc(String(f.setor||'').toUpperCase())}${f.subsetor?' • '+htmlEsc(String(f.subsetor).toUpperCase()):''} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}${f.horario?' • '+htmlEsc(String(f.horario).trim()):''} • FOLGA ${nomeDiaFolga(f.folgaFixa)} • SIT. ${htmlEsc(String(f.situacao||'A').toUpperCase())}${f.emprestadoDe?' • EMPRESTADO DE '+htmlEsc(String(f.emprestadoDe).toUpperCase()):''}${f.emprestadoPara?' • EMPRESTADO PARA '+htmlEsc(String(f.emprestadoPara).toUpperCase()):''}</small></div><label class="apto-toggle"><input type="checkbox" class="chk-apto-dom" data-aptidao-id="${htmlEsc(chaveFuncionario(f))}" ${naoApto?'checked':''}> NÃO APTO</label></div>`; }).join('');
+  $('equipeLista').innerHTML=equipe.map(f=>{ const naoApto=estaNaoAptoDomingo(f); return `<div class="person ${String(f.situacao||'A').toUpperCase()==='EP'?'emprestado-origem':''}"><div class="person-info"><b>${htmlEsc(String(f.nome||'').toUpperCase())}</b><small>${htmlEsc(String(f.cargo||'').toUpperCase())} • ${htmlEsc(String(f.setor||'').toUpperCase())}${f.subsetor?' • '+htmlEsc(String(f.subsetor).toUpperCase()):''} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}${f.horario?' • '+htmlEsc(String(f.horario).trim()):''} • ${diaFixoDoCadastro(f)===null?'FOLGAS AUTOMÁTICAS':'FOLGA FIXA '+textoFolgaDoCadastro(f)} • SIT. ${htmlEsc(String(f.situacao||'A').toUpperCase())}${f.emprestadoDe?' • EMPRESTADO DE '+htmlEsc(String(f.emprestadoDe).toUpperCase()):''}${f.emprestadoPara?' • EMPRESTADO PARA '+htmlEsc(String(f.emprestadoPara).toUpperCase()):''}</small></div><label class="apto-toggle"><input type="checkbox" class="chk-apto-dom" data-aptidao-id="${htmlEsc(chaveFuncionario(f))}" ${naoApto?'checked':''}> NÃO APTO</label></div>`; }).join('');
   $('equipeLista').querySelectorAll('.chk-apto-dom').forEach(ch=>ch.onchange=()=>{
     aptitudeTouched=true;
     const aptidaoId=String(ch.dataset.aptidaoId||'');
@@ -3985,6 +3986,9 @@ function normalizarFolgaFixa(valor, padrao=2){
   const mapa={dom:0,domingo:0,seg:1,segunda:1,ter:2,terca:2,terça:2,qua:3,quarta:3,qui:4,quinta:4,sex:5,sexta:5,sab:6,sáb:6,sabado:6,sábado:6};
   return Object.prototype.hasOwnProperty.call(mapa,chave) ? mapa[chave] : padrao;
 }
+// Valores transitórios de cadastros antigos nunca viram escolha manual ao reimportar.
+const diaFixoDoCadastro=f=>!f||f.folgaPendente?null:normalizarFolgaFixa(f.folgaFixa,null);
+const textoFolgaDoCadastro=f=>{const dia=diaFixoDoCadastro(f);return dia===null?'':['DOM','SEG','TER','QUA','QUI','SEX','SÁB'][dia];};
 const nomeDiaFolga=v=>['DOM','SEG','TER','QUA','QUI','SEX','SÁB'][normalizarFolgaFixa(v)]||'—';
 
 function editorSetor(valor){
@@ -7166,7 +7170,9 @@ function conformidadeMesSet(mes,ano,bal){
   if(nomesSeguidos.length){
     const nomes=nomesSeguidos.slice(0,6).join(', '),mais=nomesSeguidos.length>6?` (+${nomesSeguidos.length-6})`:'';
     itens.push({st:'bad',t:tituloSeguidos,d:`Mais de 5 dias seguidos: ${nomes}${mais}.`});
-  }else if(!plano||auditoria?.ok!==true){
+  }else if(auditoria?.avisosJornada?.length){
+     itens.push({st:'warn',t:tituloSeguidos,d:auditoria.avisosJornada.join(' · ')});
+   }else if(!plano||auditoria?.ok!==true){
     itens.push({st:'warn',t:tituloSeguidos,d:auditoria?.ok===false
       ?'O motor não aprovou a escala. Revise os avisos e gere novamente.'
       :'Gere a escala para conferir os dias seguidos.'});
@@ -9372,7 +9378,9 @@ function gerarSetoresCore(){
   if(plano5x2){
     const excecoes=plano5x2.compensacoes6x3?.length||0;
     $('validacao').textContent+='\n\n'+(excecoes?'✅ O motor aplicou o 6+3 a '+excecoes+' pessoa(s) para cobrir o turno.':'✅ Folgas do 5×2 conferidas.');
-    if(plano5x2.auditoria?.avisos?.length)$('validacao').textContent+='\n⚠️ '+plano5x2.auditoria.avisos.slice(0,2).join(' · ');
+    const alertasJornada=plano5x2.auditoria?.avisosJornada||[], alertasGerais=(plano5x2.auditoria?.avisos||[]).filter(a=>!alertasJornada.includes(a));
+    if(alertasJornada.length)$('validacao').textContent+='\n⚠️ Jornada: '+alertasJornada.slice(0,2).join(' · ')+(alertasJornada.length>2?' · Mais '+(alertasJornada.length-2)+' caso(s) no mês.':'');
+    if(alertasGerais.length)$('validacao').textContent+='\n⚠️ '+alertasGerais.slice(0,2).join(' · ');
   }
 }
 
@@ -10480,9 +10488,8 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         if(typeof snap.feriadosExtras==='string' && $('feriadosExtras') && !$('feriadosExtras').value) $('feriadosExtras').value=snap.feriadosExtras;
         // Equipe da última sessão (somente no navegador, quando nada foi carregado).
         if(!(window.Android && typeof Android.lerEquipe==='function') && !todasEquipes.length && Array.isArray(snap.equipe) && snap.equipe.length){
-          const dn=['DOM','SEG','TER','QUA','QUI','SEX','SAB'];
           const limpa=v=>String(v??'').replace(/[;\r\n]/g,' ').trim();
-          const linhas=snap.equipe.map(f=>[f.matricula,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor,f.folgaPendente?'AUTO':dn[Number(f.folgaFixa)]||'TER',f.situacao||'A',f.statusErp,f.situacaoDetalhe,f.admissao,f.aptoDomingo===false?'0':'',f.setorEmprestimo,f.folgaFixaExtra??''].map(limpa).join(';'));   // V239: 14 colunas (admissão e ERP)
+          const linhas=snap.equipe.map(f=>[f.matricula,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor,textoFolgaDoCadastro(f),f.situacao||'A',f.statusErp,f.situacaoDetalhe,f.admissao,f.aptoDomingo===false?'0':'',f.setorEmprestimo,f.folgaFixaExtra??''].map(limpa).join(';'));   // V239: 14 colunas (admissão e ERP)
           const setorSel=$('setorSelecionado')?.value;
           if(parseEquipe('Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo;SetorEmprestimo\n'+linhas.join('\n'))!==false){
             if(setorSel && $('setorSelecionado')) $('setorSelecionado').value=setorSel;
@@ -11272,8 +11279,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const pendentes=new Set(), inaptos=new Set(); let nSegSab=0;
     // 1) quem já estava no app e continua no relatório; 2) novos; 3) quem saiu mas você quis manter
     an.pessoas.forEach(p=>{
-      const f=porMat.get(p.mat); let folga=null;
-      if(f&&f.folgaFixa!=null&&!f.folgaPendente) folga=Number(f.folgaFixa);   // V221: folga já definida (à mão ou antes) é mantida
+      const f=porMat.get(p.mat); let folga=diaFixoDoCadastro(f);   // V221: folga já definida (à mão ou antes) é mantida
       if(p.folgaOrigem==='erp'&&folga==null) folga=p.folga;
       else if(folga==null&&op.segSab&&p.folgaOrigem==='inferida'&&p.folga!==0){ folga=p.folga; nSegSab++; }
       if(folga===0&&!p.bloqueioDomingo&&!window.v222DomManual?.temMat(p.mat)) folga=null;   // V221/V222: domingo do ERP vira “a definir”; o escolhido à mão fica
@@ -11286,7 +11292,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       linhas.push([p.mat,p.nome,p.horario||(f&&f.horario)||'',p.cargo,turnoERP,p.setorApp,subsetorERP,folga==null?'':DIAS[folga],sit,statusERP,detalheERP,admERP,aptoERP?'1':'0'].map(lim).join(';'));
     });
     atual.forEach(f=>{ const mat=String(f.matricula||'').trim(); if(!mat||an.pessoas.some(p=>p.mat===mat)||saem.has(mat)) return;
-      linhas.push([mat,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor||'',DIAS[Number(f.folgaFixa)]||'ter',f.situacao||'A',f.statusErp||'',f.situacaoDetalhe||'',f.admissao||'',f.aptoDomingo===false?'0':'1'].map(lim).join(';')); });
+      linhas.push([mat,f.nome,f.horario,f.cargo,f.turno,f.setor,f.subsetor||'',textoFolgaDoCadastro(f),f.situacao||'A',f.statusErp||'',f.situacaoDetalhe||'',f.admissao||'',f.aptoDomingo===false?'0':'1'].map(lim).join(';')); });
     // a lista de pessoas muda: o que depende da posição na lista é refeito
     if(typeof ultimaEscala!=='undefined'&&ultimaEscala){
       trabalhoDomingo={}; trabalhoFeriado={}; descansosDomingo={}; folgasCompensatorias={}; sugestoesFolgasFeriado={}; ultimaEscala=null; grupos=[];
@@ -11318,7 +11324,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const el=$$('erpPendentes'); if(!el) return;
     const todos=(Array.isArray(todasEquipes)?todasEquipes:[]).filter(f=>f.folgaPendente), daArea=(Array.isArray(equipe)?equipe:[]).filter(f=>f.folgaPendente);
     if(!todos.length){ el.style.display='none'; return; }
-    const txt=`⚠️ ${daArea.length?daArea.length+' pessoa(s) deste setor':'Nenhuma pessoa deste setor'} com <b>folga fixa a definir</b> (provisória: Terça). Total no quadro: ${todos.length}. <button type="button" class="btn secondary sm" id="btnPendentesFolga">Definir agora</button>`;
+    const txt=`⚠️ ${daArea.length?daArea.length+' pessoa(s) deste setor':'Nenhuma pessoa deste setor'} com <b>folga fixa a definir</b> (Gabriel distribui se você não escolher). Total no quadro: ${todos.length}. <button type="button" class="btn secondary sm" id="btnPendentesFolga">Definir agora</button>`;
     if(el.dataset.h!==txt){ el.dataset.h=txt; el.innerHTML=txt; $$('btnPendentesFolga').onclick=abrirPendentes; }
     el.style.display='block';
   }
@@ -11329,7 +11335,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const porSetor={}; todos.forEach(f=>{ (porSetor[f.setor||'Outros']=porSetor[f.setor||'Outros']||[]).push(f); });
     const atualSetor=($$('setorSelecionado')?.value||'');
     const opts=`<option value="">— escolher —</option>${DIAS_LONGO.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}`;
-    m.innerHTML=`<div class="erp-box"><h3>📅 Folga fixa a definir</h3><p class="erp-sub">O relatório do ERP não traz a folga fixa. Escolha o dia de cada pessoa (ou aplique o mesmo dia ao setor inteiro). Quem ainda não tiver dia fica provisoriamente na Terça.</p>
+    m.innerHTML=`<div class="erp-box"><h3>📅 Folga fixa a definir</h3><p class="erp-sub">O relatório do ERP não traz a folga fixa. Escolha o dia de cada pessoa (ou aplique o mesmo dia ao setor inteiro). Quem não tiver dia fixo terá as folgas distribuídas pelo 5×2.</p>
       ${Object.entries(porSetor).sort((a,b)=>a[0].localeCompare(b[0])).map(([setorNome,l],k)=>`<details ${grupoDoSetor(atualSetor)&&grupoDoSetor(atualSetor).inclui.some(x=>norm(x)===norm(setorNome))?'open':''}><summary>${esc(setorNome)} (${l.length})</summary>
         <div style="margin:8px 0">Mesmo dia para todos do setor: <select data-todos="${k}">${opts}</select></div>
         <div class="erp-lista" style="max-height:300px">${l.map(f=>`<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0"><span>${esc(f.nome)} <small style="color:var(--muted)">${esc(f.cargo)}</small></span><select data-mat="${esc(f.matricula)}">${opts}</select></div>`).join('')}</div></details>`).join('')}
@@ -11427,7 +11433,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const lim=v=>String(v==null?'':v).replace(/[;\r\n]+/g,' ').trim();
     const canon=Array.isArray(lista)?lista.map(canonizarLinhaQuadro):[];
     const linhas=['Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo'];
-    canon.forEach(r=>linhas.push([r[0],r[1],r[2],r[3],r[4],r[5],r[6],DIAS[r[7]]||'ter',r[8],r[9]||'',r[10]||'',r[11]||'',r[12]===0?'0':'1'].map(lim).join(';')));
+    canon.forEach(r=>linhas.push([r[0],r[1],r[2],r[3],r[4],r[5],r[6],Number(r[13])===1?'':textoFolgaDoCadastro({folgaFixa:r[7]}),r[8],r[9]||'',r[10]||'',r[11]||'',r[12]===0?'0':'1'].map(lim).join(';')));
     if(parseEquipe(linhas.join('\n'))===false) throw new Error('quadro salvo recusado pelo app');
     const por=new Map(canon.map(r=>[String(r[0]).trim(),r]));
     todasEquipes.forEach(f=>{
@@ -13811,7 +13817,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         if(!f.admissao&&o.admissao){ f.admissao=o.admissao; n++; }
         if(!f.situacaoDetalhe&&o.situacaoDetalhe&&String(f.situacao||'A').toUpperCase()!=='A'){ f.situacaoDetalhe=o.situacaoDetalhe; n++; }
         if(!f.statusErp&&o.statusErp){ f.statusErp=o.statusErp; }
-        if(f.folgaPendente&&o.folgaPendente===false&&o.folgaFixa!=null&&Number(o.folgaFixa)!==0){ f.folgaFixa=Number(o.folgaFixa); f.folgaPendente=false; n++; } });   // V221
+        }); // O histórico complementa outros dados, mas não transforma a folga automática do quadro atual em fixa.
       return n?'completou':'';
     }
     todasEquipes=clone(L.quadro);
@@ -17816,9 +17822,7 @@ function domingosQuantidadeForaDoSugerido(){
 (function(){
   'use strict';
   /* ═════ V286/V190 — ⚙️ DOIS MOTORES POR DATA ═════
-     O motor 6×1 antigo permanece intacto. Esta camada só decide qual motor
-     deve ser usado em cada data e mostra o plano na área Configurações.
-     01–13/12/2026 = 6×1; 14/12/2026 em diante = 5×2.
+     Setores usa o 5×2 para toda geração, inclusive ao recalcular meses anteriores.
      No app de Encarregados, domingo continua sendo uma política 2×1 separada.
   */
   const APP=(window.v265Chat&&window.v265Chat.interno&&window.v265Chat.interno.APP)||'';
@@ -17960,6 +17964,15 @@ function domingosQuantidadeForaDoSugerido(){
   const baseRegime=()=> '5x2'; // V374: uma única regra para gerar, inclusive em meses anteriores.
   const equipeAtual=()=>{try{return Array.isArray(equipe)?equipe:[];}catch(e){return Array.isArray(window.equipe)?window.equipe:[];}};
   const domingosAtuais=()=>{try{return trabalhoDomingo||{};}catch(e){return{};}};
+  // V409: previsão de domingo fora do mês é só planejamento, nunca descanso cumprido.
+  const domingoPrevisto=(i,dt)=>{
+    if(!SETORES)return null;
+    try{
+      const pv=estadoFinalMes?.previsaoProximo;
+      if(pv?.data===dataKey(dt)&&Array.isArray(pv.pessoas))return pv.pessoas.some(p=>idxPessoaPrevista(p)===i);
+    }catch(e){}
+    return null;
+  };
   const feriadosAtuais=()=>{const m=dataHojeMes();try{return m?feriados(m.ano,m.mes)||{}:{};}catch(e){return{};}};
   const trabalhoFeriadoAtual=()=>{try{return trabalhoFeriado||{};}catch(e){return{};}};
   const configPadrao={v:2,confirmacoes6x3:{},folgaMoavi:false};   // V365: folgaMoavi = motor de folgas automático estilo Moavi (venda forte 28→07)
@@ -18041,6 +18054,12 @@ function domingosQuantidadeForaDoSugerido(){
     return !!(SETORES&&m&&inicio&&fim&&inicio.getFullYear()===m.ano&&fim.getFullYear()===m.ano&&
       inicio.getMonth()===m.mes&&fim.getMonth()===m.mes);
   };
+  // V409: descanso do plano é a fonte de verdade dentro das semanas completas.
+  const semanaCompleta=sem=>semanaDentroDoMes(sem[0],sem[6]);
+  const semanaCompletaNaData=dt=>semanaDentroDoMes(segundaDaSemana(dt),domingoDaSemana(dt));
+  const fixa5x2=(f,dt)=>dt.getDay()!==0&&(folgaDuplaNaData(f,dt)||
+    (!semFolgaFixa5x2(f,dt)&&Number(f?.folgaFixa)===dt.getDay()));
+  const legadoDescanso=(i,dt)=>{try{return !!originalEh?.(i,dt);}catch(e){return false;}};
   const chaveNoPlano=(plano,i,k)=>{
     const mapa=plano?.designadas||plano?.adicionadas;
     return !!(mapa&&Array.isArray(mapa[k])&&mapa[k].map(Number).includes(Number(i)));
@@ -18050,9 +18069,11 @@ function domingosQuantidadeForaDoSugerido(){
   const originalComp=window.temFolgaCompensatoria;
   function descansoExistente(i,dt){
     const f=equipeAtual()[i],chave=funcionarioChave(f,i)+'|'+dataKey(dt);
+    if(dt.getDay()!==0&&feriadoTrabalhado(i,dt))return false; // V409: o trabalho no feriado prevalece na contagem real.
     if(dt.getDay()!==0&&folgaDuplaNaData(f,dt))return true;
-    if(indicePlanosGuardados().has(chave))return true;
-    try{if(typeof originalEh==='function'&&originalEh(i,dt))return true;}catch(e){}
+    const passado=SETORES&&dataKey(dt)<periodoChave()+'-01';
+    if((!SETORES||passado)&&indicePlanosGuardados().has(chave))return true;
+    if((!SETORES||passado)&&legadoDescanso(i,dt))return true; // V409: projeções legadas são preferência, não descanso já realizado no mês em montagem.
     try{if(typeof originalFixa==='function'&&originalFixa(i,dt))return true;}catch(e){}
     if(f&&!semFolgaFixa5x2(f,dt)&&dt.getDay()>=1&&dt.getDay()<=6&&Number(f.folgaFixa)===dt.getDay())return true;
     const m=dataHojeMes(),fer=feriadosAtuais(),tf=trabalhoFeriadoAtual();
@@ -18065,6 +18086,7 @@ function domingosQuantidadeForaDoSugerido(){
     if(dt.getDay()===0){
       const m2=dataHojeMes();
       if(m2&&dt.getMonth()===m2.mes&&dt.getFullYear()===m2.ano)return !(domingosAtuais()[dt.getDate()]||[]).map(Number).includes(Number(i));
+      const previsto=domingoPrevisto(i,dt);if(previsto!==null)return !previsto;
       try{if(SETORES&&typeof window.domingoForaDoMesTrabalhado==='function')return !window.domingoForaDoMesTrabalhado(i,dt);}catch(e){}
       try{if(!SETORES&&window.v174&&typeof window.v174.domingoForaDoMes==='function')return !window.v174.domingoForaDoMes(i,dt);}catch(e){}
     }
@@ -18084,7 +18106,8 @@ function domingosQuantidadeForaDoSugerido(){
   // V303: o domingo de folga (do mês aberto, já no 5×2) é um dos 2 descansos da semana.
   function domingoDeFolga(i,sem){
     const dom=sem[6],m=dataHojeMes();
-    if(!dom||!dataGerenciada(dom)||!m||dom.getMonth()!==m.mes||dom.getFullYear()!==m.ano)return false;
+    if(!dom||!dataGerenciada(dom)||!m)return false;
+    if(dom.getMonth()!==m.mes||dom.getFullYear()!==m.ano)return domingoPrevisto(i,dom)===false;
     return !(domingosAtuais()[dom.getDate()]||[]).map(Number).includes(Number(i)); // vale a escala do domingo, não a folga fixa
   }
   const alvoSemana=(i,sem,cct)=>cct?1:Math.max(0,parametros('5x2').descansos-(domingoDeFolga(i,sem)?1:0));
@@ -18238,7 +18261,8 @@ function domingosQuantidadeForaDoSugerido(){
     const demanda=cfg.folgaMoavi?(vendaForte(dt)?-1000:120):0;   // V365: na venda forte (28→07) evita folga; na fraca (08→27) prefere. Não quebra o limite de dias seguidos (urgência domina).
     // V366: desempate variável por pessoa e data, sem sobrepor cobertura.
     let sorteio=0;for(const c of funcionarioChave(f,i)+'|'+dataKey(dt))sorteio=Math.imul(sorteio^c.charCodeAt(0),16777619);
-    return preferencia+urgencia+demanda-impactoFolga(i,dt,carga).penalidade-perto*3+(sorteio>>>0)/4294967296/1000;
+    const prefereLegado=legadoDescanso(i,dt)?140:0;
+    return preferencia+urgencia+demanda+prefereLegado-impactoFolga(i,dt,carga).penalidade-perto*3+(sorteio>>>0)/4294967296/1000;
   }
   function custoCombinacao(i,base,datas,carga,pessoaDesignadas){
     // V382: as datas novas chegam como Date; antes, dataDe() as descartava e duas folgas seguidas passavam por "separadas".
@@ -18260,10 +18284,25 @@ function domingosQuantidadeForaDoSugerido(){
   }
   function escolherFolgas(i,sem,selecionadas,alvo,pessoaDesignadas,carga){
     const base=[...selecionadas];let falta=alvo-base.length;
-    // V303: se as folgas que já existem deixam mais de 5 dias seguidos, cabe 1 folga a mais (até 2 de seg–sáb).
-    if(falta<=0&&base.length<3&&sequencia(i,sem,selecionadas,pessoaDesignadas).excesso)falta=1;   // V306: até 3 (ex.: folga fixa + feriado no fim da semana ainda deixavam 6 dias seguidos)
+    const f=equipeAtual()[i];
+    const fixa=f?.folgaFixa!=null&&f.folgaFixa!==''&&!f.folgaPendente&&diaFolgaExtra(f.folgaFixa);
+    const fixaUnica=fixa>=1&&fixa<=6&&SETORES&&
+      (diaFolgaExtra(f?.folgaFixaExtra)===null||diaFolgaExtra(f?.folgaFixaExtra)===0);
+    // V409: nunca acrescentar descanso semanal acima do alvo para resolver jornada.
+    // A auditoria distingue a virada de seis dias do total semanal e reprova sete.
+    const depois=sem.map(d=>{const n=new Date(d);n.setDate(n.getDate()+7);return n;});
+    const antecipar=fixaUnica&&!domingoDeFolga(i,sem)&&domingoDeFolga(i,depois);
+    const excessoProxima=seq=>{
+      if(!antecipar)return 0;
+      let corrida=seq.final;
+      for(const dt of depois){
+        if(dt.getDay()===fixa||descansoMemo(i,dt))return 0;
+        if(++corrida>parametros(baseRegime(dataKey(dt))).maxSeguidos)return 1;
+      }
+      return 0;
+    };
     if(falta<=0)return{selecionadas:new Set(selecionadas),modoFolga:custoCombinacao(i,base,[],carga,pessoaDesignadas).adj?'ultimo-recurso':'separada'};
-    const avaliar=datas=>{const set=new Set(selecionadas);datas.forEach(dt=>set.add(dataKey(dt)));return{datas,set,custo:custoCombinacao(i,base,datas,carga,pessoaDesignadas),seq:sequencia(i,sem,set,pessoaDesignadas)};};
+    const avaliar=datas=>{const set=new Set(selecionadas);datas.forEach(dt=>set.add(dataKey(dt)));const seq=sequencia(i,sem,set,pessoaDesignadas);return{datas,set,custo:custoCombinacao(i,base,datas,carga,pessoaDesignadas),seq,excessoProxima:excessoProxima(seq)};};
     const feriados=sem.filter(dt=>dataGerenciada(dt)&&dt.getDay()!==0&&feriadoDeFolga(i,dt)&&
       !selecionadas.has(dataKey(dt))&&!ehCompensatoria(i,dt)&&!window.estaDeFeriasNaData?.(i,dt));
     if(feriados.length){
@@ -18271,7 +18310,7 @@ function domingosQuantidadeForaDoSugerido(){
       const nota=x=>x.custo.score-(x.seq.final>=4?400*(x.seq.final-3):0);
       const opcoes=combinacoes(candidatas,falta).map(avaliar);
       // DSR no feriado só quando evita um problema real de jornada, cobertura ou equilíbrio.
-      opcoes.sort((a,b)=>a.seq.excesso-b.seq.excesso||a.custo.semCobertura-b.custo.semCobertura||
+      opcoes.sort((a,b)=>a.seq.excesso-b.seq.excesso||a.excessoProxima-b.excessoProxima||a.custo.semCobertura-b.custo.semCobertura||
         a.custo.pressao-b.custo.pressao||a.custo.desequilibrio-b.custo.desequilibrio||a.custo.feriados-b.custo.feriados||
         a.custo.adj-b.custo.adj||a.custo.concentracao-b.custo.concentracao||nota(b)-nota(a));
       const melhor=opcoes[0];
@@ -18280,7 +18319,7 @@ function domingosQuantidadeForaDoSugerido(){
     // V303: ordem — 1) nunca passar de 5 dias seguidos; 2) folgas separadas; 3) melhor pontuação (evita terminar a semana com sequência longa).
     const nota=x=>x.custo.score-(x.seq.final>=4?400*(x.seq.final-3):0);
     const opcoesPorModo=new Map();
-    const buscar=(modo,preservarTurnos=false,preservarHorario=false)=>{
+    const buscar=(modo,preservarTurnos=false,preservarHorario=false,soPrevisaoValida=false)=>{
       if(!opcoesPorModo.has(modo)){
         const candidatas=sem.filter(dt=>(modo==='separada'?candidatoValido:candidatoUltimoRecurso)(i,dt,selecionadas,pessoaDesignadas));
         let opcoes=combinacoes(candidatas,falta).map(avaliar);
@@ -18289,14 +18328,15 @@ function domingosQuantidadeForaDoSugerido(){
         opcoesPorModo.set(modo,opcoes);
       }
       let opcoes=opcoesPorModo.get(modo);
+      if(soPrevisaoValida)opcoes=opcoes.filter(x=>!x.excessoProxima);
       if(preservarTurnos)opcoes=opcoes.filter(x=>!x.custo.semCobertura);
       if(preservarHorario)opcoes=opcoes.filter(x=>!x.custo.pressao);
-      opcoes.sort((a,b)=>a.seq.excesso-b.seq.excesso||a.custo.semCobertura-b.custo.semCobertura||
+      opcoes.sort((a,b)=>a.seq.excesso-b.seq.excesso||a.excessoProxima-b.excessoProxima||a.custo.semCobertura-b.custo.semCobertura||
         a.custo.pressao-b.custo.pressao||a.custo.adj-b.custo.adj||a.custo.concentracao-b.custo.concentracao||nota(b)-nota(a));
       const melhor=opcoes[0];if(!melhor)return null;
       return{selecionadas:melhor.set,modoFolga:modo==='separada'&&!melhor.custo.adj?'separada':'ultimo-recurso'};
     };
-    return buscar('separada',true,true)||buscar('junta',true,true)||buscar('separada',true)||buscar('junta',true)||buscar('separada')||buscar('junta')||buscar('qualquer');
+    return (antecipar&&(buscar('separada',true,true,true)||buscar('junta',true,true,true)||buscar('separada',true,false,true)||buscar('junta',true,false,true)||buscar('separada',false,false,true)||buscar('junta',false,false,true)))||buscar('separada',true,true)||buscar('junta',true,true)||buscar('separada',true)||buscar('junta',true)||buscar('separada')||buscar('junta')||buscar('qualquer');
   }
   // Segunda passada: corrige concentração criada pelo planejamento pessoa a pessoa.
   // Só move uma folga automática se a semana e a fronteira continuarem válidas.
@@ -18509,16 +18549,19 @@ function domingosQuantidadeForaDoSugerido(){
       const f=eq[i],chave=funcionarioChave(f,i),pessoaDesignadas=new Set(),semanasPessoa=[];
       semanas.forEach(sem=>{
         if(!semanaTem5x2(sem))return;
-        const inicio=dataKey(sem[0]),salvas=opcoes.travadas?.[i]?.semanas?.find(w=>w.inicio===inicio)?.folgas??(semanaDentroDoMes(sem[0],sem[6])?[]:semanaSalva(chave,inicio));
+        const inicio=dataKey(sem[0]),inicioParcial=SETORES&&inicio<periodoChave()+'-01';
+        const antigas=semanaCompleta(sem)?[]:semanaSalva(chave,inicio);
+        const salvas=opcoes.travadas?.[i]?.semanas?.find(w=>w.inicio===inicio)?.folgas??(SETORES?antigas.filter(k=>k<periodoChave()+'-01'):antigas);
         let selecionadas=new Set(salvas.filter(s=>dataDe(s)&&dataGerenciada(dataDe(s))&&dataDe(s).getDay()!==0&&!feriadoTrabalhado(i,dataDe(s))&&sem.some(d=>dataKey(d)===s)));
         const alvo=cctMensal?(selecionadas.size?selecionadas.size:1):alvoSemana(i,sem,false); // V303: domingo de folga já é 1 dos 2 descansos
-        const faltouFixa=sem.some(dt=>dt.getDay()!==0&&folgaDuplaNaData(f,dt)&&!feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!selecionadas.has(dataKey(dt)));
-        const herdada=!faltouFixa&&salvas.length>0&&selecionadas.size>alvo&&selecionadas.size<=3; // V303: semana já guardada no mês anterior não perde folga
+        const fixaDaSemana=dt=>semanaCompleta(sem)?fixa5x2(f,dt):dt.getDay()!==0&&folgaDuplaNaData(f,dt);
+        const faltouFixa=sem.some(dt=>fixaDaSemana(dt)&&!feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!selecionadas.has(dataKey(dt)));
+        const herdada=inicioParcial&&!faltouFixa&&salvas.length>0&&selecionadas.size>alvo&&selecionadas.size<=3; // V303: semana já guardada no mês anterior não perde folga
         let modoFolga='separada';
         if(faltouFixa||(selecionadas.size!==alvo&&!herdada)){
-          selecionadas=new Set();
+          selecionadas=new Set(inicioParcial?[...selecionadas].filter(k=>k<periodoChave()+'-01'):[]);
           const existentes=sem.filter(dt=>dt.getDay()>=1&&dt.getDay()<=6&&dataGerenciada(dt)&&descansoExistente(i,dt)&&!ehCompensatoria(i,dt)&&!feriadoDeFolga(i,dt)&&!feriadoTrabalhado(i,dt)).sort((a,b)=>pontuar(i,b,carga,pessoaDesignadas)-pontuar(i,a,carga,pessoaDesignadas));
-          existentes.filter(dt=>folgaDuplaNaData(f,dt)).forEach(dt=>selecionadas.add(dataKey(dt)));
+          existentes.filter(fixaDaSemana).forEach(dt=>selecionadas.add(dataKey(dt)));
           existentes.filter(dt=>!selecionadas.has(dataKey(dt))).slice(0,Math.max(0,alvo-selecionadas.size)).forEach(dt=>selecionadas.add(dataKey(dt)));
           const escolha=escolherFolgas(i,sem,selecionadas,alvo,pessoaDesignadas,carga);
           if(!escolha)erros.push(`${f?.nome||'Pessoa '+(i+1)}: não encontrei ${cctMensal?'uma':'duas'} folga(s) possíveis na semana de ${inicio}.`);
@@ -18535,7 +18578,7 @@ function domingosQuantidadeForaDoSugerido(){
             mexerCarga(carga[k],f,1);
         });
         semanasPessoa.push({inicio,fim:dataKey(sem[6]),regime:'5x2',folgas,designadas:folgas.slice(),modoFolga,consecutivas,alvo,domingoFolga:domingoDeFolga(i,sem),cctMensal:!!cctMensal});
-        if((!cctMensal&&(folgas.length<alvo||folgas.length>3))||(cctMensal&&folgas.length<1))erros.push(`${f?.nome||'Pessoa '+(i+1)}: a semana de ${inicio} ficou com ${folgas.length} folga(s), mas a regra escolhida não foi atendida.`);
+        if((!cctMensal&&(semanaCompleta(sem)?folgas.length!==alvo:folgas.length<alvo||folgas.length>3))||(cctMensal&&folgas.length<1))erros.push(`${f?.nome||'Pessoa '+(i+1)}: a semana de ${inicio} ficou com ${folgas.length} folga(s), mas a regra escolhida não foi atendida.`);
       });
       pessoas[String(i)]={chave,nome:String(f?.nome||''),matricula:String(f?.matricula||''),folgaFixa:f?.folgaPendente||f?.folgaFixa==null||f.folgaFixa===''?null:Number(f.folgaFixa),folgas:Array.from(pessoaDesignadas).sort(),semanas:semanasPessoa};
     });
@@ -18555,7 +18598,7 @@ function domingosQuantidadeForaDoSugerido(){
   function trabalhandoNoPlano(plano,i,dt){return !descansoExistente(i,dt)&&!chaveNoPlano(plano,i,dataKey(dt));}
   function auditar(plano){
     if(plano?.experimento==='v292')return {ok:false,erros:['Teste sem validade real: não pode ser usado na escala oficial.'],avisos:[]}; // V292: trava só planos experimentais.
-    const erros=[...(Array.isArray(plano?.erros)?plano.erros:[])],avisos=[];
+    const erros=[...(Array.isArray(plano?.erros)?plano.erros:[])],avisos=[],avisosJornada=[];
     if(!plano||typeof plano!=='object'||plano.regime!=='5x2'||!plano.pessoas||typeof plano.pessoas!=='object')return{ok:false,erros:['Plano 5×2 ausente ou inválido.'],avisos:[]};
     const equipeAtualLista=equipeAtual(),semanas=semanasDoMes(),esperadas=semanas.filter(semanaTem5x2),designadas=plano.designadas||plano.adicionadas||{},porData=new Map();
     const add=(msg)=>{if(msg&&!erros.includes(msg))erros.push(msg);};
@@ -18570,14 +18613,16 @@ function domingosQuantidadeForaDoSugerido(){
         const folgas=Array.isArray(wk.folgas)?wk.folgas:[];
         const x=compensadas.get(i),delta=x?.semana===inicio?-1:x?.seguinte===inicio?1:0;
         const alvo=alvoSemana(i,sem,false)+delta;
-        if(delta?folgas.length!==alvo:folgas.length<alvo||folgas.length>3)
+        if((delta||semanaCompleta(sem))?folgas.length!==alvo:folgas.length<alvo||folgas.length>3)
           add(`${f?.nome||'Pessoa '+(i+1)}: a semana de ${inicio} tem ${folgas.length} folga(s) de segunda a sábado; esperadas ${alvo}.`);
+        else if(SETORES&&!delta&&!semanaCompleta(sem)&&folgas.length>alvo)
+          avisos.push(`${f?.nome||'Pessoa '+(i+1)}: confira as folgas já registradas na semana de ${inicio}, que cruza dois meses.`);
         const unicas=new Set();
         const extra=diaFolgaExtra(f?.folgaFixaExtra);
         if(extra===0&&!domingoDeFolga(i,sem)&&sem[6].getMonth()===dataHojeMes()?.mes&&sem[6].getFullYear()===dataHojeMes()?.ano)
           add(`${f.nome}: domingo é a segunda folga fixa.`);
         for(const dt of sem){
-          if(dt.getDay()!==0&&folgaDuplaNaData(f,dt)&&!feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!folgas.includes(dataKey(dt)))
+          if((semanaCompleta(sem)?fixa5x2(f,dt):dt.getDay()!==0&&folgaDuplaNaData(f,dt))&&!feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!folgas.includes(dataKey(dt)))
             add(`${f.nome}: faltou respeitar a folga fixa em ${dataKey(dt)}.`);
         }
         folgas.forEach(s=>{
@@ -18585,7 +18630,7 @@ function domingosQuantidadeForaDoSugerido(){
           if(!dt){add(`${f?.nome||'Pessoa '+(i+1)}: data de folga inválida na semana de ${inicio}.`);return;}
           if(unicas.has(s))add(`${f?.nome||'Pessoa '+(i+1)}: folga repetida em ${s}.`);unicas.add(s);
           if(!sem.some(d=>dataKey(d)===s))add(`${f?.nome||'Pessoa '+(i+1)}: folga ${s} está fora da semana ${inicio}.`);
-          if(!dataGerenciada(dt)||dt.getDay()===0)add(`${f?.nome||'Pessoa '+(i+1)}: folga 5×2 inválida em ${s}; domingo e período anterior ao corte ficam na política antiga.`);
+          if(!dataGerenciada(dt)||dt.getDay()===0)add(`${f?.nome||'Pessoa '+(i+1)}: folga 5×2 inválida em ${s}; domingo segue a seleção dominical.`);
           if(feriadoTrabalhado(i,dt))add(`${f?.nome||'Pessoa '+(i+1)}: DSR não pode ser contado no feriado trabalhado em ${s}.`);
           if(!Array.isArray(wk.designadas)||!wk.designadas.includes(s))add(`${f?.nome||'Pessoa '+(i+1)}: folga ${s} não está marcada como designada.`);
           const anterior=new Date(dt);anterior.setDate(anterior.getDate()-1);
@@ -18608,7 +18653,28 @@ function domingosQuantidadeForaDoSugerido(){
         const k=dataKey(dt),trabalha=trabalhandoNoPlano(plano,i,dt)&&!window.estaDeFeriasNaData?.(i,dt);
         const lim=x&&k===x.fim?6:parametros(baseRegime(k)).maxSeguidos; // V303
         // Os dias anteriores dão continuidade à contagem, mas não fazem parte deste plano.
-        if(trabalha){seq++;if(dt>=primeiro&&seq>lim)add(`${f?.nome||'Pessoa '+(i+1)}: ${seq} dias seguidos na fronteira ${dataKey(dt)} (máximo ${lim}).`);}else seq=0;
+        if(trabalha){
+          seq++;
+          if(dt>=primeiro&&seq>lim){
+            const nome=f?.nome||'Pessoa '+(i+1);
+            const proximo=new Date(dt);proximo.setDate(dt.getDate()+1);
+            const segunda=segundaDaSemana(dt),inicioSemana=dataKey(segunda);
+            const cruzouSemana=dt.getDay()>=1&&dt.getDay()<=5;
+            const sem=SETORES&&seq===6&&lim===5&&cruzouSemana&&
+              esperadas.find(dias=>dataKey(dias[0])===inicioSemana);
+            const wk=sem&&plano.pessoas[String(i)]?.semanas?.find(w=>w.inicio===inicioSemana);
+            const anterior=sem&&new Date(segunda);if(anterior)anterior.setDate(anterior.getDate()-7);
+            const prev=anterior&&plano.pessoas[String(i)]?.semanas?.find(w=>w.inicio===dataKey(anterior));
+            const dia=proximo.getDay();
+            const fixo=dia!==0&&((!f?.folgaPendente&&diaFolgaExtra(f?.folgaFixa)===dia)||diaFolgaExtra(f?.folgaFixaExtra)===dia);
+            // Os seis dias cruzam a segunda-feira; a folga fixa do dia seguinte
+            // e o domingo já completam os descansos, sem alterar o rodízio.
+            if(wk&&domingoDeFolga(i,sem)&&fixo&&wk.folgas?.length===1&&wk.folgas.includes(dataKey(proximo))&&
+               (!prev||prev.folgas?.length===prev.alvo)&&!trabalhandoNoPlano(plano,i,proximo))
+              avisosJornada.push(`${nome}: 6 dias consecutivos na virada da semana até ${k}. A folga fixa e o domingo são os dois descansos; confira a jornada.`);
+            else add(`${nome}: ${seq} dias seguidos na fronteira ${k} (máximo ${lim}).`);
+          }
+        }else seq=0;
       }
     });
     for(const [data,dia] of Object.entries(plano.equilibrioTurnos||{})){
@@ -18625,7 +18691,7 @@ function domingosQuantidadeForaDoSugerido(){
       }
       if(Math.abs(a-b)>1)avisos.push('Folgas de '+data+': '+a+' na abertura e '+b+' no fechamento. Confira a cobertura.');
     }
-    return{ok:erros.length===0,erros:[...new Set(erros)],avisos:[...new Set(avisos)]};
+    return{ok:erros.length===0,erros:[...new Set(erros)],avisos:[...new Set([...avisos,...avisosJornada])],avisosJornada:[...new Set(avisosJornada)]};
   }
   function aplicar(plano){
     window.v388PreviaPlanoVersao=(window.v388PreviaPlanoVersao||0)+1; // V386: invalida a apresentação, não o cálculo
@@ -18656,7 +18722,7 @@ function domingosQuantidadeForaDoSugerido(){
     let box=document.getElementById(PREFIX+'Motor5x2Config');
     if(!box){box=document.createElement('div');box.id=PREFIX+'Motor5x2Config';box.style.cssText='margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)';card.appendChild(box);}
     const a=extra||planoAtual?.auditoria||ultimaAuditoria;
-    let texto=geracaoPendente?'⚠️ Você mudou a opção. Gere a escala novamente antes de conferir ou guardar.':(mesTem5x2()?(a?.erros?.length?`⚠️ O plano foi recusado: ${a.erros.length} aviso(s) para revisar.`:(planoAtual?.compensacoes6x3?.length?'✅ Escala pronta com compensação 6+3.':planoAtual?'✅ Plano 5×2 pronto: 2 descansos por semana (o domingo de folga conta como 1).':'Depois de tocar em “Gerar escala”, o app monta 2 descansos por semana (o domingo de folga conta como 1), em dias separados quando possível.')):'O motor 6×1 continua valendo até 13/12/2026.');
+    let texto=geracaoPendente?'⚠️ Você mudou a opção. Gere a escala novamente antes de conferir ou guardar.':(mesTem5x2()?(a?.erros?.length?`⚠️ O plano foi recusado: ${a.erros.length} aviso(s) para revisar.`:(planoAtual?.compensacoes6x3?.length?'✅ Escala pronta com compensação 6+3.':planoAtual?'✅ Plano 5×2 pronto: 2 descansos por semana (o domingo de folga conta como 1).':'Depois de tocar em “Gerar escala”, o app monta 2 descansos por semana (o domingo de folga conta como 1), em dias separados quando possível.')):'O Setores usa somente o motor 5×2.');
     if(a?.erros?.length&&!geracaoPendente)texto=`⚠️ O plano foi recusado: ${a.erros.slice(0,2).join(' · ')}`;
     box.innerHTML=`<b>📅 Folgas do 5×2</b><br><small>${texto}</small><p style="margin:6px 0;font-size:12px">Em Editar equipe, você pode escolher até duas folgas fixas em dias diferentes. Sem dia fixo, o app distribui as folgas ao longo da semana. Primeiro protege os cargos e os colegas do mesmo turno e horário. Em grupos pequenos, evita duas folgas juntas; se não der, mostra um aviso.</p><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}CctMensal" type="checkbox" aria-label="Permitir 6 dias e 3 folgas" style="width:18px;height:18px;accent-color:var(--brand)"><span>Permitir 6 dias de trabalho e 3 folgas<br><small id="${PREFIX}CctAviso" style="font-weight:400">Marque só se o RH ou a gerência já conferiu o acordo coletivo para esta escala. Depois, gere de novo.</small></span></label><label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:700;font-size:12px"><input id="${PREFIX}FolgaMoavi" type="checkbox" aria-label="Motor de folgas automático estilo Moavi" style="width:18px;height:18px;accent-color:var(--brand)"><span>⚗️ Distribuição de folgas automática (venda forte 28→07) — experimental<br><small style="font-weight:400">Ligada, o motor prioriza as folgas na venda fraca (dias 08 a 27) e mantém a venda forte (28 ao 07) coberta, respeitando a folga fixa. Confira antes de usar na escala real. Ao mudar, gere de novo.</small></span></label>`;
     const alertas=(a?.avisos||[]).filter(m=>/^Cobertura em .*: (?:ninguém de |só \d+ de )/.test(m));
@@ -18742,12 +18808,11 @@ function domingosQuantidadeForaDoSugerido(){
   if(typeof originalEh==='function')window.ehDescansoAssociado=function(i,dt){
     const k=dataKey(dt),designada=chaveNoPlano(planoAtual,i,k);
     if(designada)return true;
-    // Uma previsão antiga não pode aparecer como folga depois de o plano da
-    // semana ter sido recalculado; preserve feriados e semanas entre dois meses.
+    // V409: o plano aprovado substitui o descanso semanal legado. Férias,
+    // feriados e compensações continuam com os rótulos próprios em statusDiaSet.
     const semana=planoAtual?.pessoas?.[String(i)]?.semanas?.find(w=>w.inicio<=k&&w.fim>=k);
-    if(semana&&dt.getDay()!==0&&semana.folgas.length===semana.alvo&&
-       semanaDentroDoMes(dataDe(semana.inicio),dataDe(semana.fim))&&
-       !feriadosAtuais()[dt.getDate()])return false;
+    const m=dataHojeMes();
+    if(semana&&dt.getDay()!==0&&m&&dt.getMonth()===m.mes&&dt.getFullYear()===m.ano)return false;
     return !!originalEh(i,dt);
   };
   const baseNome=SETORES?'trabalharBaseNaData':'trabalhaNaDataBase',originalBase=window[baseNome];

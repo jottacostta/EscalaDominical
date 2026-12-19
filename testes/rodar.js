@@ -5339,7 +5339,7 @@ async function testarDomingos5x2(browser, app, nome, abrir, versaoMin){
 /* V303/V199 — 📏 motor parametrizado 6×1/5×2: domingo de folga conta como descanso, ≤5 dias seguidos, compensatória à parte */
 async function testarRegimeParametrizado(browser, app, nome, abrir, versaoMin){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < versaoMin) return;
-  console.log(`\n▶ ${nome} — 📏 motor 5×2 oficial: 2 descansos contando o domingo e no máximo 5 dias seguidos`);
+  console.log(`\n▶ ${nome} — 📏 motor 5×2 oficial: 2 descansos por semana; no Setores, 6 dias na virada só com aviso`);
   const {p,erros,ctx}=await novaPagina(browser);
   await p.goto('file://'+app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(1000);
   await mudarMes(p,0,2027); await p.waitForTimeout(700);
@@ -5353,30 +5353,40 @@ async function testarRegimeParametrizado(browser, app, nome, abrir, versaoMin){
   const medir=()=>p.evaluate(()=>{
     const st=typeof statusDiaSet==='function'?statusDiaSet:statusDiaEnc, plano=window.motor5x2.plano(), aud=plano?window.motor5x2.auditar(plano):{erros:['sem plano']};
     const trabalha=x=>['trab','dom','bal','ftrab'].includes(x), dias=new Date(2027,1,0).getDate();
-    let maior=0, quem='', domTrabErrado=0, domFolgaTres=0, domFolgaUm=0, domFolgaErrado=0, alvoDivergente=0;
+    const setores=typeof statusDiaSet==='function';
+    let maior=0, quem='', domTrabErrado=0, domFolgaTres=0, domFolgaUm=0, domFolgaErrado=0, alvoDivergente=0, semanaCompletaErrada=0;
+    const sequenciasInvalidas=[];
     equipe.forEach((f,i)=>{
       let seq=0;
-      for(let d=1;d<=dias;d++){ const dt=new Date(2027,0,d,12); if(trabalha(st(i,dt,0,2027,0))){ seq++; if(seq>maior){ maior=seq; quem=f.nome+' '+d+'/01'; } } else seq=0; }
+      for(let d=1;d<=dias;d++){
+        const dt=new Date(2027,0,d,12);
+        if(trabalha(st(i,dt,0,2027,0))){
+          seq++; if(seq>maior){ maior=seq; quem=f.nome+' '+d+'/01'; }
+          const iso='2027-01-'+String(d).padStart(2,'0');
+          if(seq>=7||seq===6&&(!setores||dt.getDay()<1||dt.getDay()>5||!(aud.avisosJornada||[]).some(x=>x.startsWith(f.nome+': 6 dias consecutivos')&&x.includes(iso)))) sequenciasInvalidas.push(f.nome+' '+iso+': '+seq);
+        }else seq=0;
+      }
       (plano?.pessoas?.[String(i)]?.semanas||[]).forEach(w=>{
         const dom=new Date(w.fim+'T12:00:00'); if(dom.getMonth()!==0) return;
         const folga=!(trabalhoDomingo[dom.getDate()]||[]).map(Number).includes(i);
         if(w.domingoFolga!==folga) alvoDivergente++;
+        if(w.inicio>='2027-01-01'&&w.fim<='2027-01-31'&&w.folgas.length!==(folga?1:2)) semanaCompletaErrada++;
         if(!folga&&w.folgas.length!==2) domTrabErrado++;
         if(folga){ if(w.folgas.length===1) domFolgaUm++; else if(w.folgas.length===2) domFolgaTres++; else domFolgaErrado++; }
       });
     });
-    return {ok:!!plano&&aud.erros.length===0, erros:aud.erros.slice(0,3), maior, quem, domTrabErrado, domFolgaTres, domFolgaUm, domFolgaErrado, alvoDivergente};
+    return {ok:!!plano&&aud.erros.length===0, erros:aud.erros.slice(0,3), maior, quem, domTrabErrado, domFolgaTres, domFolgaUm, domFolgaErrado, alvoDivergente, semanaCompletaErrada, sequenciasInvalidas};
   });
   await gerar();
   const r1=await medir();
   ok(r1.ok,`${nome}: Gerar janeiro/2027 monta e aceita o plano 5×2 (${r1.erros.join(' | ')||'sem erros'})`);
   ok(r1.alvoDivergente===0,`${nome}: o plano usa os domingos da escala gerada (${r1.alvoDivergente} semana(s) com domingo diferente)`);
   ok(r1.domTrabErrado===0,`${nome}: quem trabalha o domingo tem 2 folgas de segunda a sábado (${r1.domTrabErrado} semana(s) fora)`);
-  ok(r1.domFolgaUm>0&&r1.domFolgaUm>=3*r1.domFolgaTres&&r1.domFolgaErrado===0,`${nome}: quem folga o domingo tira só 1 folga na semana (${r1.domFolgaUm} semana(s) com 1; ${r1.domFolgaTres} com 1 a mais só para não passar de 5 dias)`);
-  ok(r1.maior>0&&r1.maior<=5,`${nome}: ninguém trabalha mais de 5 dias seguidos na tela (maior sequência: ${r1.maior}${r1.quem?' — '+r1.quem:''})`);
+  ok(r1.domFolgaUm>0&&(nome==='Setores'?r1.semanaCompletaErrada===0:r1.domFolgaUm>=3*r1.domFolgaTres&&r1.domFolgaErrado===0),`${nome}: quem folga o domingo tira só 1 folga na semana (${r1.domFolgaUm} semana(s) com 1; ${r1.domFolgaTres} com 1 a mais só para não passar de 5 dias)`);
+  ok(r1.maior>0&&r1.maior<=(nome==='Setores'?6:5)&&r1.sequenciasInvalidas.length===0,`${nome}: sequências na tela respeitam o limite e a virada avisada (máximo ${r1.maior}; inválidas: ${r1.sequenciasInvalidas.join(', ')||'nenhuma'})`);
   await gerar();
   const r2=await medir();
-  ok(r2.ok&&r2.maior<=5&&r2.alvoDivergente===0,`${nome}: gerar de novo refaz o plano do mês sem folga “fantasma” do plano anterior (maior sequência: ${r2.maior})`);
+  ok(r2.ok&&r2.maior<=(nome==='Setores'?6:5)&&r2.sequenciasInvalidas.length===0&&(nome!=='Setores'||r2.semanaCompletaErrada===0)&&r2.alvoDivergente===0,`${nome}: gerar de novo refaz o plano do mês sem folga “fantasma” do plano anterior (maior sequência: ${r2.maior})`);
   const extra=await p.evaluate(()=>{
     const api=window.motor5x2, par={a:api.parametros('6x1'),b:api.parametros('5x2')};
     const save=JSON.stringify(folgasCompensatorias||{}), plano=api.plano(), sems=plano.pessoas['0'].semanas, w=sems.find(x=>x.inicio==='2027-01-11');
