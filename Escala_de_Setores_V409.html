@@ -5823,7 +5823,7 @@ function renderPreviaFolgasFeriado(force){
         else if(fer[d]){ const w=(trabalhoFeriado[d]||[]).includes(i), dsr=!w&&ehDescansoAssociado(i,dt); status=w?'TRAB. FER.':(dsr?'DSR':'FOLGA FER.'); cl=w?'fertrab':(dsr?'f':'folgafer'); // V386: a sigla é a mesma em toda a escala
           // V342: feriado clicável (tira/coloca). Só mostra o ✎ onde o toque faz algo: quem já trabalha (pode tirar) ou quem pode entrar
           // (não AF/EP, sem folga fixa obrigatória e sem DSR naquele dia — quem descansa o dia pela folga da semana não entra no feriado).
-          if(w || (!naoAptoDomingoFeriado(equipe[i]) && !feriadoFixaBloqueiaOFeriado(i,dt) && (!ehDescansoAssociado(i,dt) || dsrDoMotorNoFeriado(i,dt)))){ dataAttr=` data-pv-fer="${d}" data-pv-func="${i}"`; cl+=' pv-click'; } }
+          if(w || (!naoAptoDomingoFeriado(equipe[i]) && !feriadoFixaBloqueiaOFeriado(i,dt) && (!ehDescansoAssociado(i,dt) || dsrDoMotorNoFeriado(i,dt)) && !window.v248DsrLiderNaData?.(i,ck) && !window.estaDeFeriasNaData?.(i,dt))){ dataAttr=` data-pv-fer="${d}" data-pv-func="${i}"`; cl+=' pv-click'; } }
       }
       if(!status){
         const ace=(acePorData[ck]||[]).find(o=>o.i===i);
@@ -19286,7 +19286,7 @@ window.v341Regime=(function(){
     if(!trabalhava){
       if(naoAptoDomingoFeriado(equipe[i])){ window.showToast?.(`${equipe[i].nome}: está em situação AF/EP e não pode trabalhar em feriado.`,'warn',true); return; }
       if(feriadoFixaBloqueiaOFeriado(i,dt)){ window.showToast?.(`${equipe[i].nome}: ${dt.toLocaleDateString('pt-BR',{weekday:'long'})} é folga fixa obrigatória nesta situação.`,'warn',true); return; }
-      if(typeof ehDescansoAssociado==='function' && ehDescansoAssociado(i,dt) && !dsrDoMotorNoFeriado(i,dt)){ window.showToast?.(`${equipe[i].nome}: neste dia é a folga da semana (DSR); não dá para trabalhar o feriado.`,'warn',true); return; }
+      if(window.v248DsrLiderNaData?.(i,chaveData(dt)) || (typeof ehDescansoAssociado==='function' && ehDescansoAssociado(i,dt) && !dsrDoMotorNoFeriado(i,dt))){ window.showToast?.(`${equipe[i].nome}: neste dia é a folga da semana (DSR); não dá para trabalhar o feriado.`,'warn',true); return; }
       if(typeof estaDeFeriasNaData==='function' && estaDeFeriasNaData(i,dt)){ window.showToast?.(`${equipe[i].nome}: está de férias neste dia — não pode ser escalado.`,'warn',true); return; }   // V350: trava de férias no clique manual
       trabalhoFeriado[d]=[...new Set([...(trabalhoFeriado[d]||[]),i])];
     } else {
@@ -19360,6 +19360,7 @@ window.v341Regime=(function(){
     const dias=Math.round((new Date(dt.getFullYear(),dt.getMonth(),dt.getDate())-new Date(fer.getFullYear(),fer.getMonth(),fer.getDate()))/864e5);
     if(dias<1||dias>20) return false;                 // folga do feriado: até 20 dias depois
     if(dt.getDay()===0) return false;                 // nunca domingo
+    if(chaveData(dt)===sugestoesFolgasFeriado?.[d+'_'+i]) return false; // Mover exige uma data diferente.
     try{ if(ehDescansoAssociado(i,dt)) return false; }catch(e){}      // já é folga da semana (DSR)
     try{ if(dataEmPeriodoBloqueado(dt)) return false; }catch(e){}
     try{ if(ehOutroFeriadoNaData(dt,d)) return false; }catch(e){}     // não pode cair noutro feriado

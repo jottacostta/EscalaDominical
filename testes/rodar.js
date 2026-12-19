@@ -3035,7 +3035,7 @@ async function testarFeriadoFolgaEvitaMesmoTurno(browser, app, nome){   // V344:
     const ano = +$('ano').value, mes = +$('mes').value, fer = feriados(ano, mes);
     const dUtil = Object.keys(fer).map(Number).find(d => new Date(ano, mes, d).getDay() !== 0);
     if(dUtil === undefined) return { skip: 'sem feriado de dia útil' };
-    const i = equipe.findIndex((f, i) => String(f.turno || '').toUpperCase() === 'ABERTURA' && !naoAptoDomingoFeriado(f) && !feriadoFixaBloqueiaOFeriado(i, new Date(ano, mes, dUtil)) && !ehDescansoAssociado(i, new Date(ano, mes, dUtil)));
+    const i = equipe.findIndex((f, i) => String(f.turno || '').toUpperCase() === 'ABERTURA' && !naoAptoDomingoFeriado(f) && !feriadoFixaBloqueiaOFeriado(i, new Date(ano, mes, dUtil)) && !ehDescansoAssociado(i, new Date(ano, mes, dUtil)) && !window.v248DsrLiderNaData?.(i, chaveData(new Date(ano, mes, dUtil))) && !window.estaDeFeriasNaData?.(i, new Date(ano, mes, dUtil)));
     if(i < 0) return { skip: 'sem pessoa de abertura apta' };
     trabalhoFeriado[dUtil] = [...new Set([...(trabalhoFeriado[dUtil] || []), i])];
     montarEscalaFeriados(); gerarSugestoesFolgasFeriado();
@@ -3044,7 +3044,7 @@ async function testarFeriadoFolgaEvitaMesmoTurno(browser, app, nome){   // V344:
     const cands = candidatosFolgaFeriado(i, dUtil).map(c => conta(c.chave));
     return { nome: equipe[i].nome, sug, sugMt: sug ? conta(sug) : null, minMt: Math.min(...cands), nCands: cands.length, varia: new Set(cands).size > 1 };
   });
-  if(r.skip){ ok(true, nome + ': (' + r.skip + ' — ok)'); ok(!erros.length, nome + ': sem erro de JavaScript'); await p.close(); return; }
+  if(r.skip){ ok(false, nome + ': (' + r.skip + ')'); ok(!erros.length, nome + ': sem erro de JavaScript'); await p.close(); return; }
   ok(r.sug && r.sugMt === r.minMt, nome + `: a folga de feriado de ${r.nome} cai no dia de MENOR coincidência com o mesmo turno (sugerida=${r.sugMt}, mínimo possível=${r.minMt}, entre ${r.nCands} datas)`);
   ok(r.varia, nome + ': há datas com coincidências diferentes (a regra teve o que escolher)');
   ok(!erros.length, nome + ': folga de feriado/mesmo turno sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
