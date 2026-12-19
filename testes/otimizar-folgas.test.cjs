@@ -104,3 +104,49 @@ test('Setores: reimportar a FPRE815 sem remover pessoas não converte descanso a
   assert.ok(dados.folgasAutomaticas.some(d=>new Date(d+'T12:00:00').getDay()!==2));
  }finally{await b.close();}
 });
+
+
+test('Frente de Loja: Editar equipe abre 120 pessoas sem calcular sugestão não pedida',async t=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  const erros=[];p.on('pageerror',e=>erros.push(e.message));
+  await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+  await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
+  await p.locator('[data-home-setor="Frente de Loja"]').click();
+  await p.locator('.is-abrir:visible').first().click();
+  await p.evaluate(()=>{
+   $('mes').value='11';$('ano').value='2026';
+   equipe=Array.from({length:120},(_,i)=>({matricula:String(1000+i),nome:'Pessoa fictícia '+i,
+     cargo:i%3?'OPERADOR DE CAIXA':'REPOSITOR',turno:i%2?'ABERTURA':'FECHAMENTO',
+     setor:'Frente de Loja',horario:i%2?'06:00-14:20':'14:00-22:20',folgaFixa:2,
+     folgaPendente:i!==119,folgaFixaExtra:i===119?5:null,situacao:'A'}));
+   const calcular=sugestaoFolgasEditor;
+   window.calculosNoEditor=0;
+   sugestaoFolgasEditor=function(){++window.calculosNoEditor;return calcular();};
+   $('btnEditarEquipe').addEventListener('click',()=>{window.inicioEditor=performance.now();},true);
+   $('btnEditarEquipe').addEventListener('click',()=>{window.tempoEditor=performance.now()-window.inicioEditor;});
+  });
+  await p.locator('#btnEditarEquipe').click();
+  await p.waitForFunction(()=>document.querySelectorAll('#equipeEditorRows .editor-row.emp-card').length===120);
+  const abertura=await p.evaluate(()=>({ms:Math.round(window.tempoEditor),calculos:window.calculosNoEditor}));
+  t.diagnostic('Clique para abrir 120 pessoas: '+abertura.ms+' ms; cálculos automáticos: '+abertura.calculos);
+  assert.equal(abertura.calculos,0);
+  const ultima=p.locator('#equipeEditorRows .editor-row').last();
+  await ultima.locator('.emp-summary .toggle').click();
+  assert.equal(await ultima.locator('.ed-folga-extra').inputValue(),'5');
+  await ultima.locator('.ed-folga-extra').selectOption('4');
+  const salvo=await p.evaluate(()=>coletarEquipeEditor());
+  assert.equal(salvo.dados.length,120);
+  assert.equal(salvo.dados.at(-1).folgaFixaExtra,4);
+  assert.equal(await p.evaluate(()=>window.calculosNoEditor),0);
+  await p.locator('#btnSugerirFolgasEditor').click();
+  await p.waitForFunction(()=>window.calculosNoEditor===1&&document.querySelector('#sugestaoFolgaEditor .folga-grafico'));
+  assert.ok(await p.locator('#btnAplicarTodasFolgasEditor').isVisible());
+  await ultima.locator('.ed-folga').selectOption('3');
+  assert.equal(await p.evaluate(()=>window.calculosNoEditor),1);
+  assert.equal(await p.locator('#btnAplicarTodasFolgasEditor').isVisible(),false);
+  assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});
