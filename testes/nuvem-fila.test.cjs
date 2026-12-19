@@ -92,6 +92,39 @@ test('Setores: janeiro válido com fila indisponível: envio direto e confirmaç
   await validar(p,status);
   await p.waitForFunction(()=>avisosTeste.some(t=>t.includes('não conseguiu guardar a fila')));
   assert.equal(await p.evaluate(()=>pedidosTeste.length),0);
+  // O caminho normal não pode apagar a fila com recibo ausente, incorreto ou velho.
+  await p.evaluate(({fila, item})=>{
+    window.storageCheio=false;
+    window.filaTesteItem={localKey:item.p_id, setor:item.p_setor, ano:item.p_ano, mes:item.p_mes,
+      payload:item.p_payload, versao:item.p_versao, device:item.p_device,
+      at:10, loja:item.p_loja_id, usuario:'usuario-teste'};
+    localStorage.setItem(fila,JSON.stringify({[item.p_id]:window.filaTesteItem}));
+  },{fila,item:primeiro});
+  for(const recibo of [null,{id:'outro',status:'criado'},{id:primeiro.p_id,status:'desconhecido'}]){
+    await p.evaluate(()=>{window.flushTeste=escalaSync.flush({silencioso:true});});
+    await responder(p,'salvar_escala_setores',recibo,null);
+    assert.equal((await p.evaluate(()=>window.flushTeste)).enviados,0);
+    assert.equal(await p.evaluate(()=>escalaSync.filaCount()),1);
+  }
+  const nConfirmacoes=()=>p.evaluate(()=>avisosTeste.filter(t=>t.includes('Histórico confirmado na nuvem')).length);
+  const antes=await nConfirmacoes();
+  await p.evaluate(()=>{window.flushTeste=escalaSync.flush({silencioso:true});});
+  await p.waitForFunction(()=>pedidosTeste[0]?.nome==='salvar_escala_setores');
+  await p.evaluate(fila=>{
+    const item={...window.filaTesteItem, at:11};
+    localStorage.setItem(fila,JSON.stringify({[item.localKey]:item}));
+    horariosManuaisDomingo['10']={'0':'09:00-17:20'};
+  },fila);
+  await responder(p,'salvar_escala_setores',{id:primeiro.p_id,status:'atualizado'},null);
+  assert.equal((await p.evaluate(()=>window.flushTeste)).enviados,0);
+  assert.equal(await p.evaluate(()=>escalaSync.filaCount()),1);
+  assert.equal(await nConfirmacoes(),antes);
+  assert.equal(await p.evaluate(payload=>window.v392ReciboCorresponde(payload),primeiro.p_payload),false);
+  await p.evaluate(()=>{window.flushTeste=escalaSync.flush({silencioso:true});});
+  await responder(p,'salvar_escala_setores',{id:primeiro.p_id,status:'sem-mudanca'},null);
+  assert.equal((await p.evaluate(()=>window.flushTeste)).enviados,1);
+  assert.equal(await p.evaluate(()=>escalaSync.filaCount()),0);
+  assert.equal(await nConfirmacoes(),antes);
   const baixou=await p.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});window.downloadTeste=false;window.baixarCopiaEscalaLocal=()=>window.downloadTeste=true;return downloadTeste;});
   assert.equal(baixou,false);
   let downloads=0;p.on('download',()=>downloads++);

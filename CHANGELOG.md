@@ -1,5 +1,10 @@
 # Histórico de mudanças
 
+## V410 — Setores (proposta)
+
+- Editar equipe calcula sugestões de folgas somente sob demanda.
+- A confirmação na nuvem exige o recibo da revisão enviada; alterações posteriores não são marcadas como salvas pelo recibo antigo.
+
 Cada entrada é assinada por quem fez: — *Manus*, — *Claude* ou — *ChatGPT* (a partir da V228; veja a seção 9 do `AGENTS.md`).
 
 Resumo de todas as versões dos dois apps (o mesmo texto do comentário `HISTÓRICO DE VERSÕES` no topo de cada arquivo).

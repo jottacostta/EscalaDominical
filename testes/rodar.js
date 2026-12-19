@@ -66,7 +66,7 @@ async function guardarHistoricoNoTeste(p, acionar, timeout=15000){
           return {data:{status:'valido',loja_id:'filial-ficticia-05'}};
         if(nome==='salvar_escala_setores'&&args.p_loja_id==='filial-ficticia-05'&&args.p_app==='setores'){
           window.__historicosServidorTeste.push(args);
-          return {data:{status:'criado'}};
+          return {data:{id:args.p_id,status:'criado'}}; // V410: recibo precisa trazer o id enviado
         }
         return {error:{message:'RPC inesperado no teste de histórico'}};
       }
