@@ -1,6 +1,6 @@
 # Histórico de mudanças
 
-**V414 (proposta):** `Escala_de_Setores_V414.html` permite transferir o DSR na prévia de feriados para outro dia elegível na mesma semana, sem alterar domingos ou folgas fixas.
+**V416 (proposta):** `Escala_de_Setores_V416.html` reúne a abertura leve do editor e a verificação do recibo da nuvem (reconciliação da PR #228 sobre a V414). V414 continua em produção até o deploy.
 
 Cada entrada é assinada por quem fez: — *Manus*, — *Claude* ou — *ChatGPT* (a partir da V228; veja a seção 9 do `AGENTS.md`).
 
