@@ -1,6 +1,6 @@
 Warning: truncated output (original token count: 64125)
 
-**V414 (proposta):** `Escala_de_Setores_V414.html` permite transferir o DSR na prévia de feriados para outro dia elegível na mesma semana, sem alterar domingos ou folgas fixas.
+**V415 (proposta):** `Escala_de_Setores_V415.html` equilibra abertura e fechamento nas sugestões de domingo, preservando as escolhas do gestor.
 Total output lines: 1276
 
 # Passagem de bastão — o que foi feito e como continuar
