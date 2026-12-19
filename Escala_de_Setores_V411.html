@@ -18209,7 +18209,9 @@ function domingosQuantidadeForaDoSugerido(){
     return papel==='enc'||papel==='sub'?String(f.setor||'').trim().toLocaleLowerCase('pt-BR'):'';
   }
   function foraCoberturaLider(i,dt){
-    return descansoMemo(i,dt)||!!window.v248DsrLiderNaData?.(i,dataKey(dt));
+    // No 5×2, só o descanso efetivo e o plano novo retiram alguém da cobertura.
+    // A projeção antiga de DSR da liderança não é uma ausência adicional.
+    return descansoMemo(i,dt);
   }
   function esvaziaCoberturaLider(dia,f){
     const grupo=grupoCoberturaLider(f),c=grupo&&dia?.duplasLider?.[grupo];
@@ -18252,7 +18254,6 @@ function domingosQuantidadeForaDoSugerido(){
         if(grupo&&dia.duplasLider){
           const c=dia.duplasLider[grupo]||={enc:0,sub:0,total:0,folgas:0};
           c[classificacaoLideranca(f)]++;c.total++;
-          if(!descansoMemo(i,dt)&&foraCoberturaLider(i,dt))c.folgas++;
         }
         if(descansoMemo(i,dt))mexerCarga(dia,f,1);
       });
@@ -18389,7 +18390,7 @@ function domingosQuantidadeForaDoSugerido(){
           if(!sem||semanaSalva(p.chave,w.inicio).length)continue;
           for(const origem of w.folgas.slice()){
             const a=dataDe(origem), dadosA=carga[origem];
-            if(!dadosA||descansoMemo(i,a)||(grupoCoberturaLider(f)&&foraCoberturaLider(i,a))||window.estaDeFeriasNaData?.(i,a))continue;
+            if(!dadosA||descansoMemo(i,a)||window.estaDeFeriasNaData?.(i,a))continue;
             const semOrigem=new Set(w.folgas.filter(k=>k!==origem));
             const todas=new Set(p.folgas.filter(k=>k!==origem));
             let melhor=null,ganho=0,melhorVazios=0,melhorConcentracao=0,melhorPressao=0;
@@ -18598,7 +18599,7 @@ function domingosQuantidadeForaDoSugerido(){
         folgas.forEach(k=>{
           pessoaDesignadas.add(k);if(!designadas[k])designadas[k]=[];if(!designadas[k].includes(i))designadas[k].push(i);
           const dt=dataDe(k);
-          if(carga[k]&&String(f?.situacao||'A').toUpperCase()==='A'&&!window.estaDeFeriasNaData?.(i,dt)&&!descansoMemo(i,dt)&&(!grupoCoberturaLider(f)||!foraCoberturaLider(i,dt)))
+          if(carga[k]&&String(f?.situacao||'A').toUpperCase()==='A'&&!window.estaDeFeriasNaData?.(i,dt)&&!descansoMemo(i,dt))
             mexerCarga(carga[k],f,1);
         });
         semanasPessoa.push({inicio,fim:dataKey(sem[6]),regime:'5x2',folgas,designadas:folgas.slice(),modoFolga,consecutivas,alvo,domingoFolga:domingoDeFolga(i,sem),cctMensal:!!cctMensal});

@@ -419,6 +419,8 @@ test('V411: encarregado e subencarregado do mesmo setor não recebem folga autom
   function fixture(fixas=false,domingoSemLider=false){
     return escalaTesteCobertura('Padaria','Padeiro',c=>{
       c.classificacaoLideranca=f=>f.cargo==='Encarregado'?'enc':f.cargo==='Subencarregado'?'sub':'';
+      // Projeção antiga pode listar todos os líderes na mesma segunda sem ser uma folga efetiva.
+      c.v248DsrLiderNaData=(_i,k)=>k==='2027-01-11';
       c.equipe[0]={...c.equipe[0],cargo:'Encarregado',setor:'Padaria'};
       c.equipe[2]={...c.equipe[2],cargo:'Subencarregado',setor:'PADARIA'};
       c.equipe[3]={...c.equipe[3],cargo:'Subencarregado',setor:'Açougue'};
