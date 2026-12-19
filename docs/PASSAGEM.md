@@ -1,6 +1,6 @@
 Warning: truncated output (original token count: 64125)
 
-**V412 (proposta):** `Escala_de_Setores_V412.html` mostra “Motor escolhe” no campo Folga fixa de Editar equipe quando não há dia escolhido.
+**V413 (proposta):** `Escala_de_Setores_V413.html` confere a semana de segunda a domingo na virada do mês e mostra as folgas fora da tabela mensal.
 Total output lines: 1276
 
 # Passagem de bastão — o que foi feito e como continuar

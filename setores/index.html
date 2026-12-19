@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V412</title>
+<title>Escala de Setores — V413</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V413 [ChatGPT] — FOLGAS NA VIRADA DO MÊS: o domingo fecha a semana, que mantém as duas folgas; o Resumo mostra as datas fora da tabela.
 V412 [ChatGPT] — FOLGA FIXA: Editar equipe mostra “Motor escolhe” quando não há dia fixo, sem mudar a escala.
 V411 [ChatGPT] — Cobertura da liderança: o motor evita deixar encarregado e subencarregado juntos de folga e aponta conflitos fixos ou manuais.
 V409 [ChatGPT] — FOLGAS 5×2: consolida as PRs #213, #224 e #226 sobre a V407. Preserva folgas automáticas na importação e no histórico; duas folgas por semana de segunda a domingo. Domingo de folga conta no total. Seis dias na virada com aviso quando preservada a folga fixa; sete dias são recusados.
@@ -3251,7 +3252,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V412 · Texto da folga fixa</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V413 · Folgas de segunda a domingo</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -9390,6 +9391,31 @@ function gerarSetoresCore(){
     if(lideranca.length)$('validacao').textContent+='\n⚠️ Liderança: '+lideranca.join(' · ');
     if(alertasJornada.length)$('validacao').textContent+='\n⚠️ Jornada: '+alertasJornada.slice(0,2).join(' · ')+(alertasJornada.length>2?' · Mais '+(alertasJornada.length-2)+' caso(s) no mês.':'');
     if(alertasGerais.length)$('validacao').textContent+='\n⚠️ '+alertasGerais.slice(0,2).join(' · ');
+    const inicioMes=chaveDataLocal(new Date(ano,mes,1,12)), mesAtual=inicioMes.slice(0,7);
+    const virada=Object.values(plano5x2.pessoas).flatMap(p=>{
+      const semana=p.semanas.find(w=>w.inicio<inicioMes&&w.fim.startsWith(mesAtual));
+      if(!semana)return [];
+      const anteriores=semana.folgas.filter(d=>d<inicioMes);
+      return anteriores.length?[{p,semana,anteriores}]:[];
+    });
+    if(virada.length){
+      const ddmm=k=>k.slice(8,10)+'/'+k.slice(5,7);
+      const detalhe=document.createElement('details'), resumo=document.createElement('summary'), lista=document.createElement('ul');
+      resumo.textContent='Folgas da primeira semana no mês anterior';
+      detalhe.append(resumo);
+      const nota=document.createElement('p');
+      nota.textContent='A tabela mostra só o mês aberto. Confira no mês anterior estas folgas que o Gabriel considerou no 5×2.';
+      detalhe.append(nota);
+      for(const {p,semana,anteriores} of virada){
+        const li=document.createElement('li');
+        const resto=semana.folgas.filter(d=>d>=inicioMes);
+        const dias=[...anteriores.map(d=>ddmm(d)+' (mês anterior)'), ...resto.map(ddmm)];
+        if(semana.domingoFolga)dias.push(ddmm(semana.fim)+' (domingo)');
+        li.textContent=p.nome+': '+dias.join(', ');
+        lista.append(li);
+      }
+      detalhe.append(lista);$('validacao').append(detalhe);
+    }
   }
 }
 
@@ -18669,8 +18695,10 @@ function domingosQuantidadeForaDoSugerido(){
         const folgas=Array.isArray(wk.folgas)?wk.folgas:[];
         const x=compensadas.get(i),delta=x?.semana===inicio?-1:x?.seguinte===inicio?1:0;
         const alvo=alvoSemana(i,sem,false)+delta;
-        if((delta||semanaCompleta(sem))?folgas.length!==alvo:folgas.length<alvo||folgas.length>3)
-          add(`${f?.nome||'Pessoa '+(i+1)}: a semana de ${inicio} tem ${folgas.length} folga(s) de segunda a sábado; esperadas ${alvo}.`);
+        // O primeiro domingo do mês já está definido; a semana dele não ganha tolerância por cruzar o mês.
+        const fim=dataKey(sem[6]),fimNoMes=SETORES&&fim.startsWith(periodoChave()+'-');
+        if((delta||semanaCompleta(sem)||fimNoMes)?folgas.length!==alvo:folgas.length<alvo||folgas.length>3)
+          add(`${f?.nome||'Pessoa '+(i+1)}: a semana de ${inicio}${fimNoMes&&!semanaCompleta(sem)?' a '+fim:''} tem ${folgas.length} folga(s) de segunda a sábado; esperadas ${alvo}.`);
         else if(SETORES&&!delta&&!semanaCompleta(sem)&&folgas.length>alvo)
           avisos.push(`${f?.nome||'Pessoa '+(i+1)}: confira as folgas já registradas na semana de ${inicio}, que cruza dois meses.`);
         const unicas=new Set();

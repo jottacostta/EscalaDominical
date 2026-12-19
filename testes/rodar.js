@@ -5286,7 +5286,14 @@ async function testarMotor5x2Nucleo(browser, app, nome, abrir, versaoMin){
   const aplicado=await p.evaluate(plano=>window.motor5x2.aplicar(plano),dec.plano);
   ok(aplicado===true,`${nome}: plano válido é aceito e guardado`);
   await mudarMes(p,0,2027); await p.waitForTimeout(700);
-  const jan=await p.evaluate(()=>{ const plano=window.motor5x2.construir(),aud=window.motor5x2.auditar(plano); const w=Object.values(plano.pessoas||{}).flatMap(p=>(p.semanas||[])).find(x=>x.inicio==='2026-12-28'); return {plano,aud,primeira:w?.folgas||[]}; });
+  const jan=await p.evaluate(({decPlano,isSetores})=>{
+    // O núcleo não escolhe quem trabalha no domingo. Lance a seleção coerente com a semana já planejada no teste.
+    if(isSetores)trabalhoDomingo[3]=Object.entries(decPlano.pessoas).filter(([,p])=>
+      p.semanas.find(w=>w.inicio==='2026-12-28')?.alvo===2).map(([i])=>Number(i));
+    const plano=window.motor5x2.construir(),aud=window.motor5x2.auditar(plano);
+    const w=Object.values(plano.pessoas||{}).flatMap(p=>p.semanas||[]).find(x=>x.inicio==='2026-12-28');
+    return {plano,aud,primeira:w?.folgas||[]};
+  },{decPlano:dec.plano,isSetores:so5x2(app)});
   const decFim=Object.values(dec.plano.pessoas||{}).map(x=>(x.semanas||[]).find(w=>w.inicio==='2026-12-28')?.folgas||[]);
   const janPrimeiras=Object.values(jan.plano.pessoas||{}).map(x=>(x.semanas||[]).find(w=>w.inicio==='2026-12-28')?.folgas||[]);
   ok(jan.aud.ok&&janPrimeiras.some(x=>x.length===2),`${nome}: janeiro/2027 continua com semana 5×2 na virada (${jan.aud.erros?.slice(0,2).join(' | ')||'sem erros'})`);
