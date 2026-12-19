@@ -1,6 +1,6 @@
 Warning: truncated output (original token count: 64125)
 
-**V411 (proposta):** `Escala_de_Setores_V411.html` protege a cobertura de encarregado e subencarregado do mesmo setor e aponta escolhas fixas ou manuais incompatíveis.
+**V413 (proposta):** `Escala_de_Setores_V413.html` confere a semana de segunda a domingo na virada do mês e mostra as folgas fora da tabela mensal.
 Total output lines: 1276
 
 # Passagem de bastão — o que foi feito e como continuar

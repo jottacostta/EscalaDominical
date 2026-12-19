@@ -77,3 +77,31 @@ test('Setores: domingo de folga conta como descanso, preservando a fixa sem acre
   assert.ok(resultados[3].avisos.some(s=>s.includes('6 dias consecutivos')));
  }finally{await b.close();}
 });
+
+test('Setores: domingo encerra a própria semana e a virada de mês não aceita terceira folga herdada',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();
+  await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';
+   equipe=[{nome:'Pessoa fictícia',matricula:'99903',horario:'06:00-14:20',turno:'Abertura',cargo:'Padeiro',setor:'Padaria',situacao:'A',folgaFixa:4,folgaPendente:false}];
+   trabalhoDomingo={3:[],10:[0],17:[],24:[],31:[]};
+   trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   const base=motor5x2.construir(), porSemana=Object.fromEntries(base.pessoas[0].semanas.map(w=>[w.inicio,w.folgas]));
+   const hist={'2026-12':{pessoas:{0:{chave:'m:99903',semanas:[{regime:'5x2',inicio:'2026-12-28',folgas:['2026-12-29','2026-12-31']}]}}}};
+   const texto=JSON.stringify(hist);localStorage.setItem('escalaSetores.motor5x2.planos',texto);
+   const extra=motor5x2.construir();
+   const reabriu=motor5x2.aplicar(extra);
+   return {baseErros:base.auditoria.erros, porSemana, reabriu, erros:extra.auditoria.erros,guardou:localStorage.getItem('escalaSetores.motor5x2.planos')===texto};
+  });
+  assert.deepEqual(r.baseErros,[]);
+  assert.equal(r.porSemana['2027-01-04'].length,2);
+  assert.ok(r.porSemana['2027-01-04'].includes('2027-01-07'));
+  assert.deepEqual(r.porSemana['2027-01-11'],['2027-01-14']);
+  assert.equal(r.reabriu,false,'Não liberar 3 descansos na mesma semana da virada');
+  assert.ok(r.erros.some(m=>m.includes('2026-12-28')&&m.includes('2027-01-03')));
+  assert.equal(r.guardou,true,'Não reescrever dezembro ao detectar o conflito');
+ }finally{await b.close();}
+});
