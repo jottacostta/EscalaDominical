@@ -168,12 +168,13 @@ test('V382: feriado como DSR desempata só quando evita desequilibrar abertura e
   const trecho=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
   const dias=[1,2,3].map(d=>new Date(2027,0,d+3,12));
   const chave=d=>String(d.getDate()),feriado=d=>d===dias[2];
-  const contexto={Date,window:{},dataKey:chave,dataGerenciada:()=>true,candidatoBase:(_i,d)=>!feriado(d),
+  const contexto={Date,window:{},SETORES:true,dataKey:chave,dataGerenciada:()=>true,candidatoBase:(_i,d)=>!feriado(d),
     feriadoDeFolga:(_i,d)=>feriado(d),ehCompensatoria:()=>false,sequencia:()=>({excesso:0,final:0}),
     equipeAtual:()=>[{}],turnoDaFolga:()=>'ABERTURA',riscoLideranca:()=>0,riscoPostos:()=>({vazios:0,concentracao:0,pressao:0}),
     dataDe:k=>dias.find(d=>chave(d)===k),descansoMemo:()=>false,vizinha:()=>false,pontuar:(_i,d)=>feriado(d)?9000:0};
   vm.createContext(contexto);
-  vm.runInContext(trecho('  function impactoFolga(i,dt,carga){','  function pontuar(')+
+  vm.runInContext(trecho('  function grupoCoberturaLider(f){','  function mexerCarga(dia,f,delta){')+
+    trecho('  function impactoFolga(i,dt,carga){','  function pontuar(')+
     trecho('  function custoCombinacao(i,base,datas,carga,pessoaDesignadas){','  // Segunda passada:')+';this.escolher=escolherFolgas;',contexto);
   const carga=Object.fromEntries(dias.map(d=>[chave(d),{total:{ABERTURA:5,FECHAMENTO:5},folgas:{ABERTURA:0,FECHAMENTO:0,OUTROS:0}}]));
   const escolher=()=>[...contexto.escolher(0,dias,new Set(),2,new Set(),carga).selecionadas];
