@@ -1,6 +1,6 @@
 Warning: truncated output (original token count: 64125)
 
-**V411 (proposta):** `Escala_de_Setores_V411.html` protege a cobertura de encarregado e subencarregado do mesmo setor e aponta escolhas fixas ou manuais incompatíveis.
+**V412 (proposta):** `Escala_de_Setores_V412.html` mostra “Motor escolhe” no campo Folga fixa de Editar equipe quando não há dia escolhido.
 Total output lines: 1276
 
 # Passagem de bastão — o que foi feito e como continuar
