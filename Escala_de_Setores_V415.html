@@ -9280,6 +9280,12 @@ function gerarSetoresCore(){
         imoveis,limites,permite:(sai,entra,lista)=>{
           // Formar pares é preferência: não ultrapasse quem espera há mais tempo no rodízio.
           if(rodizio2x1&&domingosDeFolga(entra,idx)<domingosDeFolga(sai,idx))return false;
+          // No Por cargo, não troque a fase da dupla: isso pode criar falta e
+          // exigir um substituto acima da cota de outro cargo no domingo seguinte.
+          if(rodizio2x1&&modo==='funcao'){
+            const antesSai=estadoAnterior(sai,idx),antesEntra=estadoAnterior(entra,idx);
+            if(faseFolga.get(sai)!==faseFolga.get(entra)||antesSai[0]!==antesEntra[0]||antesSai[1]!==antesEntra[1])return false;
+          }
           const nova=lista.map(i=>i===sai?entra:i);
           if(coberturaOperacional(lista,d).ok&&!coberturaOperacional(nova,d).ok)return false;
           if(modo!=='funcao')return true;
