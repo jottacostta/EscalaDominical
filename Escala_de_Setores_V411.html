@@ -9347,6 +9347,12 @@ function gerarSetoresCore(){
       $('statusBadge').textContent='Revisar escala';
       $('validacao').className='alert bad';
       $('validacao').textContent='⚠️ A escala 5×2 não foi liberada. '+(plano?.auditoria?.erros?.slice(0,3).join(' ')||'Confira as folgas e tente gerar novamente.');
+      // O bloqueio de folgas não deve esconder faltas já detectadas para os domingos.
+      const avisosDoPlano=[...new Set([...pendencias,...avisos,...observacoes])];
+      if(avisosDoPlano.length){
+        $('validacao').style.whiteSpace='pre-line';
+        $('validacao').textContent+='\n\n'+avisosDoPlano.join('\n');
+      }
       return;
     }
     if(aplicado) plano5x2=plano;
