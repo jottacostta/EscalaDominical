@@ -36,9 +36,18 @@ test('PDF Setores: largura útil do A4, até o último dia, sem encolher a fonte
       await p.locator('#mainMenu [data-action="print"]').click();
     });
     await p.waitForFunction(()=>window.__abriuImpressao);
+    // A tabela pode ser reconstruída ao alternar a mídia; uma célula
+    // removida do DOM tem fonte vazia, mesmo com o CSS correto.
+    const fonteNaTela=async()=>{
+      const h=await p.waitForFunction(()=>{
+        const celula=document.querySelector('#tabelaEscala td');
+        return celula?.isConnected&&getComputedStyle(celula).fontSize;
+      });
+      try{return await h.jsonValue();}finally{await h.dispose();}
+    };
     for (const runtime of ['desktop','mobile']){
       await p.evaluate(r=>document.documentElement.dataset.runtime=r,runtime);
-      const tela=await p.locator('#tabelaEscala td').first().evaluate(e=>getComputedStyle(e).fontSize);
+      const tela=await fonteNaTela();
       await p.emulateMedia({media:'print',colorScheme:'dark'});
       const r=await p.evaluate(()=>{
         const t=document.getElementById('tabelaEscala'),b=t.getBoundingClientRect();
@@ -65,7 +74,7 @@ test('PDF Setores: largura útil do A4, até o último dia, sem encolher a fonte
         assert.match(pdf.toString('latin1'),/\/MediaBox \[0 0 84[0-3](?:\.\d+)? 59[3-7](?:\.\d+)?\]/,'o PDF real tem folha A4 deitada');
       }
       await p.emulateMedia({media:'screen'});
-      assert.equal(await p.locator('#tabelaEscala td').first().evaluate(e=>getComputedStyle(e).fontSize),tela);
+      assert.equal(await fonteNaTela(),tela);
     }
     assert.deepEqual(erros,[]);
   }finally{await b.close();}
