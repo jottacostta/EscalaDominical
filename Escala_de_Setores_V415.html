@@ -9278,6 +9278,10 @@ function gerarSetoresCore(){
         Math.max(1,Math.floor(ativos.filter(i=>turnoDivisao(i)===t).reduce((n,i)=>n+fatorPessoaDom(i),0)))]));
       const pj=parearTurnosDomingo(esc,aptosParaPares.filter(i=>!ehLiderancaDomingo(equipe[i])),{
         imoveis,limites,permite:(sai,entra,lista)=>{
+          // Formar pares é preferência: não ultrapasse quem espera há mais tempo no rodízio.
+          if(rodizio2x1&&domingosDeFolga(entra,idx)<domingosDeFolga(sai,idx))return false;
+          const nova=lista.map(i=>i===sai?entra:i);
+          if(coberturaOperacional(lista,d).ok&&!coberturaOperacional(nova,d).ok)return false;
           if(modo!=='funcao')return true;
           const cargo=chaveFuncaoDistribuicao(sai),q=metasFuncoesGlobal[cargo]?.porDomingo?.[idx];
           const slots=window.v267HorFuncao?.slots?.(cargo)||[];
