@@ -1,9 +1,6 @@
 # Histórico de mudanças
 
-## V410 — Setores (proposta)
-
-- Editar equipe calcula sugestões de folgas somente sob demanda.
-- A confirmação na nuvem exige o recibo da revisão enviada; alterações posteriores não são marcadas como salvas pelo recibo antigo.
+**V416 (proposta):** `Escala_de_Setores_V416.html` reúne a abertura leve do editor e a verificação do recibo da nuvem (reconciliação da PR #228 sobre a V414). V414 continua em produção até o deploy.
 
 Cada entrada é assinada por quem fez: — *Manus*, — *Claude* ou — *ChatGPT* (a partir da V228; veja a seção 9 do `AGENTS.md`).
 
@@ -35,6 +32,8 @@ As versões antigas ficam na pasta [`versoes_anteriores/`](versoes_anteriores/).
 - **17/10/2026** — Iniciada documentação em seis pilares: PRD, TRD, fluxos, Design System, modelo de dados e plano. Os documentos registram lacunas a validar; não alteram o comportamento nem as versões dos aplicativos. — *ChatGPT*
 
 ## Escala de Setores
+- **V413** — Confere o total de folgas quando o primeiro domingo está no mês atual; mostra as folgas da virada no Resumo sem reescrever o mês anterior. — *ChatGPT*
+- **V412** — Em Editar equipe, a opção sem folga fixa agora se chama “Motor escolhe”, sem alterar dados ou regras. — *ChatGPT*
 - **V409** — Consolidação das PRs #213, #224 e #226 sobre V407: importação distingue folga pendente de fixa verdadeira; semana de segunda a domingo com exatamente duas folgas (domingo de descanso já conta), fixa opcional preservada e demais escolhidas pelo motor. Projeções antigas não criam terceira folga no mês atual; seis dias na virada só com aviso e fixa preservada; nunca sete. Mantém rodízio de domingos, otimização por turno e feriados/compensatórias com rótulos próprios. Testes de regressão e CI atualizados; validação integral no GitHub pendente. — *ChatGPT*
 - **V391** — Otimizar folgas no Resumo, sem alterar escolhas fixas, domingos ou feriados; mudanças na equipe invalidam a tabela anterior. — *ChatGPT*
 - **V388** — PDF em A4 horizontal; DSR escrito no feriado; Manual e Misto geram com avisos, sugerem horário de domingo e usam quantidade como meta; no Misto, opção por domingo de não completar. — *ChatGPT*

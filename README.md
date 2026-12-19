@@ -1,6 +1,6 @@
 # EscalaDominical
 
-**V410 (proposta):** `Escala_de_Setores_V410.html` reúne a abertura leve do editor e a verificação do recibo da nuvem. V409 continua em produção até o deploy.
+**V416 (proposta):** `Escala_de_Setores_V416.html` reúne a abertura leve do editor e a verificação do recibo da nuvem (reconciliação da PR #228 sobre a V414). V414 continua em produção até o deploy.
 Projeto escala de setores — Supermercados Guanabara.
 
 Cada arquivo `.html` é o app completo: é só abrir no navegador (funciona sem internet).
@@ -17,9 +17,9 @@ As versões V292/V196 também têm uma área 🧪 para simular o 5×2 em memóri
 
 | Arquivo | O que é |
 |---|---|
-| `Escala_de_Setores_V410.html` | **Versão neste branch** da Escala de Setores |
+| `Escala_de_Setores_V416.html` | **Versão neste branch** da Escala de Setores |
 | `Escala_2x1_encarregados_V237.html` | **Versão atual** da Escala de Encarregados |
-| [`versoes_anteriores/`](versoes_anteriores/) | versões anteriores (V204–V407 e V150–V233), guardadas para comparação |
+| [`versoes_anteriores/`](versoes_anteriores/) | versões anteriores (V204–V414 e V150–V233), guardadas para comparação |
 | [`CHANGELOG.md`](CHANGELOG.md) | o que mudou em cada versão |
 | [`docs/INICIO_NOVA_CONVERSA.txt`](docs/INICIO_NOVA_CONVERSA.txt) | regras de continuidade para começar uma conversa nova com Manus, Claude ou ChatGPT/Codex |
 | [`docs/PRD.md`](docs/PRD.md) | produto, usuários, requisitos e aceitação |

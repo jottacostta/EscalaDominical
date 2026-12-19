@@ -294,7 +294,8 @@ test('6+3 escolhe a próxima semana de segunda a domingo, sem mexer no domingo',
 test('6+3 oficial depende da marcação no mês, filial e setor; histórico preserva a confirmação',()=>{
   const exec=()=> {
     const ls=new Map(), campos={mes:{value:0},ano:{value:2027},setorSelecionado:{value:'TESTE'}};
-    const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2026-12-31','2027-02-02','2027-02-05'];
+    // Na virada, 02/01 e o domingo 03/01 completam a semana; o teste de 6+3 ocorre nas semanas seguintes.
+    const folgas=['2027-01-02','2027-01-06','2027-01-09','2027-01-13','2027-01-16','2027-01-18','2027-01-20','2027-01-25','2027-02-02','2027-02-05'];
     const c={console,Date,document:{readyState:'loading',getElementById:k=>campos[k]?{...campos[k],addEventListener(){}}:null,addEventListener(){}},
       localStorage:{getItem:k=>ls.get(k),setItem:(k,v)=>ls.set(k,v)},equipe:[{matricula:'ficticia',nome:'Pessoa A',folgaPendente:true,turno:'ABERTURA'}],
       trabalhoDomingo:{3:[],10:[0],17:[0],24:[0],31:[]},trabalhoFeriado:{},folgasCompensatorias:{},feriados:()=>({}),estadoFinalMes:{},
@@ -413,4 +414,33 @@ test('código da filial só é enviado ao RPC após formato válido e nunca vale
   assert.equal((await api.resgatarCodigo('5',exemplo)).status,'valido');
   assert.equal(c.temSessao,true);
   assert.equal((await api.resgatarCodigo('admin',exemplo)).status,'codigo-invalido');
+});
+
+test('V411: encarregado e subencarregado do mesmo setor não recebem folga automática no mesmo dia',()=>{
+  function fixture(fixas=false,domingoSemLider=false){
+    return escalaTesteCobertura('Padaria','Padeiro',c=>{
+      c.classificacaoLideranca=f=>f.cargo==='Encarregado'?'enc':f.cargo==='Subencarregado'?'sub':'';
+      // Projeção antiga pode listar todos os líderes na mesma segunda sem ser uma folga efetiva.
+      c.v248DsrLiderNaData=(_i,k)=>k==='2027-01-11';
+      c.equipe[0]={...c.equipe[0],cargo:'Encarregado',setor:'Padaria'};
+      c.equipe[2]={...c.equipe[2],cargo:'Subencarregado',setor:'PADARIA'};
+      c.equipe[3]={...c.equipe[3],cargo:'Subencarregado',setor:'Açougue'};
+      if(fixas)for(const i of [0,2,3])Object.assign(c.equipe[i],{folgaFixa:2,folgaPendente:false});
+      c.trabalhoDomingo={3:[],10:domingoSemLider?[1,4]:[0,1,4],17:[2,3,7],24:[0,1,4],31:[2,3,7]};
+    });
+  }
+  const normal=fixture();
+  assert.equal(normal.auditoria.ok,true,JSON.stringify(normal.auditoria.erros));
+  for(const [data,indices] of Object.entries(normal.designadas)){
+    assert.ok(!(indices.includes(0)&&indices.includes(2)),'duas folgas da Padaria em '+data);
+  }
+  const fixas=fixture(true);
+  assert.ok(fixas.pessoas[0].folgas.includes('2027-01-12'));
+  assert.ok(fixas.pessoas[2].folgas.includes('2027-01-12'));
+  assert.ok(fixas.auditoria.erros.some(x=>x.includes('Padaria: encarregado e subencarregado sem cobertura em 2027-01-12')));
+  assert.equal(fixas.auditoria.ok,false);
+  const manual=fixture(false,true);
+  assert.ok(manual.auditoria.avisosLideranca.some(x=>x.includes('2027-01-10')));
+  assert.equal(manual.pessoas[0].semanas.find(w=>w.fim==='2027-01-10').domingoFolga,true);
+  assert.equal(manual.pessoas[2].semanas.find(w=>w.fim==='2027-01-10').domingoFolga,true);
 });
