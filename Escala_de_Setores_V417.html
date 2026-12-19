@@ -13,11 +13,12 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V415</title>
+<title>Escala de Setores — V417</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V415 [ChatGPT] — DOMINGOS: O MOTOR PAREIA ABERTURA E FECHAMENTO SEM TROCAR CARGO, META OU ESCOLHA MANUAL.
+V417 [ChatGPT] — DOMINGOS: O MOTOR PAREIA ABERTURA E FECHAMENTO SEM TROCAR CARGO, META OU ESCOLHA MANUAL.
+V416 [ChatGPT] — Editor abre sem simular folgas; confirmação de nuvem exige o recibo da revisão enviada (reconciliação da PR #228 sobre a V414).
 V414 [ChatGPT] — AJUSTE PONTUAL DE DSR NA PRÉVIA DE FERIADOS.
 V413 [ChatGPT] — FOLGAS NA VIRADA DO MÊS: o domingo fecha a semana, que mantém as duas folgas; o Resumo mostra as datas fora da tabela.
 V412 [ChatGPT] — FOLGA FIXA: Editar equipe mostra “Motor escolhe” quando não há dia fixo, sem mudar a escala.
@@ -3254,7 +3255,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V415 · Turnos de domingo equilibrados</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V417 · Turnos de domingo equilibrados</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -4043,10 +4044,7 @@ function retirarFolgasFixasEditor(){
   if(!campos.length){window.showToast('Não há folgas fixas para retirar neste setor.','info');return false;}
   if(!window.confirm('Retirar as duas folgas fixas da equipe de '+area+'? Depois, clique em “Salvar equipe” para confirmar.'))return false;
   campos.forEach(sel=>{sel.value='';});
-  sugestaoFolgasEditorAplicada=false;
-  ultimaSugestaoFolgasEditor=null;
-  const aplicar=$('btnAplicarTodasFolgasEditor');if(aplicar)aplicar.style.display='none';
-  renderSugestaoFolgasEditor();
+  limparSugestaoFolgasEditor();
   const status=$('equipeEditorStatus');
   status.className='alert info';
   status.textContent='Folgas fixas retiradas dos campos. Clique em “Salvar equipe” e gere a escala de novo para o motor escolher.';
@@ -4476,10 +4474,20 @@ function sugestaoFolgasEditor(){
   return retorno;
 }
 
+// V397: a edição nunca depende do cálculo opcional de folgas fixas.
+function limparSugestaoFolgasEditor(){
+  sugestaoFolgasEditorAplicada=false;
+  ultimaSugestaoFolgasEditor=null;
+  $('btnAplicarTodasFolgasEditor').style.display='none';
+  $('sugestaoFolgaEditorLista').replaceChildren();
+  $('sugestaoFolgaEditorResumo').textContent='Clique em “Sugerir folgas” para calcular.';
+}
+
 function renderSugestaoFolgasEditor(){
   const box=$('sugestaoFolgaEditor'),resumo=$('sugestaoFolgaEditorResumo'),lista=$('sugestaoFolgaEditorLista');
   if(!box||!resumo||!lista)return;
   const r=sugestaoFolgasEditor(), {resultado,nomes,diasPermitidosEditor,elegiveis,modo,distDia,distTurno}=r;
+  ultimaSugestaoFolgasEditor=r;
   const simExibicao=sugestaoFolgasEditorAplicada ? (r.simulacaoAtual||r.simulacao) : (r.simulacao||r.simulacaoAtual);
   const distDiaExibicao={};
   const distTurnoExibicao={};
@@ -4548,7 +4556,8 @@ function renderSugestaoFolgasEditor(){
 }
 
 function aplicarTodasSugestoesFolgasEditor(){
-  const r=ultimaSugestaoFolgasEditor || sugestaoFolgasEditor();
+  const r=ultimaSugestaoFolgasEditor;
+  if(!r)return;
   const {resultado=[],nomes=[]}=r;
   const alterados=resultado.filter(x=>x.mudou);
   if(!alterados.length){
@@ -4574,13 +4583,13 @@ function abrirEditorEquipe(){
     ? 'Edite <b>matrícula, nome, horário, cargo, turno, setor, subsetor, folga, situação e aptidão para domingo</b>.'
     : 'Cadastre a equipe abaixo.';
   renderEditorRows();
-  renderSugestaoFolgasEditor();
+  limparSugestaoFolgasEditor();
   $('equipeEditor').scrollIntoView({behavior:'smooth',block:'start'});
   const btnS=$('btnSugerirFolgasEditor');
   const btnA=$('btnAplicarTodasFolgasEditor');
   if(btnS && !btnS.dataset.bound){
     btnS.dataset.bound='1';
-    btnS.onclick=()=>{ sugestaoFolgasEditorAplicada=false; renderSugestaoFolgasEditor(); if(btnA)btnA.style.display='inline-flex'; };
+    btnS.onclick=()=>{ sugestaoFolgasEditorAplicada=false; renderSugestaoFolgasEditor(); if(btnA)btnA.style.display=ultimaSugestaoFolgasEditor?.resultado.some(x=>x.mudou)?'inline-flex':'none'; };
   }
   if(btnA && !btnA.dataset.bound){
     btnA.dataset.bound='1';
@@ -4618,15 +4627,13 @@ function renderEditorRows(rows){
   </div>`).join('');
   area.innerHTML=h||'<div class="editor-empty">Nenhum funcionário cadastrado.</div>';
   area.querySelectorAll('.editor-row').forEach(row=>{
-    row.querySelector('.ed-setor')?.addEventListener('change',()=>{ atualizarSubsetorEditor(row); renderSugestaoFolgasEditor(); });
-    row.querySelector('.ed-folga')?.addEventListener('change',()=>renderSugestaoFolgasEditor());
-    row.querySelector('.ed-apto-dom')?.addEventListener('change',()=>renderSugestaoFolgasEditor());
+    row.querySelector('.ed-setor')?.addEventListener('change',()=>atualizarSubsetorEditor(row));
     atualizarSubsetorEditor(row);
   });
   area.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{
     btn.closest('.editor-row').remove();
     if(!area.querySelector('.editor-row')) area.innerHTML='<div class="editor-empty">Nenhum funcionário cadastrado. Use “Adicionar funcionário”.</div>';
-    renderSugestaoFolgasEditor();
+    limparSugestaoFolgasEditor();
   });
   if(window.V45 && typeof window.v45UpgradeEditor === 'function') setTimeout(window.v45UpgradeEditor, 20);
 }
@@ -4830,6 +4837,7 @@ $('btnRetirarFolgasFixas').onclick=retirarFolgasFixasEditor;
 $('btnSalvarEquipe').onclick=salvarEquipeEditor;
 $('btnGerarEquipeTxt').onclick=gerarEquipeTxtDownload;
 $('btnAdicionarFuncionario').onclick=()=>{
+  limparSugestaoFolgasEditor();
   const area=$('equipeEditorRows');
   if(area.querySelector('.editor-empty')) area.innerHTML='';
   const div=document.createElement('div');
@@ -4838,10 +4846,13 @@ $('btnAdicionarFuncionario').onclick=()=>{
   area.appendChild(div);
   div.querySelector('.ed-setor')?.addEventListener('change',()=>atualizarSubsetorEditor(div));
   atualizarSubsetorEditor(div);
-  div.querySelector('.remove').onclick=()=>{div.remove();if(!area.querySelector('.editor-row')) area.innerHTML='<div class="editor-empty">Nenhum funcionário cadastrado.</div>';};
+  div.querySelector('.remove').onclick=()=>{div.remove();limparSugestaoFolgasEditor();if(!area.querySelector('.editor-row')) area.innerHTML='<div class="editor-empty">Nenhum funcionário cadastrado.</div>';};
   div.querySelector('.ed-nome').focus();
   if(window.V45 && typeof window.v45UpgradeEditor === 'function') setTimeout(window.v45UpgradeEditor, 20);
 };
+for(const evento of ['input','change']){
+  $('equipeEditorRows').addEventListener(evento,()=>{if(ultimaSugestaoFolgasEditor)limparSugestaoFolgasEditor();});
+}
 $('btnEditarEquipe').onclick=abrirEditorEquipe;
 $('arquivoTxt').onchange=e=>{
   const f=e.target.files?.[0];
@@ -8132,7 +8143,7 @@ function turnoDivisao(i){
   const h=String(f.horario||'').match(/^\s*(\d{1,2}):[0-5]\d/);
   return h?(+h[1]<12?'ABERTURA':'FECHAMENTO'):'OUTROS';
 }
-/* V415: equilibra a seleção real, não apenas a faixa do horário depois de escalar.
+/* V417: equilibra a seleção real, não apenas a faixa do horário depois de escalar.
    Só troca automaticamente dentro do mesmo cargo. Com quantidade ímpar ou
    escassez de um turno, preserva as vagas que podem ser preenchidas. */
 function parearTurnosDomingo(escalados,aptos,{turno=turnoDivisao,cargo=chaveFuncaoDistribuicao,imoveis=new Set(),permite=()=>true,limites={}}={}){
@@ -10284,7 +10295,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         if(wrap) wrap.style.display = normalizeStr(setorSel.value) === 'mercearia' ? 'block' : 'none';
       });
       fields.querySelector('.emp-remove')?.addEventListener('click', () => {
-        if(confirm('Remover este funcionário da equipe?')) row.remove();
+        if(confirm('Remover este funcionário da equipe?')){row.remove();limparSugestaoFolgasEditor();}
       });
     });
   }
@@ -10753,7 +10764,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       const item={setor:p.config.setor||null,ano:p.config.ano,mes:Number(p.config.mes)+1,payload:p,versao:p.appVersion};
       const envio=await sync.salvarOnlineFPRE(item,atual);
       if(envio==='fila')window.showToast?.('Histórico na fila. Aguarde a confirmação da nuvem.','info',true);
-      else if(envio==='confirmado')window.showToast?.(atual()?'Histórico confirmado na nuvem.':'Uma versão anterior foi salva. Salve novamente para enviar a escala atual.','ok',true);
+      else if(envio==='confirmado')window.showToast?.(atual()&&window.v392ReciboCorresponde?.(p)?'Histórico confirmado na nuvem.':'Uma versão anterior foi salva. Salve novamente para enviar a escala atual.','ok',true);
       else if(envio==='matriculas')window.showToast?.('Não enviado. Confira se todos os funcionários são da filial importada.','warn',true);
       else if(envio==='armazenamento')window.showToast?.('O navegador não conseguiu guardar a fila e o envio não foi confirmado. Mantenha esta aba aberta e tente novamente.','warn',true);
       else window.showToast?.('A nuvem não confirmou o envio. Tente novamente sem fechar a escala.','warn',true);
@@ -13569,14 +13580,33 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function hash(s){ let h=5381; for(let k=0;k<s.length;k++) h=((h<<5)+h+s.charCodeAt(k))|0; return String(h>>>0); }
   /* forma canônica: chaves em ordem, listas ordenadas, vazios fora (abrir/recarregar não conta como mudança) */
   function canon(o){ const r={}; Object.keys(o||{}).sort().forEach(k=>{ let v=o[k]; if(Array.isArray(v)){ v=[...new Set(v.map(Number))].sort((a,b)=>a-b); if(!v.length) return; } else if(v===''||v==null) return; r[k]=v; }); return r; }
-  function assinatura(r,pessoas){ try{ return hash(JSON.stringify([canon(r.trabalhoDomingo),canon(r.trabalhoFeriado),canon(r.folgasCompensatorias),r.motor5x2?.designadas||null,(pessoas||[]).map(f=>[f.matricula,f.folgaPendente?null:f.folgaFixa??null])])); }catch(e){ return ''; } }
+  function canonHorarios(o){
+    return Object.keys(o||{}).sort().flatMap(d=>Object.keys(o[d]||{}).sort()
+      .filter(i=>typeof o[d][i]==='string'&&o[d][i].trim())
+      .map(i=>[d,i,o[d][i].trim()]));
+  }
+  function assinatura(r,pessoas,pl){
+    try{ return 'r2:'+hash(JSON.stringify([canon(r.trabalhoDomingo),canon(r.trabalhoFeriado),
+      canon(r.folgasCompensatorias),r.motor5x2?.designadas||null,(pessoas||[]).map(f=>[f.matricula,f.folgaPendente?null:f.folgaFixa??null,f.folgaFixaExtra??null]),
+      canonHorarios(pl?.horariosManuaisDomingo),canonHorarios(pl?.horariosManuaisFeriado),canonHorarios(r.estadoFinalMes?.horariosGeradosDomingo)])); }catch(e){ return ''; }
+  }
+  const assinaturaTela=()=>assinatura({trabalhoDomingo,trabalhoFeriado,folgasCompensatorias,
+    estadoFinalMes,motor5x2:window.motor5x2?.plano?.()},equipe,{horariosManuaisDomingo,horariosManuaisFeriado});
+  const chaveProjeto=c=>(c.setor||'')+'|'+c.ano+'-'+c.mes;
+  window.v392ReciboCorresponde=function(p){
+    if(!p?.config?.filialFPRE||!p.resultado||chaveProjeto(p.config)!==chave()||
+       window.escalaSync?.filialFPRE?.()!==p.config.filialFPRE)return false;
+    const h=assinaturaTela();
+    return !!h&&h===assinatura(p.resultado,p.equipe?.atual,p.planejamento);
+  };
   function temEscala(){ try{ return Object.values(trabalhoDomingo||{}).some(a=>Array.isArray(a)&&a.length); }catch(e){ return false; } }
-  function ler(){ try{ return JSON.parse(localStorage.getItem(CH)||'{}')||{}; }catch(e){ return {}; } }
+  let recibosNestaAba={};
+  function ler(){ try{ return {...(JSON.parse(localStorage.getItem(CH)||'{}')||{}),...recibosNestaAba}; }catch(e){ return {...recibosNestaAba}; } }
   window.v217MarcarGuardado=function(p){
     if(!p?.config?.filialFPRE||!p.resultado)return;
-    try{ const m=ler(),c=p.config; m[(c.setor||'')+'|'+c.ano+'-'+c.mes]={em:new Date().toISOString(),h:assinatura(p.resultado,p.equipe?.atual),filial:c.filialFPRE};
+    try{ const m=ler(),c=p.config; m[chaveProjeto(c)]={em:new Date().toISOString(),h:assinatura(p.resultado,p.equipe?.atual,p.planejamento),filial:c.filialFPRE};
       const ks=Object.keys(m).sort((a,b)=>String(m[b].em).localeCompare(String(m[a].em))); ks.slice(60).forEach(k=>delete m[k]);
-      localStorage.setItem(CH,JSON.stringify(m)); }catch(e){}
+      recibosNestaAba=m; localStorage.setItem(CH,JSON.stringify(m)); }catch(e){}
     setTimeout(render,50);
   };
   const nomeMes=()=>{ const m=$id('mes'); return String(m?.options?.[m.selectedIndex]?.text||'do mês').toLowerCase(); };
@@ -13589,7 +13619,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(!box){ box=document.createElement('div'); box.id='v217Lembrete'; box.className='v217-lembra'; box.setAttribute('role','status'); box.hidden=true; acoes.insertAdjacentElement('afterend',box); }
     if(!temEscala()){ if(!box.hidden){ box.hidden=true; ultimo=''; } return; }
     const local=window.escalaSync?.filialLocalFPRE?.();
-    const f=window.escalaSync?.filialFPRE?.(), salvo=ler()[chave()], reg=f&&salvo?.filial===f?salvo:null, h=assinatura({trabalhoDomingo,trabalhoFeriado,folgasCompensatorias,motor5x2:window.motor5x2?.plano?.()},equipe);
+    const f=window.escalaSync?.filialFPRE?.(), salvo=ler()[chave()], reg=f&&salvo?.filial===f?salvo:null, h=assinaturaTela();
     let cls,txt,bt='';
     if(local&&!f){ cls='falta'; txt='A escala está no aparelho. Salve na nuvem com o código da filial ou baixe uma cópia.'; bt='📦 Baixar uma cópia'; }
     else if(reg && reg.h===h){ cls='ok'; txt=`✅ Histórico de <b>${nomeMes()}</b> (${$id('setorSelecionado')?.value||'setor'}) guardado na nuvem ${quando(reg.em)}. Para abrir, use ⋮ → Conta e sincronização.`; }
@@ -20245,7 +20275,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
           const fila=JSON.parse(localStorage.getItem(LSK_FILA)||'{}');
           if(!fila||typeof fila!=='object'||fila[it.localKey])return 'armazenamento';
           const r=await enviarItem(c,fpre,it);
-          if(r.error||r.data?.id!==it.localKey||!['criado','atualizado','sem-mudanca'].includes(r.data?.status))return 'nao-confirmado';
+          if(!reciboDoEnvio(r,it))return 'nao-confirmado';
           if(ST.fpre===fpre&&continua())window.v217MarcarGuardado?.(it.payload);
           return 'confirmado';
         }catch(e){return 'armazenamento';}
@@ -20298,6 +20328,9 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     return c.rpc('salvar_escala_setores', {p_id:id,p_loja_id:fpre.loja,p_app:APP,p_setor:it.setor,
               p_ano:it.ano,p_mes:it.mes,p_payload:it.payload,p_versao:it.versao,p_device:it.device});
   }
+  function reciboDoEnvio(r,it){
+    return !r?.error&&r?.data?.id===it.localKey&&['criado','atualizado','sem-mudanca'].includes(r.data.status);
+  }
   function enviarFila(opts){
     opts = opts || {};
     if(filaCount() === 0) return Promise.resolve({ enviados:0 });
@@ -20313,9 +20346,18 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
           if(ST.fpre!==fpre)return {enviados:enviados,motivo:'mudou-filial'};
           return enviarItem(c,fpre,it)
             .then(function(r){
-              if(r.error){ return { enviados:enviados, erro:r.error.message }; }  // para e mantém a fila
-              if(filaLer()[k]?.at===it.at)filaDel(k);
-              if(ST.fpre===fpre&&it.payload?.system==='SETORES'){window.v217MarcarGuardado?.(it.payload); if(opts.silencioso)toast('Histórico confirmado na nuvem.');}
+              if(!reciboDoEnvio(r,it)){
+                if(opts.silencioso&&ST.fpre===fpre)toast('A nuvem não confirmou o envio; a escala continua na fila.','warn');
+                return {enviados,erro:r?.error?.message||'recibo-nao-confirmado'};
+              }
+              if(ST.fpre!==fpre)return {enviados,motivo:'mudou-filial'};
+              // A fila pode ter recebido outra edição enquanto o servidor respondia.
+              if(JSON.stringify(filaLer()[k])!==JSON.stringify(it))return passo();
+              filaDel(k);
+              if(it.payload?.system==='SETORES'){
+                window.v217MarcarGuardado?.(it.payload);
+                if(opts.silencioso&&window.v392ReciboCorresponde?.(it.payload))toast('Histórico confirmado na nuvem.');
+              }
               enviados++; return passo();
             });
         }
