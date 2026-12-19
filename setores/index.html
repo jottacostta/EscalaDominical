@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V411</title>
+<title>Escala de Setores — V412</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V412 [ChatGPT] — FOLGA FIXA: Editar equipe mostra “Motor escolhe” quando não há dia fixo, sem mudar a escala.
 V411 [ChatGPT] — Cobertura da liderança: o motor evita deixar encarregado e subencarregado juntos de folga e aponta conflitos fixos ou manuais.
 V409 [ChatGPT] — FOLGAS 5×2: consolida as PRs #213, #224 e #226 sobre a V407. Preserva folgas automáticas na importação e no histórico; duas folgas por semana de segunda a domingo. Domingo de folga conta no total. Seis dias na virada com aviso quando preservada a folga fixa; sete dias são recusados.
 V407 [ChatGPT] — FOLGAS: não reaplica previsão antiga em semana já incluída no mês, sem mudar o rodízio.
@@ -3250,7 +3251,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V411 · Cobertura da liderança</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V412 · Texto da folga fixa</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -4000,7 +4001,7 @@ function editorSetor(valor){
   return h;
 }
 function editorFolga(valor,pendente){const n=normalizarFolgaFixa(valor,2);   /* V221: “a definir” e sem domingo (domingo só para jovem aprendiz já marcado) */
-  return `<option value="" ${pendente?'selected':''}>— a definir —</option>`+diasFolga.map(d=>`<option value="${d[1]}" ${!pendente&&n===d[1]?'selected':''}>${d[0]}</option>`).join('');}
+  return `<option value="" ${pendente?'selected':''}>Motor escolhe</option>`+diasFolga.map(d=>`<option value="${d[1]}" ${!pendente&&n===d[1]?'selected':''}>${d[0]}</option>`).join('');}
 function editorTurno(valor){const atual=String(valor||'').trim().toUpperCase();return `<option value="" ${!atual?'selected':''}>Selecione</option><option value="ABERTURA" ${atual==='ABERTURA'?'selected':''}>Abertura</option><option value="FECHAMENTO" ${atual==='FECHAMENTO'?'selected':''}>Fechamento</option>`;}
 function editorSubsetor(valor){const opcoes=['Limpeza','Perfumaria','Saudáveis'];return '<option value="">Selecione</option>'+opcoes.map(x=>`<option value="${htmlEsc(x)}" ${norm(valor)===norm(x)?'selected':''}>${htmlEsc(x)}</option>`).join('');}
 function atualizarSubsetorEditor(row){
