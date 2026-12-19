@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+**V411 (proposta):** `Escala_de_Setores_V411.html` protege a cobertura de encarregado e subencarregado do mesmo setor e aponta escolhas fixas ou manuais incompatíveis.
+
 Cada entrada é assinada por quem fez: — *Manus*, — *Claude* ou — *ChatGPT* (a partir da V228; veja a seção 9 do `AGENTS.md`).
 
 Resumo de todas as versões dos dois apps (o mesmo texto do comentário `HISTÓRICO DE VERSÕES` no topo de cada arquivo).
