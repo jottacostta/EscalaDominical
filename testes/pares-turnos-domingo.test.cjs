@@ -37,13 +37,20 @@ test('Setores: Dividir sugere equipe dominical com abertura e fechamento sem ter
    $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='motor';$('modoCobertura').value='dividir';
    equipe=Array.from({length:6},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'9980'+i,
      turno:i===5?'FECHAMENTO':'ABERTURA',horario:i===5?'14:00-22:20':'06:00-14:20',
-     cargo:'Padeiro',setor:'Padaria',situacao:'A',folgaFixa:null,folgaPendente:true}));
+     cargo:'Padeiro',setor:'Padaria',situacao:'A',folgaFixa:2,folgaPendente:false}));
    trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};selecaoManualDomingo={};
    montarHistoricoManual();
+   $('modoGeracao').value='mista';
+   selecaoManualDomingo={3:[0]};
+   const sugestao=window.v234Sugestoes.candidatosDoDia(3,1).map(x=>turnoDivisao(x.i));
+   const manual=selecaoManualDomingo[3].slice();
+   $('modoGeracao').value='motor';selecaoManualDomingo={};
    window.gerarSetoresCore();
-   return {dom:trabalhoDomingo,amostra:(trabalhoDomingo[3]||[]).map(turnoDivisao),
+   return {sugestao,manual,dom:trabalhoDomingo,amostra:(trabalhoDomingo[3]||[]).map(turnoDivisao),
      msg:$('validacao').textContent};
   });
+  assert.deepEqual(r.sugestao,['FECHAMENTO']);
+  assert.deepEqual(r.manual,[0]);
   assert.deepEqual(r.amostra,['ABERTURA','FECHAMENTO','ABERTURA'],r.msg);
   const datas=Object.keys(r.dom).map(Number).sort((a,b)=>a-b);
   for(let j=2;j<datas.length;j++)for(const i of r.dom[datas[j]])assert.ok(

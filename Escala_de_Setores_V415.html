@@ -14441,9 +14441,19 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       return n+(c.faltas||[]).filter(t=>!/^Operacionais:/i.test(t)).reduce((n,t)=>{ const m=String(t).match(/(\d+)\/(\d+)/); return n+(m?Math.max(0,+m[2]-+m[1]):0); },0); }catch(e){ return n; } };
     let restantes=[...ordem], atual=[...base];
     while(out.length<lim && restantes.length){
-      const f0=falta(atual); let k=-1;
-      if(f0>0) k=restantes.findIndex(x=>falta([...atual,x.i])<f0&&auditoriaCandidato(x.i,d,antes).ok);
-      if(k<0){ k=restantes.findIndex(x=>auditoriaCandidato(x.i,d,antes).ok); if(k<0) break; }
+      const f0=falta(atual);
+      const a=atual.filter(i=>turnoDivisao(i)==='ABERTURA').length;
+      const f=atual.filter(i=>turnoDivisao(i)==='FECHAMENTO').length;
+      const contrapartida=a===f?null:a>f?'FECHAMENTO':'ABERTURA';
+      const melhora=x=>falta([...atual,x.i])<f0;
+      const par=x=>turnoDivisao(x.i)===contrapartida;
+      const find=criterio=>restantes.findIndex(x=>criterio(x)&&auditoriaCandidato(x.i,d,antes).ok);
+      // Card Manual/Mista: preencher cargos que faltam antes do par,
+      // sem alterar os nomes que a pessoa já selecionou.
+      let k=f0>0&&contrapartida?find(x=>par(x)&&melhora(x)):-1;
+      if(k<0&&f0>0)k=find(melhora);
+      if(k<0&&contrapartida)k=find(par);
+      if(k<0){k=find(()=>true);if(k<0)break;}
       const x=restantes.splice(k,1)[0]; out.push(x); atual.push(x.i);
     }
     return out;
@@ -14465,7 +14475,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(vagas<1){area.innerHTML='<h4>💡 Sugestão de funcionários</h4><div class="v233-vazio">Não há vagas restantes neste domingo.</div><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-rejeitar="'+d+'">Dispensar sugestões</button></div>';return;}
     if(!candidatos.length){area.innerHTML='<h4>💡 Sugestão de funcionários</h4><div class="v233-vazio">Não encontrei funcionários elegíveis para as vagas restantes. Confira a equipe e o histórico.</div><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-rejeitar="'+d+'">Fechar</button></div>';return;}
     const lista=candidatos.slice(0,limite);
-    area.innerHTML='<h4>💡 Sugestões para '+String(d).padStart(2,'0')+'/'+String(+$('mes').value+1).padStart(2,'0')+'</h4><p>Vagas restantes: '+vagas+'. Marcamos inicialmente os candidatos com menor carga de domingos. Confira a lista antes de aceitar.</p>'+(window.v253Resumo?.(d)||'')+'<div class="v233-lista">'+lista.map((x,k)=>'<label class="v233-candidato"><input type="checkbox" data-v233-candidato="'+x.i+'" data-v233-dia="'+d+'" '+(k<vagas?'checked':'')+'><span><b>'+esc(x.f.nome)+'</b><small>'+esc(x.f.cargo||'Cargo não informado')+' · '+esc(x.f.turno||'Turno não informado')+' · '+x.score+' domingo(s) no histórico considerado'+(x.f.folgaPendente?' · folga fixa a definir':'')+'</small></span></label>').join('')+'</div><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-aceitar="'+d+'">Aceitar selecionados</button><button type="button" class="mini-btn" data-v233-rejeitar="'+d+'">Rejeitar sugestões</button></div>';
+    area.innerHTML='<h4>💡 Sugestões para '+String(d).padStart(2,'0')+'/'+String(+$('mes').value+1).padStart(2,'0')+'</h4><p>Vagas restantes: '+vagas+'. A sugestão intercala abertura e fechamento quando há pessoas aptas nos dois turnos e prioriza a cobertura por cargo. Confira a lista antes de aceitar.</p>'+(window.v253Resumo?.(d)||'')+'<div class="v233-lista">'+lista.map((x,k)=>'<label class="v233-candidato"><input type="checkbox" data-v233-candidato="'+x.i+'" data-v233-dia="'+d+'" '+(k<vagas?'checked':'')+'><span><b>'+esc(x.f.nome)+'</b><small>'+esc(x.f.cargo||'Cargo não informado')+' · '+esc(x.f.turno||'Turno não informado')+' · '+x.score+' domingo(s) no histórico considerado'+(x.f.folgaPendente?' · folga fixa a definir':'')+'</small></span></label>').join('')+'</div><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-aceitar="'+d+'">Aceitar selecionados</button><button type="button" class="mini-btn" data-v233-rejeitar="'+d+'">Rejeitar sugestões</button></div>';
   }
   function persistir(){try{window.v45Persist?.();}catch(e){}try{window.v227Auditar?.();}catch(e){}}
   document.addEventListener('click',e=>{
