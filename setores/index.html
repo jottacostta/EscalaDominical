@@ -18,6 +18,7 @@
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
 V413 [ChatGPT] — FOLGAS NA VIRADA DO MÊS: o domingo fecha a semana, que mantém as duas folgas; o Resumo mostra as datas fora da tabela.
+V412 [ChatGPT] — FOLGA FIXA: Editar equipe mostra “Motor escolhe” quando não há dia fixo, sem mudar a escala.
 V411 [ChatGPT] — Cobertura da liderança: o motor evita deixar encarregado e subencarregado juntos de folga e aponta conflitos fixos ou manuais.
 V409 [ChatGPT] — FOLGAS 5×2: consolida as PRs #213, #224 e #226 sobre a V407. Preserva folgas automáticas na importação e no histórico; duas folgas por semana de segunda a domingo. Domingo de folga conta no total. Seis dias na virada com aviso quando preservada a folga fixa; sete dias são recusados.
 V407 [ChatGPT] — FOLGAS: não reaplica previsão antiga em semana já incluída no mês, sem mudar o rodízio.
@@ -4001,7 +4002,7 @@ function editorSetor(valor){
   return h;
 }
 function editorFolga(valor,pendente){const n=normalizarFolgaFixa(valor,2);   /* V221: “a definir” e sem domingo (domingo só para jovem aprendiz já marcado) */
-  return `<option value="" ${pendente?'selected':''}>— a definir —</option>`+diasFolga.map(d=>`<option value="${d[1]}" ${!pendente&&n===d[1]?'selected':''}>${d[0]}</option>`).join('');}
+  return `<option value="" ${pendente?'selected':''}>Motor escolhe</option>`+diasFolga.map(d=>`<option value="${d[1]}" ${!pendente&&n===d[1]?'selected':''}>${d[0]}</option>`).join('');}
 function editorTurno(valor){const atual=String(valor||'').trim().toUpperCase();return `<option value="" ${!atual?'selected':''}>Selecione</option><option value="ABERTURA" ${atual==='ABERTURA'?'selected':''}>Abertura</option><option value="FECHAMENTO" ${atual==='FECHAMENTO'?'selected':''}>Fechamento</option>`;}
 function editorSubsetor(valor){const opcoes=['Limpeza','Perfumaria','Saudáveis'];return '<option value="">Selecione</option>'+opcoes.map(x=>`<option value="${htmlEsc(x)}" ${norm(valor)===norm(x)?'selected':''}>${htmlEsc(x)}</option>`).join('');}
 function atualizarSubsetorEditor(row){
