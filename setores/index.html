@@ -18562,7 +18562,7 @@ function domingosQuantidadeForaDoSugerido(){
     return true;
   }
   // V414: transferências manuais não alteram escala de domingo, feriado ou dias fixos.
-  const escopoDsr=()=>JSON.stringify([periodoChave(),String($('setorSelecionado')?.value||''),
+  const escopoDsr=()=>JSON.stringify([periodoChave(),String(document.getElementById('setorSelecionado')?.value||''),
     String(window.escalaSync?.filialFPRE?.()||window.escalaSync?.filialLocalFPRE?.()||'')]);
   const diaEditavelDsr=(i,dt)=>!!(dt&&dataKey(dt).startsWith(periodoChave()+'-')&&dt.getDay()!==0&&
     String(equipeAtual()[i]?.situacao||'A').toUpperCase()==='A'&&!fixa5x2(equipeAtual()[i],dt)&&
