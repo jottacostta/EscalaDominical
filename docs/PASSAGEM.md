@@ -1,6 +1,6 @@
 Warning: truncated output (original token count: 64125)
 
-**V413 (proposta):** `Escala_de_Setores_V413.html` confere a semana de segunda a domingo na virada do mês e mostra as folgas fora da tabela mensal.
+**V414 (proposta):** `Escala_de_Setores_V414.html` permite transferir o DSR na prévia de feriados para outro dia elegível na mesma semana, sem alterar domingos ou folgas fixas.
 Total output lines: 1276
 
 # Passagem de bastão — o que foi feito e como continuar

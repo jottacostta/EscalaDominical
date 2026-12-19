@@ -1,6 +1,6 @@
 # Histórico de mudanças
 
-**V413 (proposta):** `Escala_de_Setores_V413.html` confere a semana de segunda a domingo na virada do mês e mostra as folgas fora da tabela mensal.
+**V414 (proposta):** `Escala_de_Setores_V414.html` permite transferir o DSR na prévia de feriados para outro dia elegível na mesma semana, sem alterar domingos ou folgas fixas.
 
 Cada entrada é assinada por quem fez: — *Manus*, — *Claude* ou — *ChatGPT* (a partir da V228; veja a seção 9 do `AGENTS.md`).
 
