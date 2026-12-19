@@ -1,4 +1,6 @@
 # EscalaDominical
+
+**V411 (proposta):** `Escala_de_Setores_V411.html` protege a cobertura de encarregado e subencarregado do mesmo setor e aponta escolhas fixas ou manuais incompatíveis.
 Projeto escala de setores — Supermercados Guanabara.
 
 Cada arquivo `.html` é o app completo: é só abrir no navegador (funciona sem internet).
@@ -15,7 +17,7 @@ As versões V292/V196 também têm uma área 🧪 para simular o 5×2 em memóri
 
 | Arquivo | O que é |
 |---|---|
-| `Escala_de_Setores_V409.html` | **Versão atual** da Escala de Setores |
+| `Escala_de_Setores_V411.html` | **Versão neste branch** da Escala de Setores |
 | `Escala_2x1_encarregados_V237.html` | **Versão atual** da Escala de Encarregados |
 | [`versoes_anteriores/`](versoes_anteriores/) | versões anteriores (V204–V407 e V150–V233), guardadas para comparação |
 | [`CHANGELOG.md`](CHANGELOG.md) | o que mudou em cada versão |
