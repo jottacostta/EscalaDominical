@@ -39,6 +39,9 @@ jobs:
       - name: Validar salvamento e reabertura com novas matrículas
         working-directory: testes
         run: node --test nuvem-pendencia.test.cjs nuvem-pendencia-db.test.cjs restaurar-validacao-local.test.cjs lideranca-na-equipe.test.cjs ferias-balanco.test.cjs impressao-mensal.test.cjs
+      - name: Conferir folgas 5×2 na virada do mês
+        working-directory: testes
+        run: node --test folga-projecao-antiga.test.cjs
       - name: Validar proteção do rascunho com pouco espaço
         working-directory: testes
         run: node --test --test-concurrency=1 rascunho-reserva.test.cjs nuvem-fila.test.cjs
