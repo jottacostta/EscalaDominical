@@ -43,14 +43,17 @@ test('Setores: Dividir sugere equipe dominical com abertura e fechamento sem ter
    $('modoGeracao').value='mista';
    selecaoManualDomingo={3:[0]};
    const sugestao=window.v234Sugestoes.candidatosDoDia(3,1).map(x=>turnoDivisao(x.i));
-   const manual=selecaoManualDomingo[3].slice();
+   const protegidos=selecaoManualDomingo[3].slice();
+   $('modoGeracao').value='manual';
+   const sugestaoManual=window.v234Sugestoes.candidatosDoDia(3,1).map(x=>turnoDivisao(x.i));
    $('modoGeracao').value='motor';selecaoManualDomingo={};
    window.gerarSetoresCore();
-   return {sugestao,manual,dom:trabalhoDomingo,amostra:(trabalhoDomingo[3]||[]).map(turnoDivisao),
+   return {sugestao,sugestaoManual,protegidos,dom:trabalhoDomingo,amostra:(trabalhoDomingo[3]||[]).map(turnoDivisao),
      msg:$('validacao').textContent};
   });
   assert.deepEqual(r.sugestao,['FECHAMENTO']);
-  assert.deepEqual(r.manual,[0]);
+  assert.deepEqual(r.sugestaoManual,['ABERTURA']);
+  assert.deepEqual(r.protegidos,[0]);
   assert.deepEqual(r.amostra,['ABERTURA','FECHAMENTO','ABERTURA'],r.msg);
   const datas=Object.keys(r.dom).map(Number).sort((a,b)=>a-b);
   for(let j=2;j<datas.length;j++)for(const i of r.dom[datas[j]])assert.ok(
