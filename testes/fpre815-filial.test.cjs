@@ -119,7 +119,7 @@ test('histórico fica pendente até a resposta de gravação na filial validada'
   assert.equal(guardados.length,0);
   const retry=api.flush({silencioso:true});
   await new Promise(r=>setImmediate(r));
-  c.requisicoes.shift()({data:{status:'criado'}});
+  c.requisicoes.shift()({data:{id:'setores|loja-ficticia|TESTE|2026-12',status:'criado'}});
   assert.equal((await retry).enviados,1);
   assert.equal(api.filaCount(),0);
   assert.deepEqual(JSON.parse(JSON.stringify(guardados)),[item.payload]);
