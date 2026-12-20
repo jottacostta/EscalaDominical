@@ -3573,6 +3573,18 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
       <summary style="font-weight:800;font-size:15px;cursor:pointer">📅 Prévia das folgas (tabela do mês)</summary>
       <p class="hint" style="margin:6px 0 0">Veja o mês inteiro antes de aceitar, no mesmo modelo da tabela mensal: <b>💡 F02</b> = folga sugerida do feriado 02 (ainda não aceita), <b>Folga F02</b> = já aceita e <b>FOLGA</b> = DSR. Depois de gerar, toque em <b>DSR</b> ou <b>FOLGA</b> sublinhado para trocar o dia dentro da mesma semana. Deslize para o lado para ver todos os dias.</p>
       <div id="previaFolgasConteudo"></div>
+      <dialog id="pvFerDialog" aria-labelledby="pvFerTitulo" style="width:min(92vw,420px);background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:16px">
+        <h3 id="pvFerTitulo">O que a pessoa fará neste feriado?</h3>
+        <p id="pvFerPessoa"></p>
+        <div class="actions">
+          <button type="button" id="pvFerFolga" class="btn secondary">Folga de feriado</button>
+          <button type="button" id="pvFerDsr" class="btn secondary">DSR</button>
+          <button type="button" id="pvFerTrabalho" class="btn secondary">Trabalhar</button>
+          <button type="button" id="pvFerAjustarDsr" class="btn secondary" hidden>Escolher outro dia para o DSR</button>
+        </div>
+        <p class="hint" id="pvFerAviso" aria-live="polite"></p>
+        <form method="dialog"><button class="btn secondary">Cancelar</button></form>
+      </dialog>
       <dialog id="pvDsrDialog" aria-labelledby="pvDsrTitulo" style="width:min(92vw,420px);background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:16px">
         <h3 id="pvDsrTitulo" style="margin:0">Ajustar dia do DSR</h3>
         <p id="pvDsrPessoa"></p>
@@ -5852,9 +5864,11 @@ function renderPreviaFolgasFeriado(force){
         if(ds===0){ const w=domPv(d).includes(i), aberto=d!==bal&&abertoPv(i)&&!v387DomingoSemComplemento(d,bal); status=w?(horarioDomingoSelecionado(d,i)||(d===bal?'BALANÇO':'DOM')):(aberto?'—':'FOLGA DOM'); cl=w?(d===bal?'bal':'dom'):(aberto?'t':'f');
           if((modoPv==='manual' || geradoPv) && d!==bal && !foraDom(equipe[i])){ dataAttr=` data-pv-dom="${d}" data-pv-func="${i}"`; cl+=' pv-click'; } }   // V263: domPv/abertoPv · V330: domingo clicável (tira/coloca) no À mão · V333: também depois de gerar em qualquer modo (vira À mão ao tocar)
         else if(fer[d]){ const w=(trabalhoFeriado[d]||[]).includes(i), dsr=!w&&ehDescansoAssociado(i,dt); status=w?'TRAB. FER.':(dsr?'DSR':'FOLGA FER.'); cl=w?'fertrab':(dsr?'f':'folgafer'); // V386: a sigla é a mesma em toda a escala
-          // V342: feriado clicável (tira/coloca). Só mostra o ✎ onde o toque faz algo: quem já trabalha (pode tirar) ou quem pode entrar
-          // (não AF/EP, sem folga fixa obrigatória e sem DSR naquele dia — quem descansa o dia pela folga da semana não entra no feriado).
-          if(!dsr && (w || (!naoAptoDomingoFeriado(equipe[i]) && !feriadoFixaBloqueiaOFeriado(i,dt) && (!ehDescansoAssociado(i,dt) || dsrDoMotorNoFeriado(i,dt)) && !window.v248DsrLiderNaData?.(i,ck) && !window.estaDeFeriasNaData?.(i,dt)))){ dataAttr=` data-pv-fer="${d}" data-pv-func="${i}"`; cl+=' pv-click'; } }
+          if(!naoAptoDomingoFeriado(equipe[i])&&!window.estaDeFeriasNaData?.(i,dt)){
+            const rot=`Escolher situação de ${String(x.nome||'')} no feriado ${d}/${mes+1}`;
+            status=`<button type="button" class="pv-dsr" data-pv-fer="${d}" data-pv-func="${i}" aria-label="${htmlEsc(rot)}">${status}</button>`; cl+=' pv-click';
+          }
+        }
       }
       if(!status){
         const ace=(acePorData[ck]||[]).find(o=>o.i===i);
@@ -5884,7 +5898,7 @@ function renderPreviaFolgasFeriado(force){
   box.innerHTML=`<div class="pv-resumo"><span>💡 ${nSug} sugerida(s)</span><span>✅ ${nAce} aceita(s)</span><span>💤 DSR ${temDsr?'incluído':'aparece depois de gerar a escala'}</span><span>🔴 Domingos: ${geradoPv?'escala gerada':'o que você escolheu no passo Domingos'}</span></div>`   // V263
     +`<div class="pv-leg"><span class="lp">🔴 DOM</span><span class="lp">🟡 FER</span><span class="lp">💡 Fxx = sugerida</span><span class="lp">Folga Fxx = aceita</span><span class="lp">💤 FOLGA = DSR</span>${!geradoPv&&modoPv!=='manual'?'<span class="lp">— = o app escolhe ao gerar</span>':''}</div>`   // V263
     +`${(modoPv==='manual'||geradoPv)?`<div class="pv-dica-clic">👆 <b>Toque num domingo</b> para <b>tirar</b> ou <b>colocar</b> a pessoa naquele dia. Depois toque em 🚀 Gerar escala.${modoPv!=='manual'?' <b>Ao tocar, a escala passa a ser “à mão”</b> (copia o que está na tela e muda só o que você tocar).':''} (Liderança: o toque tira; para colocar e escolher a folga, use o passo 3.)</div>`:''}`   // V330 · V333: aparece também depois de gerar em qualquer modo
-    +`${datas.some(dt=>ferDe(dt)[dt.getDate()]&&dt.getDay()!==0)?`<div class="pv-dica-clic">🟡 <b>Toque num feriado</b> para <b>tirar</b> ou <b>colocar</b> a pessoa nele. Toque numa <b>💡 sugestão de folga</b> para <b>aceitar</b>, e numa <b>folga já marcada</b> (Folga Fxx) para <b>remover</b>.</div>`:''}`
+    +`${datas.some(dt=>ferDe(dt)[dt.getDate()]&&dt.getDay()!==0)?`<div class="pv-dica-clic">🟡 <b>Toque num feriado</b> para escolher <b>Folga de feriado</b>, <b>DSR</b> ou <b>Trabalhar</b>. Toque numa <b>💡 sugestão de folga</b> para <b>aceitar</b>, e numa <b>folga já marcada</b> (Folga Fxx) para <b>remover</b>.</div>`:''}`
     +'<div class="pv-dica-clic">Na semana, toque em <b>Marcar folga</b> e escolha qual folga automática será movida.</div>'
     +`<div class="table-wrap pv-wrap"><table id="previaTabelaFolgas">${h}</table></div>`;
   const novo=box.querySelector('.table-wrap'); if(novo){ novo.scrollLeft=sl; novo.scrollTop=st; }
@@ -18863,6 +18877,26 @@ function domingosQuantidadeForaDoSugerido(){
     ultimaAuditoria=c.auditoria;
     return c.auditoria.ok?'regerar':'revisao';
   }
+  // A seleção de trabalho já está no contexto, mas só será gravada se todo o plano passar.
+  function planoParaSituacaoFeriado(i,k,situacao,mudouTrabalho){
+    const dt=dataDe(k); if(!dt||!planoAtual)return null;
+    const p=mudouTrabalho?construir():planoAtual;
+    if(!p?.auditoria?.ok)return null;
+    const precisaDsr=situacao==='dsr',tem=chaveNoPlano(p,i,k);
+    if(situacao==='trabalho')return tem?null:p;
+    const ini=segundaDaSemana(dt),w=p.pessoas[i]?.semanas.find(x=>x.inicio===dataKey(ini));
+    if(!w)return null;
+    let pronto=p;
+    if(precisaDsr!==tem){
+      const dias=Array.from({length:6},(_,n)=>dataKey(new Date(ini.getFullYear(),ini.getMonth(),ini.getDate()+n,12)));
+      pronto=(precisaDsr?w.folgas:dias).map(d=>candidatoAjusteDsr(p,i,precisaDsr?d:k,precisaDsr?k:d)).find(Boolean);
+      if(!pronto)return null;
+    }else pronto=copia(p);
+    const pessoa=pronto.pessoas[i],sem=pessoa.semanas.find(x=>x.inicio===w.inicio);
+    pronto.ajustesDsr={escopo:escopoDsr(),semanas:[...(pronto.ajustesDsr?.semanas||[]).filter(x=>x.chave!==pessoa.chave||x.inicio!==w.inicio),
+      {chave:pessoa.chave,inicio:w.inicio,folgas:sem.folgas.slice()}]};
+    return pronto;
+  }
   function diasAjusteDsr(i,de){
     if(!dsrMovivel(i,de))return [];
     const inicio=segundaDaSemana(dataDe(de));
@@ -19262,7 +19296,7 @@ function domingosQuantidadeForaDoSugerido(){
   const api={
     estado:()=>({v:3,cctMensal:!!confirmacao6x3(),confirmacao6x3:copia(confirmacao6x3()),folgaMoavi:!!cfg.folgaMoavi,plano:copia(planoAtual),auditoria:copia(planoAtual?.auditoria||ultimaAuditoria),corte5x2:CORTE,domingoPolicy:SETORES?'existente':'2x1',geracaoPendente:!!geracaoPendente}),
     configurar:o=>{if(o&&typeof o==='object'){if('cctMensal' in o)definir6x3(o.cctMensal===true);if('folgaMoavi' in o)cfg.folgaMoavi=o.folgaMoavi===true;salvarCfg();invalidar();renderStatus();}return api.estado();},
-    construir,aplicar,auditar,repararJornada,edicaoPreviaDsr,podeMarcarDsr,origensDsr,marcarDsrNaPrevia,dsrNaPrevia:(i,k)=>chaveNoPlano(planoDaPrevia(),i,k),emRevisaoDsr:()=>!planoAtual&&!!planoDaPrevia(),temPlanoDsr:()=>!!planoAtual,dsrMovivel,diasAjusteDsr,ajustarDsr,restaurarValidacaoLocal,limiteDias:d=>{const dt=dataDe(d);return parametros(dt?baseRegime(d):(mesInteiro5x2()?'5x2':'6x1')).maxSeguidos;},parametros:r=>Object.assign({},parametros(r)),regimes:()=>copia(REGIMES),alvoSemana:(i,inicio)=>{const sem=semanasDoMes().find(w=>dataKey(w[0])===inicio);return sem?alvoSemana(i,sem,false):null;},mesTem5x2,folgas:i=>copia(planoAtual?.pessoas?.[String(i)]?.folgas||[]),plano:()=>copia(planoAtual),render:renderStatus
+    construir,aplicar,auditar,repararJornada,planoParaSituacaoFeriado,edicaoPreviaDsr,podeMarcarDsr,origensDsr,marcarDsrNaPrevia,dsrNaPrevia:(i,k)=>chaveNoPlano(planoDaPrevia(),i,k),emRevisaoDsr:()=>!planoAtual&&!!planoDaPrevia(),temPlanoDsr:()=>!!planoAtual,dsrMovivel,diasAjusteDsr,ajustarDsr,restaurarValidacaoLocal,limiteDias:d=>{const dt=dataDe(d);return parametros(dt?baseRegime(d):(mesInteiro5x2()?'5x2':'6x1')).maxSeguidos;},parametros:r=>Object.assign({},parametros(r)),regimes:()=>copia(REGIMES),alvoSemana:(i,inicio)=>{const sem=semanasDoMes().find(w=>dataKey(w[0])===inicio);return sem?alvoSemana(i,sem,false):null;},mesTem5x2,folgas:i=>copia(planoAtual?.pessoas?.[String(i)]?.folgas||[]),plano:()=>copia(planoAtual),render:renderStatus
   };
   planoAtual=null;
   window[PREFIX+'Motor5x2']=api;window.motor5x2=api;window['v290Motor5x2']=api;if(window.escalaMotor)window.escalaMotor.motor5x2=api;
@@ -19783,18 +19817,68 @@ window.v341Regime=(function(){
       rerender();   // atualiza a tabela de prévia na hora (o aceitar só mexe na tabela de resultado)
     }
   }
+  function selecionarSituacaoFeriado(d,i,situacao){
+    const dt=amDt(d),k=chaveData(dt),motor=window.motor5x2,prev=trabalhoFeriado[d],antes=(prev||[]).includes(i),trabalha=situacao==='trabalho';
+    if(!equipe[i]||dt.getDay()===0||!feriados(dt.getFullYear(),dt.getMonth())[d]||naoAptoDomingoFeriado(equipe[i])||window.estaDeFeriasNaData?.(i,dt))
+      return 'Essa pessoa ou data não está disponível para edição.';
+    if(trabalha&&(feriadoFixaBloqueiaOFeriado(i,dt)||window.v248DsrLiderNaData?.(i,k)))
+      return 'Não pode trabalhar nesse feriado: há uma folga fixa ou DSR da liderança.';
+    if(situacao==='folga'&&window.v248DsrLiderNaData?.(i,k))return 'Mova primeiro o DSR da liderança na seleção de domingos.';
+    if(!motor?.temPlanoDsr?.()){
+      if(situacao==='dsr')return 'Gere e valide a escala antes de marcar DSR neste feriado.';
+      if(antes!==trabalha)toggleFeriado(d,i);
+      return (trabalhoFeriado[d]||[]).includes(i)===trabalha?'':'Não foi possível mudar o feriado.';
+    }
+    const chave=d+'_'+i,comp=folgasCompensatorias[chave],tinhaComp=Object.hasOwn(folgasCompensatorias,chave);
+    if(antes!==trabalha)trabalhoFeriado[d]=trabalha?[...(prev||[]),i]:(prev||[]).filter(x=>x!==i);
+    if(!trabalha)delete folgasCompensatorias[chave];
+    let plano;
+    try{plano=motor.planoParaSituacaoFeriado(i,k,situacao,antes!==trabalha);}catch(e){console.warn('[V420 feriado]',e);}
+    if(!plano){
+      if(prev===undefined)delete trabalhoFeriado[d];else trabalhoFeriado[d]=prev;
+      if(tinhaComp)folgasCompensatorias[chave]=comp;
+      return 'Não foi possível manter as duas folgas da semana e as escolhas fixas com essa opção. Nada foi alterado.';
+    }
+    motor.aplicar(plano);
+    if(estadoFinalMes){
+      estadoFinalMes.trabalhoFeriado=JSON.parse(JSON.stringify(trabalhoFeriado));
+      estadoFinalMes.folgasCompensatorias=JSON.parse(JSON.stringify(folgasCompensatorias));
+    }
+    montarEscalaFeriados();
+    if(ultimaEscala?.ano===dt.getFullYear()&&ultimaEscala?.mes===dt.getMonth())renderTabela(dt.getMonth(),dt.getFullYear(),ultimaEscala.bal);
+    gerarSugestoesFolgasFeriado();rerender();
+    return '';
+  }
+  function abrirSituacaoFeriado(d,i){
+    const dt=amDt(d),k=chaveData(dt),dlg=$i('pvFerDialog'),aviso=$i('pvFerAviso');
+    if(dlg.open)return;
+    $i('pvFerPessoa').textContent=(equipe[i]?.nome||'')+' · '+d+'/'+(dt.getMonth()+1);
+    aviso.textContent='DSR conta como uma das duas folgas da semana. Folga de feriado não conta como DSR.';
+    [['pvFerFolga','folga'],['pvFerDsr','dsr'],['pvFerTrabalho','trabalho']].forEach(([id,status])=>{
+      $i(id).onclick=()=>{ const erro=selecionarSituacaoFeriado(d,i,status); if(erro){aviso.textContent=erro;return;} dlg.close(); };
+    });
+    const ajuste=$i('pvFerAjustarDsr');
+    ajuste.hidden=!window.motor5x2?.dsrMovivel?.(i,k);
+    ajuste.onclick=()=>{dlg.close();abrirAjusteDsr(i,k,null);};
+    dlg.showModal();
+  }
   document.addEventListener('click',e=>{
-    const td=e.target.closest?.('#previaTabelaFolgas td[data-pv-fer],#previaTabelaFolgas td[data-pv-folgafer]');
-    if(!td) return;
+    const btn=e.target.closest?.('#previaTabelaFolgas button[data-pv-fer]');
+    if(btn){e.preventDefault();abrirSituacaoFeriado(+btn.dataset.pvFer,+btn.dataset.pvFunc);return;}
+    const td=e.target.closest?.('#previaTabelaFolgas td[data-pv-folgafer]');
+    if(!td)return;
     e.preventDefault(); e.stopPropagation();
-    if(td.dataset.pvFer!==undefined) toggleFeriado(+td.dataset.pvFer,+td.dataset.pvFunc);
-    else toggleFolgaFeriado(+td.dataset.pvFolgafer,+td.dataset.pvFunc,td.dataset.pvAce==='1');
+    toggleFolgaFeriado(+td.dataset.pvFolgafer,+td.dataset.pvFunc,td.dataset.pvAce==='1');
   });
   window.v342FeriadoTabela={toggleFeriado,toggleFolgaFeriado};
   document.addEventListener('click',e=>{
     const btn=e.target.closest?.('#previaTabelaFolgas button[data-pv-dsr],#previaTabelaFolgas button[data-pv-marcar-dsr]');
     if(!btn)return;
-    const {pvDsr:de,pvMarcarDsr:para,pvFunc}=btn.dataset,i=Number(pvFunc),motor=window.motor5x2;
+    const {pvDsr,pvMarcarDsr,pvFunc}=btn.dataset;
+    abrirAjusteDsr(Number(pvFunc),pvDsr,pvMarcarDsr);
+  });
+  function abrirAjusteDsr(i,de,para){
+    const motor=window.motor5x2;
     const dialog=$i('pvDsrDialog'),select=$i('pvDsrDestino'),aviso=$i('pvDsrAviso'),confirmar=$i('pvDsrConfirmar');
     if(dialog.open)return;
     $i('pvDsrPessoa').textContent=(equipe[i]?.nome||'')+' · '+(para||de).split('-').slice(1).reverse().join('/');
@@ -19820,7 +19904,7 @@ window.v341Regime=(function(){
       window.showToast?.(feito==='regerar'?'Folga ajustada. Toque em Gerar escala para validar o resultado.':feito==='revisao'?'Folga ajustada. Ainda há pendências para revisar.':'DSR ajustado na mesma semana.',feito==='revisao'?'warn':'ok');
     };
     dialog.showModal();
-  });
+  }
 })();
 </script>
 <script>
