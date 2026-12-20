@@ -215,3 +215,24 @@ test('V419: tabela mensal exclui AF e EP sem remover ativos ou recalcular folgas
   assert.equal(ctx.totais[4],1,'a folga mantém o índice original da pessoa');
   assert.equal(equipe.length,5,'cadastro permanece intacto');
 });
+
+
+test('V420: metas de cargo e turno no Misto não empilham sobras em um domingo',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const html=fs.readFileSync(path.join(__dirname,'../setores/index.html'),'utf8');
+  const codigo=html.slice(html.indexOf('function calcularMetasDistribuicaoFuncoes('),html.indexOf('function garantirAlvoGlobal('));
+  const equipe=['Padaria','Açougue','Caixa'].map(cargo=>({cargo,turno:'ABERTURA'}));
+  const ctx={equipe,norm:s=>s.toLowerCase(),chaveFuncaoDistribuicao:i=>equipe[i].cargo};
+  vm.runInNewContext(codigo,ctx);
+  const testar=(doms,total)=>{
+    const metas=ctx.calcularMetasDistribuicaoFuncoes(doms,[0,1,2],false);
+    const volumes=[...ctx.metasTotaisPorDomingo(metas,doms)];
+    assert.equal(volumes.reduce((a,b)=>a+b,0),total);
+    assert.ok(Math.max(...volumes)-Math.min(...volumes)<=1,volumes.join(','));
+    assert.ok(Object.values(metas).every(m=>m.porDomingo.every(q=>q.total===q.abertura&&q.abertura<=1)));
+  };
+  testar([3,10,17,24],6);
+  testar([3,10,17,24,31],8);
+  const doms=[3,10,17,24,31], automatico=ctx.calcularMetasDistribuicaoFuncoes(doms,[0,1,2],true,()=>3);
+  assert.deepEqual([...ctx.metasTotaisPorDomingo(automatico,doms)],[2,2,2,2,1]);
+});

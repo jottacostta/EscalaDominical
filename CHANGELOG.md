@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+**V420 (proposta):** `Escala_de_Setores_V420.html` distribui as sobras de vagas de domingo por cargo e turno no Misto, inclusive em meses de cinco domingos.
+
 **V419:** a tabela mensal oculta AF e EP no setor em que estão indisponíveis, sem alterar o cadastro ou o motor.
 
 **V418 (proposta):** `Escala_de_Setores_V418.html` corrige a contagem na virada com histórico incompleto e evita DSR da liderança na segunda após o balanço.
