@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+**V419:** a tabela mensal oculta AF e EP no setor em que estão indisponíveis, sem alterar o cadastro ou o motor.
+
 **V418 (proposta):** `Escala_de_Setores_V418.html` corrige a contagem na virada com histórico incompleto e evita DSR da liderança na segunda após o balanço.
 
 **V417 (proposta):** `Escala_de_Setores_V417.html` equilibra abertura e fechamento no Automático e no Misto, preservando as escolhas manuais e os limites por cargo.

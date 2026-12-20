@@ -189,3 +189,29 @@ require('./domingos-mais-tarde-v382.test.cjs');
 require('./folgas-gabriel-grafico-v382.test.cjs');
 // V383 [Claude]: o teste do botão "Me ensine" do Gabriel também roda junto daqui (o workflow não lista o arquivo dele).
 require('./gabriel-ensinar-v383.test.cjs');
+
+
+test('V419: tabela mensal exclui AF e EP sem remover ativos ou recalcular folgas',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const html=fs.readFileSync(path.join(__dirname,'../setores/index.html'),'utf8');
+  const regra=html.match(/^const naoAptoDomingoFeriado=.*$/m)[0];
+  const render=html.slice(html.indexOf('let folgasDaTabelaMensal=null;'),html.indexOf('\n/*',html.indexOf('function renderTabela(')));
+  const equipe=[
+    {nome:'Afastado Teste',cargo:'Caixa',situacao:' af '},
+    {nome:'Zelia Ativa',cargo:'Caixa',situacao:'A',folgaFixa:0},
+    {nome:'Emprestado Origem',cargo:'Caixa',situacao:'ep'},
+    {nome:'Ana Destino',cargo:'Caixa',situacao:'A',situacaoCadastro:'EP',emprestado:true},
+    {nome:'Bruno Ferias',cargo:'Caixa',situacao:'A'}
+  ];
+  const els={tabelaCard:{style:{}},tabelaEscala:{}};
+  const ctx={Date,Intl,equipe,window:{estaDeFeriasNaData:i=>i===4},$:k=>els[k],feriados:()=>({}),htmlEsc:s=>s,
+    trabalhoDomingo:{},temFolgaCompensatoria:()=>false,ehDescansoAssociado:(i,d)=>i===3&&d.getDate()===4,
+    ultimaEscala:null,renderPainelMes:()=>{},queueMicrotask:()=>{}};
+  vm.runInNewContext(regra+'\n'+render+'\nrenderTabela(0,2027,0); this.totais=folgasDaTabelaMensal.porDia;',ctx);
+  const tabela=els.tabelaEscala.innerHTML;
+  assert.doesNotMatch(tabela,/AFASTADO TESTE|EMPRESTADO ORIGEM/);
+  assert.match(tabela,/ANA DESTINO[\s\S]*BRUNO FERIAS[\s\S]*FÉRIAS[\s\S]*ZELIA ATIVA/);
+  assert.equal(ctx.totais[3],2,'domingo conta só os descansos das linhas visíveis');
+  assert.equal(ctx.totais[4],1,'a folga mantém o índice original da pessoa');
+  assert.equal(equipe.length,5,'cadastro permanece intacto');
+});

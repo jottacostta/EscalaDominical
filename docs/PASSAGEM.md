@@ -1,5 +1,7 @@
 Warning: truncated output (original token count: 64125)
 
+**V419 (proposta):** `Escala_de_Setores_V419.html` oculta AF e EP indisponíveis na tabela mensal do setor, preservando o cadastro e os índices da escala.
+
 **V418 (proposta):** `Escala_de_Setores_V418.html` corrige a contagem na virada com histórico incompleto e evita DSR da liderança na segunda após o balanço.
 
 **V417 (proposta):** `Escala_de_Setores_V417.html` equilibra abertura e fechamento no Automático e no Misto, preservando as escolhas manuais e os limites por cargo.
