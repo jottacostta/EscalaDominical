@@ -18311,7 +18311,8 @@ function domingosQuantidadeForaDoSugerido(){
     return !indicePlanosGuardados().has('semana|'+k.slice(0,7)+'|'+funcionarioChave(equipeAtual()[i],i)+'|'+inicio);
   }
   const dsrVedadoPosBalanco=(i,dt)=>{
-    if(!SETORES||dt?.getDay()!==1||!ehLiderancaDomingo(equipeAtual()[i]))return false;
+    if(!SETORES||dt?.getDay()!==1||typeof balancoDoMes!=='function'||
+       typeof ehLiderancaDomingo!=='function'||!ehLiderancaDomingo(equipeAtual()[i]))return false;
     const dom=new Date(dt);dom.setDate(dom.getDate()-1);
     return balancoDoMes(dom.getFullYear(),dom.getMonth())===dom.getDate();
   };
