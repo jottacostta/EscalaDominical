@@ -61,3 +61,40 @@ test('Setores: Dividir sugere equipe dominical com abertura e fechamento sem ter
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
+
+test('V420 Misto 50% preserva a meta mensal ímpar no gerador e independe da ordem dos cargos',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ async function gerar(mes,n,inverter=false){
+  const p=await b.newPage();
+  try{
+   await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+   return await p.evaluate(({mes,n,inverter})=>{
+    $('mes').value=String(mes);$('ano').value='2027';$('modoGeracao').value='mista';$('modoCobertura').value='50';
+    equipe=['Padeiro','Confeiteiro','Balconista'].slice(0,n).map((cargo,i)=>({
+     nome:'Pessoa fictícia '+i,matricula:'9980'+i,turno:'ABERTURA',horario:'06:00-14:20',
+     cargo,setor:'Padaria',situacao:'A',folgaPendente:false
+    }));
+    if(inverter)equipe.reverse();
+    trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};selecaoManualDomingo={};
+    montarHistoricoManual();window.gerarSetoresCore();
+    const meta=Object.values(alvosPorDomingo);
+    const escalados=Object.values(trabalhoDomingo);
+    return {meta,preenchidas:escalados.map(ids=>ids.length),
+     porCargo:Object.fromEntries(equipe.map((e,i)=>[e.cargo,escalados.filter(ids=>ids.includes(i)).length]))};
+   },{mes,n,inverter});
+  }finally{await p.close();}
+ }
+ try{
+  for(const [mes,meta] of [[0,[2,2,2,1,1]],[1,[2,2,1,1]]]){
+   for(const inverter of [false,true]){
+    const r=await gerar(mes,3,inverter);
+    assert.deepEqual(r.meta,meta);
+    assert.equal(r.preenchidas.length,meta.length);
+    assert.ok(r.preenchidas.every((n,i)=>n>0&&n<=meta[i]));
+    const contagens=Object.values(r.porCargo).sort();
+    assert.deepEqual(contagens,mes===0?[2,2,3]:[2,2,2]);
+   }
+  }
+  assert.deepEqual((await gerar(0,2)).porCargo,(await gerar(0,2,true)).porCargo);
+ }finally{await b.close();}
+});

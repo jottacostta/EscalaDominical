@@ -3498,7 +3498,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
       <div class="v331-dividir">
       <label for="modoCobertura">Como dividir o setor nos domingos</label>
       <select id="modoCobertura">
-        <option value="50">Metade da equipe em cada domingo (no 🤖 Automático: rodízio 2×1, 2 de cada 3)</option>
+        <option value="50">Metade da equipe, equilibrada ao longo dos domingos (no 🤖 Automático: rodízio 2×1, 2 de cada 3)</option>
         <option value="dividir">Dividir a equipe automaticamente por cargo e turno</option>
         <option value="grupos">Grupos que eu mesmo monto (setor com 6 pessoas ou mais)</option>
         <option value="funcao">Por cargo — eu escolho quantas lideranças e quantos de cada cargo</option>
@@ -8289,7 +8289,7 @@ function dividirDomingo(ids,d,idx,contexto){
   return {escolhidos,faltas,aptos:aptosAoDomingo};
 }
 
-function calcularMetasDistribuicaoFuncoes(doms, indices, rodizio2x1, cicloDe){   // V306: rodizio2x1 = automático; V341: cicloDe(i)=3 (2×1) ou 4 (2×2)
+function calcularMetasDistribuicaoFuncoes(doms, indices, rodizio2x1, cicloDe, mistoMetade=false){   // V306: rodizio2x1 = automático; V341: cicloDe(i)=3 (2×1) ou 4 (2×2)
   const mapa={};
   const porFuncao=new Map();
   let giro=0, vagasMistasBrutas=0;   // V420: a sobra gira entre os domingos, inclusive no Misto.
@@ -8302,7 +8302,8 @@ function calcularMetasDistribuicaoFuncoes(doms, indices, rodizio2x1, cicloDe){  
     if(!porFuncao.has(chave)) porFuncao.set(chave,[]);
     porFuncao.get(chave).push(i);
   });
-  porFuncao.forEach((ids,chave)=>{
+  const funcoes=mistoMetade?new Map([...porFuncao].sort(([a],[b])=>a<b?-1:a>b?1:0)):porFuncao;
+  funcoes.forEach((ids,chave)=>{
     const ab=ids.filter(i=>norm(equipe[i].turno)==='abertura');
     const fe=ids.filter(i=>norm(equipe[i].turno)==='fechamento');
     const semTurno=ids.filter(i=>!['abertura','fechamento'].includes(norm(equipe[i].turno)));
@@ -8880,11 +8881,14 @@ function gerarSetoresCore(){
   // Antes de escolher qualquer domingo, o motor calcula a demanda por função
   // e turno para o ciclo inteiro. Isso impede que um domingo receba 7
   // Açougueiros e outro apenas 4 quando o quadro pede uma distribuição 6/6/6/6.
-  const metasFuncoesGlobal=modo==='funcao' ? metasFuncaoUsuario(doms,ano,mes) : calcularMetasDistribuicaoFuncoes(doms,ativosOperacionais,rodizio2x1,cicloDe);   // V341: cicloDe
+  const mistoMetade=modoGeracaoAtual==='mista'&&modo==='50';
+  const metasFuncoesGlobal=modo==='funcao' ? metasFuncaoUsuario(doms,ano,mes) : calcularMetasDistribuicaoFuncoes(doms,ativosOperacionais,rodizio2x1,cicloDe,mistoMetade);   // V341: cicloDe
   const alvosCalculados=metasTotaisPorDomingo(metasFuncoesGlobal,doms);
-  const somaMetas=alvosCalculados.reduce((a,b)=>a+b,0);
   const alvoCiclo=Math.max(1,Math.round(ativosOperacionais.length*fatorDom));   // V306
-  const alvosAjustados=ativosOperacionais.some(ehPromotorIdx)&&modo!=='funcao'?alvosCalculados.slice():garantirAlvoGlobal(alvosCalculados,alvoCiclo);   // V258: com promotor (1 por domingo) a soma das metas já é o alvo
+  // No Misto 50%, preservar o total mensal já arredondado no cálculo por cargo e turno.
+  // Com apenas uma pessoa, manter a meta mínima de uma por domingo.
+  const manterMetaPorData=(mistoMetade&&ativosOperacionais.length>=2)||(ativosOperacionais.some(ehPromotorIdx)&&modo!=='funcao');
+  const alvosAjustados=manterMetaPorData?alvosCalculados:garantirAlvoGlobal(alvosCalculados,alvoCiclo);   // V258: com promotor (1 por domingo) a soma das metas já é o alvo
   alvosPorDomingo={};
   doms.forEach((d,idx)=>alvosPorDomingo[d]=(modo==='grupos'?alvo:alvosAjustados[idx]||alvoCiclo));
 
