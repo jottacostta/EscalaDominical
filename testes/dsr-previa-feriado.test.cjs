@@ -77,6 +77,19 @@ test('Setores: o DSR na prévia de feriados pode ser transferido na mesma semana
   assert.equal(depois.rejeitouFora,true);
   assert.equal(depois.fixaBloqueada,true);
   assert.deepEqual(depois.erros,[]);
+  await botao.press('Enter');
+  await escolhas.getByRole('button',{name:'DSR',exact:true}).tap();
+  assert.equal(await escolhas.isVisible(),false);
+  assert.equal(await botao.innerText(),'DSR');
+  await botao.press('Enter');
+  await escolhas.getByRole('button',{name:'Folga de feriado',exact:true}).tap();
+  assert.equal(await escolhas.isVisible(),false);
+  assert.equal(await botao.innerText(),'FOLGA FER.');
+  await botao.press('Enter');
+  await escolhas.getByRole('button',{name:'Trabalhar',exact:true}).tap();
+  assert.equal(await escolhas.isVisible(),false);
+  assert.equal(await botao.innerText(),'TRAB. FER.');
+  assert.deepEqual(await p.evaluate(()=>motor5x2.plano().auditoria.erros),[]);
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
