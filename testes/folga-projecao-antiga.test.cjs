@@ -105,3 +105,70 @@ test('Setores: domingo encerra a própria semana e a virada de mês não aceita 
   assert.equal(r.guardou,true,'Não reescrever dezembro ao detectar o conflito');
  }finally{await b.close();}
 });
+
+test('Setores: fim de dezembro sem histórico não inventa jornada; com histórico conhecido, sete dias continuam bloqueados',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();
+  await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+    $('mes').value='0';$('ano').value='2027';
+    equipe=[{nome:'Pessoa fictícia',matricula:'99988',horario:'06:00-14:20',turno:'Abertura',cargo:'Padeiro',setor:'Padaria',situacao:'A',folgaFixa:2,folgaPendente:true}];
+    montarHistoricoManual();
+    $('hist_ult_0').checked=true;
+    trabalhoDomingo={3:[],10:[0],17:[],24:[],31:[]};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+    const chave='escalaSetores.motor5x2.planos';
+    function plano(comSemanaAnterior){
+      motor5x2.configurar({});
+      const semanas=[{regime:'5x2',inicio:'2026-12-28',fim:'2027-01-03',folgas:['2026-12-29']}];
+      // Histórico sintético com trabalho já registrado de terça a domingo.
+      if(comSemanaAnterior)semanas.unshift({regime:'5x2',inicio:'2026-12-21',fim:'2026-12-27',folgas:['2026-12-21']});
+      localStorage.setItem(chave,JSON.stringify({'2026-12':{pessoas:{0:{chave:'m:99988',semanas}}}}));
+      return motor5x2.construir();
+    }
+    const semHistorico=plano(false),comHistorico=plano(true);
+    return {sem:semHistorico.auditoria,com:comHistorico.auditoria,folgas:semHistorico.pessoas[0].semanas[0].folgas,domingo:semHistorico.pessoas[0].semanas[0].domingoFolga};
+  });
+  assert.equal(r.sem.ok,true,JSON.stringify(r.sem.erros));
+  assert.ok(r.sem.avisosJornada.some(s=>s.includes('histórico de jornada incompleto')));
+  assert.deepEqual(r.folgas,['2026-12-29']);
+  assert.equal(r.domingo,true);
+  assert.equal(r.com.ok,false);
+  assert.ok(r.com.erros.some(s=>s.includes('7 dias seguidos na fronteira 2026-12-28')));
+ }finally{await b.close();}
+});
+
+test('Setores: segunda pós-balanço não recebe DSR de nenhuma liderança, incluindo CPD',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();
+  await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';
+   datasBalanco.push({a:2027,m:0,d:24});
+   const cargos=['Encarregado','Subencarregado','Líder de Padaria','Assistente de CPD','Auxiliar de CPD','Padeiro'];
+   equipe=cargos.map((cargo,i)=>({nome:'Pessoa '+i,matricula:String(9900+i),cargo,setor:'Padaria',turno:'Abertura',horario:'06:00-14:20',situacao:'A',folgaFixa:2,folgaPendente:true}));
+   trabalhoDomingo={3:[],10:[],17:[],24:[0,1,2,3,4,5],31:[0,1,2,3,4,5]};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   const plano=motor5x2.construir(), segunda='2027-01-25';
+   const proibidos=cargos.slice(0,5).map((_,i)=>plano.designadas[segunda]?.includes(i)??false);
+   function testa(i){
+    const editado=JSON.parse(JSON.stringify(plano)),p=editado.pessoas[i],w=p.semanas.find(x=>x.inicio===segunda);
+    const antiga=w.folgas[0];
+    if(!w.folgas.includes(segunda)){
+     w.folgas=w.folgas.map(k=>k===antiga?segunda:k);w.designadas=w.folgas.slice();
+     p.folgas=p.folgas.map(k=>k===antiga?segunda:k);
+     editado.designadas[antiga]=editado.designadas[antiga].filter(x=>x!==i);
+     if(!editado.designadas[antiga].length)delete editado.designadas[antiga];
+     (editado.designadas[segunda]||=[]).push(i);
+    }
+    return motor5x2.auditar(editado).erros.some(e=>e.includes('Pessoa '+i+': DSR não pode cair na segunda-feira após o balanço'));
+   }
+   return {proibidos,recusas:cargos.map((_,i)=>testa(i)),folgas:cargos.map((_,i)=>plano.pessoas[i].semanas.find(x=>x.inicio===segunda).folgas.length)};
+  });
+  assert.deepEqual(r.proibidos,[false,false,false,false,false]);
+  assert.deepEqual(r.recusas,[true,true,true,true,true,false]);
+  assert.deepEqual(r.folgas,[2,2,2,2,2,2]);
+ }finally{await b.close();}
+});

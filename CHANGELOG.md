@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+**V418 (proposta):** `Escala_de_Setores_V418.html` corrige a contagem na virada com histórico incompleto e evita DSR da liderança na segunda após o balanço.
+
 **V417 (proposta):** `Escala_de_Setores_V417.html` equilibra abertura e fechamento no Automático e no Misto, preservando as escolhas manuais e os limites por cargo.
 
 **V416 (proposta):** `Escala_de_Setores_V416.html` reúne a abertura leve do editor e a verificação do recibo da nuvem (reconciliação da PR #228 sobre a V414). V414 continua em produção até o deploy.
