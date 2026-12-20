@@ -4281,6 +4281,15 @@ async function testarLiderTurno(browser, app){
       texto: document.getElementById('v280LiderAlt')?.innerText || document.getElementById('validacao')?.innerText || '',
       gerou: Object.values(trabalhoDomingo || {}).some(a => Array.isArray(a) && a.length)
     }));
+    if(versao>=420){
+      ok(aviso.dlg && /Falta liderança/i.test(aviso.texto) && /pelo menos uma/i.test(aviso.texto) && aviso.gerou,
+        'V420: falta de liderança é sinalizada sem bloquear a geração manual');
+      const regra=await p.evaluate(()=>({exige:exigeLiderancaNoDomingoSetores(),aceite:!!$('v280Sim'),
+        gravou:!!estadoFinalMes?.v280SemLideranca?.concordou,
+        semLider:window.v280Lideranca.semLideranca().length}));
+      ok(regra.exige && !regra.aceite && !regra.gravou && regra.semLider>0,
+        'V420: pendência de liderança não vira aceite nem é gravada como exceção');
+    }else{
     ok(aviso.dlg && /sem liderança/i.test(aviso.texto) && /não bloqueou/i.test(aviso.texto) && aviso.gerou,
       `V280: domingo sem liderança gera a escala e abre aviso sem bloquear o resultado (${aviso.dlg}; gerou: ${aviso.gerou})`);
     await p.click('#v280Nao',{timeout:4000}); await p.waitForTimeout(300);
@@ -4296,14 +4305,25 @@ async function testarLiderTurno(browser, app){
     }));
     ok(aceito.gerou && aceito.ok && aceito.dias.length > 0,
       `V280: “Sim, concordo” gera a escala e registra a decisão no resultado (${aceito.dias.length} domingo(s))`);
+    }
     ok(!erros.length, 'sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : '')); }
   // V281: o Gabriel explica a mesma regra da tela, sem deixar a resposta escondida no cartão.
   { const { p, erros } = await abrir('Frente de Loja', 'setores_frente_de_loja_50.txt');
     const g = await p.evaluate(() => { const t = h => String(h).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       const qs = ['Como funciona a liderança no domingo?', 'A liderança é obrigatória?', 'O que acontece se faltar liderança?'];
       return qs.map(q => t(window.v265Chat.responder(q))); });
+    if(versao>=420){
+      ok(g.every(x=>/duas ou mais lideranças/i.test(x)&&/pelo menos uma por domingo normal/i.test(x)&&/passo Domingos/i.test(x)),
+        'V420: Gabriel explica quando a liderança é exigida e onde corrigir');
+      const abaixo=await p.evaluate(()=>{
+        let n=0;equipe.forEach(f=>{if(ehLiderancaDomingo(f)&&++n>1)f.situacao='AF';});
+        return window.v265Chat.responder('A liderança é obrigatória?');
+      });
+      ok(/opcional/.test(abaixo)&&/Sim, concordo/.test(abaixo),'V420: com menos de duas lideranças, o fluxo opcional continua');
+    }else{
     ok(g.every(x => /opcional/.test(x) && /pode ser gerada/.test(x) && /aviso amarelo/.test(x)), 'V281: Gabriel explica que liderança é opcional, a escala gera mesmo sem ela e o aviso aparece depois');
     ok(g.every(x => /Sim, concordo/.test(x) && /Voltar e escolher liderança/.test(x) && (versao>=402?/passo Domingos e a seleção da equipe/.test(x):/passo 3/.test(x))), 'V281: Gabriel explica os dois botões e onde escolher a liderança');
+    }
     ok(!erros.length, 'sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : '')); }
   if(versao>=402){
     const {p,erros}=await abrir('CPD','setores_cpd_6.txt');

@@ -6652,12 +6652,12 @@ function atualizarAvisoLideranca(){
   if(c.length){ box.className='alert bad'; box.textContent='⚠️ '+c.join(' '); }
   else if(conflitos.length){ box.className='alert bad'; box.textContent='⚠️ '+conflitos.join(' '); }
   else if(doms.some(d=>d!==bal&&lideresSelecionadosDomingo(d).some(i=>dsrLiderPendente(d,i)))){ const n=doms.filter(d=>d!==bal&&lideresSelecionadosDomingo(d).some(i=>dsrLiderPendente(d,i))).length; box.className='alert warn'; box.textContent=`🛌 Falta escolher a folga (DSR) da liderança em ${n} domingo(s) — a folga da liderança é definida pela gerência.`; }
-  else if(semLider.length){ box.className='alert warn'; box.textContent=semLider.length===doms.filter(d=>d!==bal).length?'⚠️ Nenhum domingo normal tem liderança escolhida. A liderança é opcional, mas antes de gerar você precisa conferir e concordar com os domingos só com funcionários.':`⚠️ ${semLider.length} domingo(s) normal(is) estão sem liderança (${semLider.map(d=>String(d).padStart(2,'0')).join(', ')}). A liderança é opcional, mas antes de gerar você precisa conferir e concordar.`; }
+  else if(semLider.length){ box.className='alert warn'; box.textContent=exigeLiderancaNoDomingoSetores()?`⚠️ Falta liderança no(s) domingo(s) ${semLider.join(', ')}. Com duas ou mais lideranças no setor, selecione pelo menos uma por domingo normal.`:semLider.length===doms.filter(d=>d!==bal).length?'⚠️ Nenhum domingo normal tem liderança escolhida. A liderança é opcional, mas antes de gerar você precisa conferir e concordar com os domingos só com funcionários.':`⚠️ ${semLider.length} domingo(s) normal(is) estão sem liderança (${semLider.map(d=>String(d).padStart(2,'0')).join(', ')}). A liderança é opcional, mas antes de gerar você precisa conferir e concordar.`; }
   else { box.className='alert ok'; box.textContent=liderancaUnica()?'✅ Uma liderança definida em cada domingo, sem 3 domingos seguidos.':'✅ Liderança definida para todos os domingos, sem 3 domingos seguidos.'; }
   if(liderTurno()){ const T=liderTurno(); const falta=doms.filter(d=>d!==bal&&lideresSelecionadosDomingo(d).length).map(d=>{ const ls=lideresSelecionadosDomingo(d), a=ls.filter(i=>turnoLider(i)==='ABERTURA').length, f=ls.filter(i=>turnoLider(i)==='FECHAMENTO').length;
       const o=[]; if(a<T.ab) o.push('🌅 abertura'); if(f<T.fe) o.push('🌙 fechamento'); return o.length?`${String(d).padStart(2,'0')} sem ${o.join(' e ')}`:''; }).filter(Boolean);
     const nc=T.comp?((funcoesDoSetor().find(f=>f.chave===T.comp)||{}).rotulo||''):'';
-    if(falta.length&&!/bad|warn/.test(box.className)){ box.className='alert info'; box.textContent=nc?`ℹ️ Liderança por turno (🌅 ${T.ab} + 🌙 ${T.fe}): ${falta.join('; ')} — nesse turno entra ${nc} no lugar.`:`ℹ️ Liderança por turno (🌅 ${T.ab} na abertura + 🌙 ${T.fe} no fechamento): ${falta.join('; ')}. É só um aviso: a liderança é opcional.`; } }
+    if(falta.length&&!/bad|warn/.test(box.className)){ box.className='alert info'; box.textContent=nc?`ℹ️ Liderança por turno (🌅 ${T.ab} + 🌙 ${T.fe}): ${falta.join('; ')} — nesse turno entra ${nc} no lugar.`:`ℹ️ Liderança por turno (🌅 ${T.ab} na abertura + 🌙 ${T.fe} no fechamento): ${falta.join('; ')}. Confira a cobertura de abertura e fechamento.`; } }
   else if(liderVarias()){ const doms2=doms.filter(d=>d!==bal); const n=qtdLiderVarias(); const pouco=doms2.filter(d=>{ const k=lideresSelecionadosDomingo(d).length; return k>0&&k<n; }); if(pouco.length&&!/bad|warn/.test(box.className)){ box.className='alert info'; box.textContent=`ℹ️ ${pouco.map(d=>String(d).padStart(2,'0')).join(', ')}: menos de ${n} lideranças (a meta que você escolheu). É só um lembrete.`; } }
 }
 /* V127: sugestão automática — a gerência continua podendo trocar qualquer nome. */
@@ -6670,7 +6670,7 @@ function sugerirLiderancaDomingo(){
   renderLiderancaDomingo();
   window.v45Persist?.();
   const semLider=domingosDoMes(+$('ano').value,+$('mes').value).filter(d=>!lideresSelecionadosDomingo(d).length);
-  window.showToast(conflitosLideranca().length?'Sugestão aplicada, mas há poucos líderes para evitar 3 domingos seguidos. Revise os destaques.':(semLider.length?`Liderança sugerida em blocos de 2 domingos. ${semLider.length===1?'O domingo '+semLider[0]+' ficou':'Os domingos '+semLider.join(', ')+' ficaram'} sem encarregado, para ninguém trabalhar 3 domingos seguidos (a liderança é opcional).`:'Liderança sugerida em blocos de 2 domingos. Revise e ajuste se precisar.'), conflitosLideranca().length?'warn':'ok');
+  window.showToast(conflitosLideranca().length?'Sugestão aplicada, mas há poucos líderes para evitar 3 domingos seguidos. Revise os destaques.':(semLider.length?`Liderança sugerida em blocos de 2 domingos. ${semLider.length===1?'O domingo '+semLider[0]+' ficou':'Os domingos '+semLider.join(', ')+' ficaram'} sem encarregado, para ninguém trabalhar 3 domingos seguidos. Confira a cobertura.`:'Liderança sugerida em blocos de 2 domingos. Revise e ajuste se precisar.'), conflitosLideranca().length?'warn':'ok');
 }
 function calcularSugestaoLideranca(){
   const doms=domingosDoMes(+$('ano').value,+$('mes').value);
@@ -17986,7 +17986,10 @@ function domingosQuantidadeForaDoSugerido(){
   chat.responder=function(texto){
     try{
       const app=String(chat.interno?.APP||'').toLowerCase(), q=normalizar(texto);
-      if(app==='setores'&&perguntaDaRegra(q))return resposta;
+      if(app==='setores'&&perguntaDaRegra(q)){
+        if(!exigeLiderancaNoDomingoSetores())return resposta;
+        return '⭐ <b>Com duas ou mais lideranças no setor, escale pelo menos uma por domingo normal.</b> No Automático e no Misto com complemento, o Gabriel tenta preencher a vaga dentro da meta e respeita folgas e escolhas confirmadas. Se faltar uma liderança, a escala ainda pode ser gerada, mas o aviso pede ajuste no passo Domingos. O balanço continua com seleção manual.';
+      }
     }catch(e){ console.warn('[V281 Gabriel]',e); }
     return anterior.call(chat,texto);
   };
