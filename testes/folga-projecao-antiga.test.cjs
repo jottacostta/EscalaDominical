@@ -172,3 +172,43 @@ test('Setores: segunda pós-balanço não recebe DSR de nenhuma liderança, incl
   assert.deepEqual(r.folgas,[2,2,2,2,2,2]);
  }finally{await b.close();}
 });
+
+test('Setores: antes de bloquear a jornada, o motor troca uma folga automática sem aumentar o total semanal',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa '+i,matricula:String(99970+i),cargo:'Padeiro',setor:'Padaria',turno:i<4?'Abertura':'Fechamento',horario:i<4?'06:00-14:20':'14:00-22:20',situacao:'A',folgaFixa:2,folgaPendente:true}));
+   trabalhoDomingo={3:[],10:[0],17:[],24:[0],31:[]};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   const plano=motor5x2.construir(),pessoa=plano.pessoas[0];
+   const antes=JSON.stringify(trabalhoDomingo);
+   for(const [ini,dias] of [['2027-01-04',['2027-01-04','2027-01-05']],['2027-01-11',['2027-01-15']]]){
+    const w=pessoa.semanas.find(x=>x.inicio===ini);
+    for(const k of w.folgas){
+      plano.designadas[k]=(plano.designadas[k]||[]).filter(i=>i!==0);
+      if(!plano.designadas[k].length)delete plano.designadas[k];
+    }
+    w.folgas=dias;w.designadas=dias.slice();
+    dias.forEach(k=>(plano.designadas[k]||=[]).push(0));
+   }
+   pessoa.folgas=pessoa.semanas.flatMap(x=>x.folgas);
+   for(const [k,d] of Object.entries(plano.equilibrioTurnos)){
+    d.folgas.ABERTURA=(plano.designadas[k]||[]).filter(i=>i<4).length;
+    d.folgas.FECHAMENTO=(plano.designadas[k]||[]).filter(i=>i>=4).length;
+   }
+   plano.auditoria=motor5x2.auditar(plano);
+   const travado=motor5x2.repararJornada(plano,{0:true});
+   const corrigido=motor5x2.repararJornada(plano);
+   return {erros:plano.auditoria.erros,travado:travado.auditoria.ok,novo:corrigido.auditoria,
+     folgas:corrigido.pessoas[0].semanas.filter(x=>['2027-01-04','2027-01-11'].includes(x.inicio)).map(x=>x.folgas),
+     domingosIgual:antes===JSON.stringify(trabalhoDomingo)};
+  });
+  assert.ok(r.erros.some(x=>x.includes('7 dias seguidos')),JSON.stringify(r));
+  assert.equal(r.travado,false,'Escolhas travadas não são reescritas');
+  assert.equal(r.novo.ok,true,JSON.stringify(r));
+  assert.deepEqual(r.folgas.map(x=>x.length),[2,1]);
+  assert.equal(r.domingosIgual,true);
+ }finally{await b.close();}
+});
