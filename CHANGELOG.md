@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+**V417 (proposta):** `Escala_de_Setores_V417.html` equilibra abertura e fechamento no Automático e no Misto, preservando as escolhas manuais e os limites por cargo.
+
 **V416 (proposta):** `Escala_de_Setores_V416.html` reúne a abertura leve do editor e a verificação do recibo da nuvem (reconciliação da PR #228 sobre a V414). V414 continua em produção até o deploy.
 
 Cada entrada é assinada por quem fez: — *Manus*, — *Claude* ou — *ChatGPT* (a partir da V228; veja a seção 9 do `AGENTS.md`).

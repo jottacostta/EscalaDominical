@@ -45,6 +45,9 @@ jobs:
       - name: Testar ajuste de DSR na prévia de feriados
         working-directory: testes
         run: node --test dsr-previa-feriado.test.cjs
+      - name: Testar pares de abertura e fechamento no domingo
+        working-directory: testes
+        run: node --test pares-turnos-domingo.test.cjs
       - name: Validar proteção do rascunho com pouco espaço
         working-directory: testes
         run: node --test --test-concurrency=1 rascunho-reserva.test.cjs nuvem-fila.test.cjs
