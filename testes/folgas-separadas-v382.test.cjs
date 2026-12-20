@@ -65,7 +65,7 @@ test('V382: folga casada só em último caso e Conformidade sem alarme falso',as
       window.__v247PreviaSempre=true; try{renderPreviaFolgasFeriado(true);}catch(e){}
       const semana=i=>(window.motor5x2.plano()?.pessoas?.[String(i)]?.semanas||[]).find(x=>x.inicio==='2026-12-21');
       const i=equipe.findIndex((f,k)=>!(trabalhoFeriado[25]||[]).includes(k));
-      const clicavel=!!document.querySelector(`#previaTabelaFolgas td[data-pv-fer="25"][data-pv-func="${i}"]`);
+      const clicavel=!!document.querySelector(`#previaTabelaFolgas button[data-pv-fer="25"][data-pv-func="${i}"]`);
       window.v342FeriadoTabela.toggleFeriado(25,i);
       const w1=semana(i),trabalha=(trabalhoFeriado[25]||[]).includes(i),aud1=!!window.motor5x2.plano()?.auditoria?.ok;
       window.v342FeriadoTabela.toggleFeriado(25,i);

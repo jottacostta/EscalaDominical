@@ -2955,14 +2955,30 @@ async function testarTabelaFeriadoClicavel(browser, app, nome){   // V342: feria
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => /pronta|validada|revis|⚠️/i.test(document.getElementById('validacao')?.innerText || ''))) break; }
   await p.waitForTimeout(800);
   await p.evaluate(() => { window.__v247PreviaSempre = true; try{ renderPreviaFolgasFeriado(true); }catch(e){} }); await p.waitForTimeout(400);
-  ok(await p.evaluate(() => document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]').length > 0), nome + ': a tabela de prévia tem feriados clicáveis');
+  ok(await p.evaluate(() => document.querySelectorAll('#previaTabelaFolgas [data-pv-fer]').length > 0), nome + ': a tabela de prévia tem feriados clicáveis');
   // colocar no feriado
-  const add = await p.evaluate(() => { const td = [...document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]')].find(t => t.textContent.includes('FOLGA')); if(!td) return null; const d = +td.dataset.pvFer, i = +td.dataset.pvFunc; const antes = (trabalhoFeriado[d] || []).includes(i); td.click(); return { d, i, antes, depois: (trabalhoFeriado[d] || []).includes(i) }; });
-  ok(add && add.antes === false && add.depois === true, nome + ': tocar num feriado (FOLGA) coloca a pessoa para trabalhar' + (add ? ` (dia ${add.d})` : ''));
+  const add = await p.evaluate(() => {
+    const candidatos=[...document.querySelectorAll('#previaTabelaFolgas [data-pv-fer]')]
+      .filter(t=>t.textContent.includes('FOLGA')&&!feriadoFixaBloqueiaOFeriado(+t.dataset.pvFunc,new Date(+$('ano').value,+$('mes').value,+t.dataset.pvFer)))
+      .map(t=>({d:+t.dataset.pvFer,i:+t.dataset.pvFunc}));
+    for(const {d,i} of candidatos){
+      const td=document.querySelector(`#previaTabelaFolgas [data-pv-fer="${d}"][data-pv-func="${i}"]`);
+      if(!td)continue;
+      const antes=(trabalhoFeriado[d]||[]).includes(i);
+      td.click();
+      const dialog=document.getElementById('pvFerDialog');
+      document.getElementById('pvFerTrabalho')?.click();
+      const depois=(trabalhoFeriado[d]||[]).includes(i);
+      if(depois&&!antes)return {d,i,antes,depois};
+      if(dialog?.open)dialog.close();
+    }
+    return null;
+  });
+  ok(add && add.antes === false && add.depois === true, nome + ': escolher Trabalhar coloca a pessoa no feriado' + (add ? ` (dia ${add.d})` : ''));
   await p.waitForTimeout(300);
   // tirar do feriado (a mesma pessoa, agora TRAB)
-  const rem = await p.evaluate(a => { const td = [...document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]')].find(t => +t.dataset.pvFer === a.d && +t.dataset.pvFunc === a.i); if(!td) return null; td.click(); return { depois: (trabalhoFeriado[a.d] || []).includes(a.i) }; }, add);
-  ok(rem && rem.depois === false, nome + ': tocar de novo tira a pessoa do feriado');
+  const rem = await p.evaluate(a => { const td = [...document.querySelectorAll('#previaTabelaFolgas [data-pv-fer]')].find(t => +t.dataset.pvFer === a.d && +t.dataset.pvFunc === a.i); if(!td) return null; td.click(); document.getElementById('pvFerFolga')?.click(); return { depois: (trabalhoFeriado[a.d] || []).includes(a.i) }; }, add);
+  ok(rem && rem.depois === false, nome + ': escolher Folga de feriado tira a pessoa do trabalho no feriado');
   await p.waitForTimeout(300);
   // aceitar uma sugestão de folga de feriado (na V343 o toque abre uma janela; aceita no botão da janela)
   const ace = await p.evaluate(() => { const td = [...document.querySelectorAll('#previaTabelaFolgas td[data-pv-folgafer][data-pv-ace="0"]')][0]; if(!td) return null; const d = +td.dataset.pvFolgafer, i = +td.dataset.pvFunc, chave = d + '_' + i; td.click(); const btn = document.getElementById('v343Aceitar'); if(btn) btn.click(); return { d, i, depoisAce: !!(folgasCompensatorias || {})[chave] }; });
