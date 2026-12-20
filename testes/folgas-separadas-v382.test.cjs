@@ -236,3 +236,23 @@ test('V420: metas de cargo e turno no Misto não empilham sobras em um domingo',
   const doms=[3,10,17,24,31], automatico=ctx.calcularMetasDistribuicaoFuncoes(doms,[0,1,2],true,()=>3);
   assert.deepEqual([...ctx.metasTotaisPorDomingo(automatico,doms)],[2,2,2,2,1]);
 });
+
+
+test('V420: liderança ocupa uma vaga da meta sem substituir escolha confirmada',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const html=fs.readFileSync(path.join(__dirname,'../setores/index.html'),'utf8');
+  const trecho=html.slice(html.indexOf('function exigeLiderancaNoDomingoSetores('),html.indexOf('function gerarSetoresCore('));
+  const equipe=[{lider:true},{lider:true},{lider:false}];
+  const ctx={equipe,ehLiderancaDomingo:f=>f.lider,naoAptoDomingoFeriado:f=>!!f.inapto};
+  vm.runInNewContext(trecho,ctx);
+  assert.equal(ctx.exigeLiderancaNoDomingoSetores(),true);
+  equipe[1].inapto=true;
+  assert.equal(ctx.exigeLiderancaNoDomingoSetores(),false);
+  const op={alvo:3,ehLider:i=>i>=8,protegidos:new Set([1]),turno:i=>i===2||i===8?'F':'A',podeTrocar:()=>true,podeAdicionar:()=>true};
+  const tentar=(ids,lid,extras={})=>[...ctx.completarLiderancaDomingo(ids,lid,{...op,...extras})];
+  assert.deepEqual(tentar([1,2,3],[8]),[1,8,3]);
+  assert.deepEqual(tentar([1,2],[8]),[1,2,8]);
+  assert.deepEqual(tentar([1,2,8],[9]),[1,2,8]);
+  assert.deepEqual(tentar([1,2,3],[8],{protegidos:new Set([1,2,3])}),[1,2,3]);
+  assert.deepEqual(tentar([1,2,3],[]),[1,2,3]);
+});

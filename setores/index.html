@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V420 [ChatGPT] — DOMINGOS: distribui as sobras de vaga por cargo e turno ao longo do mês, inclusive no Misto.
+V420 [ChatGPT] — DOMINGOS: distribui as sobras de vaga no Misto e protege a cobertura de liderança quando há duas ou mais lideranças aptas.
 V419 [ChatGPT] — TABELA MENSAL: não exibe AF e EP no setor em que estão indisponíveis.
 V418 [ChatGPT] — JORNADA NA VIRADA E BALANÇO: não conta dias sem histórico como trabalho; DSR da liderança não cai na segunda após balanço.
 V417 [ChatGPT] — DOMINGOS: O MOTOR PAREIA ABERTURA E FECHAMENTO SEM TROCAR CARGO, META OU ESCOLHA MANUAL.
@@ -8793,6 +8793,19 @@ function v387DomingoSemComplemento(d,bal){
   if(window.__simulandoProximoMes||$('modoGeracao')?.value!=='mista'||!v387LerDomingos().includes(Number(d))) return false;
   return Number(d)!==Number(bal===undefined?balancoDoMes(+$('ano').value,+$('mes').value):bal);
 }
+function exigeLiderancaNoDomingoSetores(){
+  return equipe.filter(f=>ehLiderancaDomingo(f)&&!naoAptoDomingoFeriado(f)).length>=2;
+}
+function completarLiderancaDomingo(escalados,lideres,{alvo,ehLider,protegidos,turno,podeTrocar,podeAdicionar}){
+  if(escalados.some(ehLider))return escalados;
+  for(const entra of lideres){
+    if(escalados.length<alvo&&podeAdicionar(entra))return [...escalados,entra];
+    const trocaveis=escalados.filter(sai=>!protegidos.has(sai)&&podeTrocar(sai,entra))
+      .sort((a,b)=>Number(turno(b)===turno(entra))-Number(turno(a)===turno(entra)));
+    if(trocaveis.length)return escalados.map(i=>i===trocaveis[0]?entra:i);
+  }
+  return escalados;
+}
 function gerarSetoresCore(){
   atualizarTituloEscala();
   integrarLiderancaSalva();
@@ -8806,6 +8819,7 @@ function gerarSetoresCore(){
   const elegiveis=()=>equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
   const ativos=elegiveis();
   const ativosOperacionais=ativos;
+  const exigeLiderNoMes=exigeLiderancaNoDomingoSetores();
   if(!ativos.length&&!comEdicao){ const v=$('validacao'); if(v){ v.className='alert bad'; v.innerHTML='⛔ <b>Ninguém da equipe pode trabalhar no domingo</b>: todos estão afastados (AF/EP), de férias, marcados como não aptos ou com folga fixa no domingo. Confira a equipe no passo 1.'; } const sb=$('statusBadge'); if(sb) sb.textContent='Ninguém apto ao domingo'; window.showToast('Não há funcionários aptos ao domingo.','warn'); return; }   // V216: o status ficava preso em “Gerando…”
   if(!ativos.length) avisos.push('Ninguém da equipe está apto para trabalhar no domingo. Confira a equipe.');
   let modo=$('modoCobertura')?.value||'50';
@@ -9262,6 +9276,37 @@ function gerarSetoresCore(){
       }
     }
     esc=[...new Set(esc)];
+    if(exigeLiderNoMes&&!ehBalanco&&!semComplemento&&!prevOp&&modoGeracaoAtual!=='manual'&&modo!=='grupos'&&!esc.some(i=>ehLiderancaDomingo(equipe[i]))){
+      const ehLider=i=>ehLiderancaDomingo(equipe[i]);
+      const fixos=new Set([...(modoGeracaoAtual==='mista'?fixados:[]),...(fixosPorIdx[idx]||[]),
+        ...esc.filter(i=>horarioManualSelecionado(d,i)||(rodizio2x1&&fechaDupla(i,idx)))]);
+      const trabalhoFuturo=(i,j)=>{
+        if(j<idx) return j<0?!!historicoManual(i).ultimo:(trabalhoDomingo[doms[j]]||[]).includes(i);
+        if(j===idx)return true;
+        const dia=doms[j]; if(!dia)return false;
+        return dia===bal?vaiTrabalharNoBalanco(i):(fixosPorIdx[j]||[]).includes(i)||
+          (modoGeracaoAtual==='mista'&&(selecaoManualDomingo[dia]||[]).map(Number).includes(i));
+      };
+      const candidatas=ativos.filter(i=>ehLider(i)&&podeDomingo(i,idx)&&!feriasNoDomingo(d,i)
+        &&(cicloDe(i)!==4||!estadoAnterior(i,idx)[0])
+        &&candidatoPodeDomingo5x2(i,d)&&candidatoRespeitaDescanso(i,d)
+        &&descansosDoCandidato(i,d).every(dt=>candidatoPodeReceberDSRPorTurno(i,dt))
+        &&![idx-1,idx].some(k=>[k,k+1,k+2].every(j=>trabalhoFuturo(i,j))))
+        .sort((a,b)=>Number(estadoAnterior(a,idx)[1])-Number(estadoAnterior(b,idx)[1])||
+          domingosDeFolga(b,idx)-domingosDeFolga(a,idx)||a-b);
+      const metaLider=metasFuncoesGlobal.lideranca?.porDomingo?.[idx];
+      const podeCota=i=>modo!=='funcao'||(Number(metaLider?.total)>0&&(!metaLider.protegerTurnos||
+        Number(metaLider[turnoDivisao(i).toLowerCase()]||0)>0));
+      esc=completarLiderancaDomingo(esc,candidatas,{alvo:alvoDia,ehLider,protegidos:fixos,turno:turnoDivisao,podeAdicionar:podeCota,
+        podeTrocar:(sai,entra)=>{
+          if(!podeCota(entra))return false;
+          const cargo=chaveFuncaoDistribuicao(sai),turno=turnoDivisao(sai),meta=metasFuncoesGlobal[cargo]?.porDomingo?.[idx];
+          const semelhantes=esc.filter(i=>chaveFuncaoDistribuicao(i)===cargo&&turnoDivisao(i)===turno).length;
+          const mesmoCargo=esc.filter(i=>chaveFuncaoDistribuicao(i)===cargo).length;
+          if(modo==='funcao'&&mesmoCargo<=Number(meta?.total||0))return false;
+          return semelhantes>Math.max(1,modo==='funcao'?Number(meta?.[turno==='OUTROS'?'outros':turno.toLowerCase()]||0):0);
+        }});
+    }
     if(!ehBalanco&&!semComplemento&&!prevOp&&modoGeracaoAtual!=='manual'){
       const fixos=new Set([...(modoGeracaoAtual==='mista'?fixados:[]),...(fixosPorIdx[idx]||[])]);
       const lider=i=>ehLiderancaDomingo(equipe[i]);
@@ -9349,6 +9394,8 @@ function gerarSetoresCore(){
       const cob=coberturaOperacional(esc,d);
       if(!cob.ok) avisos.push(`${formatarDataDomingo(d)}: cobertura funcional insuficiente — ${cob.faltas.join('; ')}.`);
     }
+    if(exigeLiderNoMes&&!ehBalanco&&!esc.some(i=>ehLiderancaDomingo(equipe[i])))
+      (comEdicao?pendencias:avisos).push(`${formatarDataDomingo(d)}: falta uma liderança neste domingo. Confira a disponibilidade, as escolhas confirmadas e as metas de cobertura.`);
     trabalhoDomingo[d]=esc;
     esc.forEach(i=>registrarDescansosDoDomingo(d,i));
     if(!ehBalanco&&!semComplemento&&!dividir&&esc.length<alvoDia && modo!=='funcao' && modoGeracaoAtual!=='manual'){   // V235: na escala à mão a quantidade já foi conferida antes (a do cartão); o alvo variável do motor não vale aqui
@@ -17636,7 +17683,15 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   }
   function posGeracao(){
     const ds=semLideranca();
-    if(!ds.length)return false;
+    if(!ds.length){fechar();return false;}
+    if(exigeLiderancaNoDomingoSetores()){
+      fechar();
+      const v=$('validacao'); if(!v||!ultimaEscala)return false;
+      const box=document.createElement('div');box.id='v280LiderAlt';
+      box.innerHTML=`<p>⚠️ <b>Falta liderança em ${ds.map(d=>esc(formatarDataDomingo(d))).join(', ')}.</b> Em setores com duas ou mais lideranças, escale pelo menos uma em cada domingo normal. Confira as folgas e a equipe confirmada.</p>`;
+      v.insertAdjacentElement('afterend',box);
+      return true;
+    }
     if(confirmado(ds)){ mostrarResultado(ds); return false; }
     return perguntar(ds);
   }

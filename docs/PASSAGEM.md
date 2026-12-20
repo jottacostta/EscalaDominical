@@ -1,6 +1,6 @@
 Warning: truncated output (original token count: 64125)
 
-**V420 (proposta):** `Escala_de_Setores_V420.html` distribui as sobras de vagas de domingo por cargo e turno no Misto, inclusive em meses de cinco domingos.
+**V420 (proposta):** `Escala_de_Setores_V420.html` distribui as sobras de vagas de domingo por cargo e turno no Misto, inclusive em meses de cinco domingos. Também prioriza uma liderança em cada domingo normal quando houver pelo menos duas no setor e sinaliza quando não houver ajuste válido.
 
 **V419 (proposta):** `Escala_de_Setores_V419.html` oculta AF e EP indisponíveis na tabela mensal do setor, preservando o cadastro e os índices da escala.
 
