@@ -3279,7 +3279,14 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     let viol3 = 0, viol2x2 = 0;
     ops.forEach(i => { const s = seqArr(i);
       for(let k = 2; k < s.length; k++){ if(s[k] && s[k-1] && s[k-2] && doms[k] !== bal && doms[k-1] !== bal && doms[k-2] !== bal) viol3++; }
-      if(ciclo[i] === 4){ for(let k = 2; k < s.length; k++){ if(s[k] && s[k-2] && doms[k] !== bal && doms[k-2] !== bal) viol2x2++; } }
+      if(ciclo[i] === 4){ for(let k = 2; k < s.length; k++){
+        if(!s[k]||!s[k-2]||doms[k]===bal||doms[k-2]===bal)continue;
+        // Apenas a exceção registrada pelo Automático para cobrir a liderança.
+        // A troca 1×1 não autoriza trabalhar o domingo anterior nem troca de operacional.
+        const excecao=ultimaEscala?.excecoesLideranca1x1?.[doms[k]]===i&&ehLiderancaDomingo(equipe[i])
+          &&!s[k-1]&&(trabalhoDomingo[doms[k]]||[]).filter(j=>ehLiderancaDomingo(equipe[j])).length===1;
+        if(!excecao)viol2x2++;
+      } }
     });
     const covOps = doms.filter(d => d !== bal).map(d => (trabalhoDomingo[d] || []).filter(i => opSet.has(Number(i))).length);
     const n4 = ops.filter(i => ciclo[i] === 4).length, n3 = ops.length - n4;

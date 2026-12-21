@@ -119,9 +119,10 @@ test('V420 Automático cobre os domingos alternando líderes em 1×1 quando o 2�
    historicoManual=i=>({penultimo:i<2,ultimo:false});
    historicoTrabalhou=(i,j)=>i<2&&j===0;
    window.gerarSetoresCore();
-   return {esc:Object.values(trabalhoDomingo),msg:$('validacao').textContent};
+   return {esc:Object.values(trabalhoDomingo),excecoes:ultimaEscala.excecoesLideranca1x1,msg:$('validacao').textContent};
   });
-  assert.deepEqual(r.esc.map(ids=>ids.filter(i=>i<2)),[[0],[1],[0],[1]]);
+  assert.deepEqual(r.esc.map(ids=>ids.filter(i=>i<2)),[[0],[1],[1],[0]]);
+  assert.deepEqual(r.excecoes,{'7':0});
   assert.ok(r.esc.every(ids=>ids.length===3));
   assert.match(r.msg,/liderança em rodízio 1×1/);
   assert.match(r.msg,/Folgas do 5×2 conferidas/);

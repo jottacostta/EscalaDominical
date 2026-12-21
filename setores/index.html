@@ -8835,7 +8835,7 @@ function gerarSetoresCore(){
   if(modoGeracaoAtual!=='manual') aplicarHistoricoAutomatico();
   const mes=+$('mes').value,ano=+$('ano').value,doms=domingosDoMes(ano,mes),bal=balancoDoMes(ano,mes);
   sincronizarFlagBalancoAutomatico(true);
-  trabalhoDomingo={};descansosDomingo={};horariosGeradosDomingo={};if(modoGeracaoAtual!=='manual')antecipacoesFolgaManual={};let avisos=[];const observacoes=[];
+  trabalhoDomingo={};descansosDomingo={};horariosGeradosDomingo={};if(modoGeracaoAtual!=='manual')antecipacoesFolgaManual={};let avisos=[];const observacoes=[],excecoesLideranca1x1={};
   const elegiveis=()=>equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
   const ativos=elegiveis();
   const ativosOperacionais=ativos;
@@ -9333,14 +9333,19 @@ function gerarSetoresCore(){
       if(modoGeracaoAtual==='motor'&&!esc.some(ehLider)){
         // Se o ciclo normal descobriu este domingo, tente liderança 1×1: só quem
         // folgou no domingo anterior, sem relaxar férias, folgas ou âncoras.
-        const alternadas=elegiveis.filter(i=>!estadoAnterior(i,idx)[1]&&podeCota(i));
-        esc=completarLiderancaDomingo(esc,alternadas,opcoesLider);
-        // Em metas não explícitas, prefira reforçar a equipe a retirar a única
-        // pessoa de um cargo/turno ou abrir um domingo sem liderança.
-        const reforco=alternadas[0]??candidatas.find(podeCota);
-        if(modo!=='funcao'&&!esc.some(ehLider)&&reforco!==undefined)esc=[...esc,reforco];
-        if(esc.some(i=>ehLider(i)&&!candidatas.includes(i)))
-          observacoes.push(formatarDataDomingo(d)+': liderança em rodízio 1×1 para manter cobertura.');
+        // Esgote a cobertura no ciclo regular antes de autorizar o 1×1.
+        const reforcoRegular=modo!=='funcao'?candidatas.find(podeCota):undefined;
+        if(reforcoRegular!==undefined)esc=[...esc,reforcoRegular];
+        else{
+          const alternadas=elegiveis.filter(i=>!estadoAnterior(i,idx)[1]&&podeCota(i));
+          esc=completarLiderancaDomingo(esc,alternadas,opcoesLider);
+          if(modo!=='funcao'&&!esc.some(ehLider)&&alternadas.length)esc=[...esc,alternadas[0]];
+          const excecao=esc.find(i=>ehLider(i)&&!candidatas.includes(i));
+          if(excecao!==undefined){
+            excecoesLideranca1x1[d]=excecao;
+            observacoes.push(formatarDataDomingo(d)+': liderança em rodízio 1×1 para manter cobertura.');
+          }
+        }
       }
     }
     if(!ehBalanco&&!semComplemento&&!prevOp&&modoGeracaoAtual!=='manual'){
@@ -9351,9 +9356,8 @@ function gerarSetoresCore(){
         &&!window.estaDeFeriasNaData?.(i,new Date(ano,mes,d))&&candidatoPodeDomingo5x2(i,d)
         &&!violaAncoraBalanco(i,idx)&&candidatoRespeitaDescanso(i,d)
         &&descansosDoCandidato(i,d).every(dt=>candidatoPodeReceberDSRPorTurno(i,dt))
-        &&(cicloDe(i)!==4||!estadoAnterior(i,idx)[0]||(modoGeracaoAtual==='motor'&&exigeLiderNoMes)))
-        .sort((a,b)=>Number(cicloDe(a)===4&&estadoAnterior(a,idx)[0])-Number(cicloDe(b)===4&&estadoAnterior(b,idx)[0])||
-          domingosDeFolga(b,idx)-domingosDeFolga(a,idx)||a-b);
+        &&(cicloDe(i)!==4||!estadoAnterior(i,idx)[0]))
+        .sort((a,b)=>domingosDeFolga(b,idx)-domingosDeFolga(a,idx)||a-b);
       for(let pos=0;pos<esc.length;pos++){
         const i=esc[pos];
         if(!lider(i)||!antes(i)||fixos.has(i))continue;
@@ -9530,7 +9534,7 @@ function gerarSetoresCore(){
     trabalhoFeriado:JSON.parse(JSON.stringify(trabalhoFeriado||{})),
     folgasCompensatorias:JSON.parse(JSON.stringify(folgasCompensatorias||{}))
   };
-  ultimaEscala={metaIncluiLideranca:true,alvosPorDomingo:{...alvosPorDomingo},mes,ano,bal,doms,setor:($('setorSelecionado')?.value||'')};   // V184: a escala pertence a UM setor
+  ultimaEscala={metaIncluiLideranca:true,alvosPorDomingo:{...alvosPorDomingo},excecoesLideranca1x1,mes,ano,bal,doms,setor:($('setorSelecionado')?.value||'')};   // V184: a escala pertence a UM setor
   if(modo==='funcao' && !window.__simulandoProximoMes) doms.forEach(d=>{ sugestaoAnteriorFuncao[isoDomingo(ano,mes,d)]=(trabalhoDomingo[d]||[]).map(i=>equipe[i]?.matricula).filter(Boolean); });
   // V127: previsão do 1º domingo do mês seguinte (apenas na geração real).
   if(!window.__simulandoProximoMes && modoGeracaoAtual!=='manual'){
