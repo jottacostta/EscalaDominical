@@ -18525,7 +18525,7 @@ function domingosQuantidadeForaDoSugerido(){
     const essencial=cargoEssencialFolga(f);
     const faixaEssencial=grupo||(ehIntermediario(f)?'INTERMEDIÁRIO':'');
     if(SETORES&&essencial&&faixaEssencial){
-      const setor=normalizarPosto(f.setor||$('setorSelecionado')?.value);
+      const setor=normalizarPosto(f.setor||document.getElementById('setorSelecionado')?.value);
       postos.push(['@essencial|'+setor+'|'+essencial+'|'+faixaEssencial,essencial+' · '+faixaEssencial.toLowerCase(),false,true]);
     }
     postosCache.set(f,postos);return postos;
@@ -18540,8 +18540,8 @@ function domingosQuantidadeForaDoSugerido(){
     ['sub','fe','subencarregado e balconista do fechamento']
   ];
   function papelFolgaHortifruti(f){
-    if(!SETORES||!f||!/^(flv\b|horti[ -]?fruti|frutas,? legumes)/.test(normalizarPosto(f.setor||$('setorSelecionado')?.value)))return '';
-    const lider=classificacaoLideranca(f);
+    if(!SETORES||!f||!/^(flv\b|horti[ -]?fruti|frutas,? legumes)/.test(normalizarPosto(f.setor||document.getElementById('setorSelecionado')?.value)))return '';
+    const lider=typeof classificacaoLideranca==='function'?classificacaoLideranca(f):'';
     if(lider==='enc'||lider==='sub')return lider;
     if(!/^balconista\b/.test(normalizarPosto(f.cargo)))return '';
     const t=turnoDaFolga(f);
