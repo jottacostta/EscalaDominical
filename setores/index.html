@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V420</title>
+<title>Escala de Setores — V421</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V421 [ChatGPT] — SELEÇÃO DE DOMINGO: adiciona filtro e identificação de intermediários, inclusive no balanço.
 V420 [ChatGPT] — DOMINGOS: distribui as sobras de vaga no Misto e protege a cobertura de liderança quando há duas ou mais lideranças aptas.
 V419 [ChatGPT] — TABELA MENSAL: não exibe AF e EP no setor em que estão indisponíveis.
 V418 [ChatGPT] — JORNADA NA VIRADA E BALANÇO: não conta dias sem histórico como trabalho; DSR da liderança não cai na segunda após balanço.
@@ -2699,6 +2700,7 @@ html[data-runtime="desktop"] #selecaoDomingosManual .dom-funcs,html[data-runtime
 .v222-t{display:inline-block;margin:3px 0 0;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;line-height:1.5}
 .v222-t.ab{background:#FFF4CC;color:#7A5A00}
 .v222-t.fe{background:#E5ECFB;color:#1E3A8A}
+.v222-t.in{background:#E0F5EA;color:#125A3A}
 .v222-t.sem{background:var(--surface-3,#EDF1F7);color:var(--muted)}
 .v222-oculto{display:none!important}
 /* menu ⋮: nunca passa da altura da tela; rola por dentro quando tem muitas opções */
@@ -3258,7 +3260,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V420 · Equilíbrio dos domingos</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V421 · Filtro de intermediários</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -9906,7 +9908,7 @@ function renderSelecaoDomingosGeracao(){
         <span class="dom-func-main">
           <b>${htmlEsc(f.nome)}</b>
           ${emFerias?'<span class="dom-ferias-status">FÉRIAS</span>':''}
-          <small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)}${f.subsetor?` • ${htmlEsc(f.subsetor)}`:''}${emFerias?'':foraDom(f)?' • '+(String(f.situacao||'A').toUpperCase()!=='A'?'AFASTADO(A)'+(f.situacaoDetalhe?' — '+htmlEsc(String(f.situacaoDetalhe).toUpperCase()):''):Number(f.folgaFixa)===0?'FOLGA FIXA NO DOMINGO':'NÃO APTO'):(ehLiderancaDomingo(f)?' • ⭐ LIDERANÇA':'')} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}</small>
+          <small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)}${f.subsetor?` • ${htmlEsc(f.subsetor)}`:''}${emFerias?'':foraDom(f)?' • '+(String(f.situacao||'A').toUpperCase()!=='A'?'AFASTADO(A)'+(f.situacaoDetalhe?' — '+htmlEsc(String(f.situacaoDetalhe).toUpperCase()):''):Number(f.folgaFixa)===0?'FOLGA FIXA NO DOMINGO':'NÃO APTO'):(ehLiderancaDomingo(f)?' • ⭐ LIDERANÇA':'')} • ${htmlEsc(ehIntermediario(f)?'INTERMEDIÁRIO':String(f.turno||'SEM TURNO').toUpperCase())}</small>
           ${(modo==='manual' || ehBalanco) && checked ? `<div class="dom-hour"><span>⏰</span><select class="func-dom-hour" data-dom-hour-func="${d}" data-func="${i}">${opcoesHorarioManual(horarioManualSelecionado(d,i),d)}</select></div>${ehBalanco?'':`<div class="dom-hour"><span>🛌</span><small style="font-weight:700">Folga posterior:</small><select class="func-folga-pos" data-dom-folga="${d}" data-func="${i}">${opcoesAntecipacaoPosterior(i,d)}</select></div>`}` : ''}
         </span>
       </label>`;
@@ -14261,7 +14263,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   let porCard={}; try{ porCard=JSON.parse(localStorage.getItem(CHC)||'{}')||{}; }catch(e){}
   const chaveCard=d=>`${$id('setorSelecionado')?.value||''}|${$id('ano')?.value}-${$id('mes')?.value}-${d}`;
   const cfgDe=d=>({...cfg,...(porCard[chaveCard(d)]||{})});
-  const turnoDe=f=>{ const t=String(f?.turno||'').toUpperCase(); return t.startsWith('ABERT')?'ab':t.startsWith('FECH')?'fe':''; };
+  const turnoDe=f=>{ if(ehIntermediario(f)) return 'in'; const t=String(f?.turno||'').trim().toUpperCase(); return t.startsWith('ABERT')?'ab':t.startsWith('FECH')?'fe':''; };
   const semAc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'');
   const admIso=s=>{ s=String(s||''); let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; m=s.match(/^\d{4}-\d{2}-\d{2}/); return m?m[0]:''; };
   let aplicando=false, agendado=0;
@@ -14270,7 +14272,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const lista=card.querySelector('.dom-funcs'); if(!lista) return null;
     div=document.createElement('div'); div.className='v222-ctrl v223-card'; div.dataset.dom=d;
     div.innerHTML=`<label>Ordenar <select data-v222="ordem"><option value="az">Nome: A → Z</option><option value="za">Nome: Z → A</option><option value="antigos">Admissão: mais antigos</option><option value="novos">Admissão: mais novos</option></select></label>`
-      +`<label>Turno <select data-v222="turno"><option value="todos">Todos</option><option value="ab">🌅 Só abertura</option><option value="fe">🌙 Só fechamento</option></select></label>`
+      +`<label>Turno <select data-v222="turno"><option value="todos">Todos</option><option value="ab">🌅 Só abertura</option><option value="in">☀️ Só intermediários</option><option value="fe">🌙 Só fechamento</option></select></label>`
       +`<label>Função <select data-v222="funcao"><option value="todas">Todas</option></select></label>`;   // V226
     div.addEventListener('change',e=>{ const s=e.target.closest('select[data-v222]'); if(!s) return; const k=chaveCard(d);
       porCard[k]={...(porCard[k]||{}),[s.dataset.v222]:s.value};   // cada domingo tem o seu filtro
@@ -14313,7 +14315,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
           const t=turnoDe(f); const oculto=(c.turno!=='todos'&&t!==c.turno)||(c.funcao!=='todas'&&fn!==c.funcao); row.classList.toggle('v222-oculto',oculto);
           const x=cont.get(fn)||[0,0,0]; x[2]++; if(ch.checked) x[1]++; if(!oculto&&(!soEsc||ch.checked)) x[0]++; cont.set(fn,x);
           const main=row.querySelector('.dom-func-main'); if(!main) return;
-          let tag=main.querySelector(':scope > .v222-t'); const cls='v222-t '+(t||'sem'), txt=t==='ab'?'🌅 Abertura':t==='fe'?'🌙 Fechamento':'Sem turno';
+          let tag=main.querySelector(':scope > .v222-t'); const cls='v222-t '+(t||'sem'), txt=t==='ab'?'🌅 Abertura':t==='in'?'☀️ Intermediário':t==='fe'?'🌙 Fechamento':'Sem turno';
           if(!tag){ tag=document.createElement('span'); main.querySelector(':scope > b')?.after(tag); }
           if(tag.className!==cls) tag.className=cls; if(tag.textContent!==txt) tag.textContent=txt;
         });

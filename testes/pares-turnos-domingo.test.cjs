@@ -222,3 +222,40 @@ test('V420: equipe pequena do Hortifruti separa as folgas dos líderes e balconi
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
+
+test('V421 filtra intermediários no domingo comum e no balanço sem desmarcar pessoas',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(); await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(html).href);
+  await p.evaluate(()=>{
+   $('mes').value='0'; $('ano').value='2027'; $('modoGeracao').value='mista';
+   datasBalanco=[{a:2027,m:0,d:24}];
+   equipe=[['ABERTURA','06:00-14:20'],['ABERTURA','10:00-18:20'],['FECHAMENTO','14:00-22:20'],['INTERMEDIARIO','11:00-19:20']]
+    .map(([turno,horario],i)=>({nome:'Pessoa teste '+i,matricula:'9900'+i,turno,horario,cargo:'Balconista',setor:'Padaria',situacao:'A',folgaFixa:2,folgaPendente:false}));
+   selecaoManualDomingo={3:[0,1],24:[0,2,3]};
+   renderSelecaoDomingosGeracao();
+  });
+  await p.waitForFunction(()=>document.querySelector('#selecaoDomingosMista [data-geracao-dom="3"] select[data-v222="turno"] option[value="in"]'));
+  const r=await p.evaluate(()=>{
+   const card=(area,d)=>document.querySelector('#'+area+' [data-geracao-dom="'+d+'"]');
+   const misto=card('selecaoDomingosMista',3), bal=card('selecaoDomingosManual',24);
+   const set=(c,v)=>{const el=c.querySelector('select[data-v222="turno"]');el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));};
+   const get=(c)=>[...c.querySelectorAll('.dom-funcs .dom-func:not(.v222-oculto) input[data-func]')].map(x=>+x.dataset.func);
+   set(misto,'in'); set(bal,'in');
+   const filtrados=[get(misto),get(bal)];
+   const rotulos=[...bal.querySelectorAll('.v222-t.in')].map(x=>x.textContent);
+   const nomeBal=bal.querySelector('h3').textContent;
+   set(misto,'ab'); const abertura=get(misto);
+   set(bal,'fe'); const fechamento=get(bal);
+   set(misto,'todos');set(bal,'todos');
+   return {filtrados,rotulos,nomeBal,abertura,fechamento,todos:[get(misto),get(bal)],marcados:selecaoManualDomingo};
+  });
+  assert.match(r.nomeBal,/Domingo de balanço/);
+  assert.deepEqual(r.filtrados,[[1,3],[1,3]]);
+  assert.deepEqual(r.rotulos,['☀️ Intermediário','☀️ Intermediário']);
+  assert.deepEqual(r.abertura,[0]); assert.deepEqual(r.fechamento,[2]);
+  assert.deepEqual(r.todos,[[0,1,2,3],[0,1,2,3]]);
+  assert.deepEqual(r.marcados,{3:[0,1],24:[0,2,3]});
+ }finally{await b.close();}
+});
