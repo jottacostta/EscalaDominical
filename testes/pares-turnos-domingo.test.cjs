@@ -128,3 +128,66 @@ test('V420 Automático cobre os domingos alternando líderes em 1×1 quando o 2�
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
+
+test('V420: folgas 5×2 preservam cargo essencial no turno e sinalizam conflito entre folgas fixas',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();const erros=[];p.on('pageerror',e=>erros.push(e.message));
+  await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='1';$('ano').value='2027';
+   const grupos=[
+    ['Padaria','Padeiro','ABERTURA','06:00-14:20','08:00-16:20'],
+    ['Padaria','Padeiro','FECHAMENTO','13:40-22:00','14:00-22:20'],
+    ['Padaria','Confeiteiro','ABERTURA','06:00-14:20','08:00-16:20'],
+    ['Açougue','Açougueiro','FECHAMENTO','13:40-22:00','14:00-22:20'],
+    ['Laticínios','Balconista','ABERTURA','06:00-14:20','08:00-16:20']
+   ];
+   equipe=grupos.flatMap(([setor,cargo,turno,a,b],j)=>[a,b].map((horario,k)=>({
+    nome:'Pessoa fictícia '+j+'-'+k,matricula:'989'+j+k,cargo:cargo+(k?' II':' I'),
+    turno,horario,setor,situacao:'A',folgaPendente:false
+   })));
+   trabalhoDomingo={7:[],14:[],21:[],28:[]};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   const plano=window.motor5x2.construir();
+   const cobertura=Object.entries(plano.equilibrioTurnos).filter(([k])=>k.startsWith('2027-02')&&k>='2027-02-15');
+   const postos=cobertura.flatMap(([data,d])=>Object.values(d.postos).filter(x=>x.essencial&&x.total>0).map(x=>({data,...x})));
+   equipe[2].folgaFixa=2;equipe[3].folgaFixa=2;
+   const conflito=window.motor5x2.construir();
+   return {ok:plano.auditoria.ok,postos,avisos:conflito.auditoria.avisos,fixas:[2,3].map(i=>conflito.pessoas[i].folgas.includes('2027-02-16'))};
+  });
+  assert.equal(r.ok,true);
+  assert.equal(new Set(r.postos.map(x=>x.rotulo)).size,5);
+  assert.ok(r.postos.every(x=>x.folgas<x.total),JSON.stringify(r.postos.filter(x=>x.folgas>=x.total)));
+  assert.deepEqual(r.fixas,[true,true]);
+  assert.ok(r.avisos.some(s=>/2027-02-16.*ninguém de Padeiro · fechamento/.test(s)));
+  assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});
+
+test('V420: às 10h é intermediário e cobre um lado sem trocar os turnos fixos',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();const erros=[];p.on('pageerror',e=>erros.push(e.message));
+  await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='1';$('ano').value='2027';$('modoGeracao').value='motor';
+   equipe=['06:00','10:00','14:00'].map((horario,i)=>({
+    nome:'Pessoa fictícia '+i,matricula:'988'+i,cargo:'Padeiro',situacao:'A',
+    turno:i===2?'FECHAMENTO':'ABERTURA',horario
+   }));
+   atribuirHorariosAutomaticosDomingo(7,[0,1]);
+   atribuirHorariosAutomaticosDomingo(14,[1,2]);
+   atribuirHorariosAutomaticosDomingo(21,[2]);
+   return {flex:ehIntermediario(equipe[1]),editor:editorTurno(equipe[1].turno,equipe[1].horario),
+    abertura:Object.values(horariosGeradosDomingo[7]).map(faixaHorarioDomingo),
+    fechamento:Object.values(horariosGeradosDomingo[14]).map(faixaHorarioDomingo),
+    soFechamento:faixaHorarioDomingo(horariosGeradosDomingo[21][2])};
+  });
+  assert.equal(r.flex,true);
+  assert.match(r.editor,/value="INTERMEDIARIO" selected/);
+  assert.deepEqual(r.abertura,['ABERTURA','FECHAMENTO']);
+  assert.deepEqual(r.fechamento,['ABERTURA','FECHAMENTO']);
+  assert.equal(r.soFechamento,'FECHAMENTO');
+  assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});
