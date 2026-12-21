@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V421</title>
+<title>Escala de Setores — V422</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V422 [ChatGPT] — FOLGAS: prioriza a cobertura de sexta e sábado na geração e na otimização.
 V421 [ChatGPT] — SELEÇÃO DE DOMINGO: adiciona filtro e identificação de intermediários, inclusive no balanço.
 V420 [ChatGPT] — DOMINGOS: distribui as sobras de vaga no Misto e protege a cobertura de liderança quando há duas ou mais lideranças aptas.
 V419 [ChatGPT] — TABELA MENSAL: não exibe AF e EP no setor em que estão indisponíveis.
@@ -3260,7 +3261,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V421 · Filtro de intermediários</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V422 · Cobertura de sexta e sábado</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -18633,6 +18634,12 @@ function domingosQuantidadeForaDoSugerido(){
     }
     return carga;
   }
+  // Dias de pico admitem folgas quando necessárias. O custo cresce com a
+  // concentração e nunca substitui descanso, cobertura essencial ou folga fixa.
+  function custoPicoFolgas(dt,n){
+    const dia=dt.getDay();
+    return SETORES&&(dia===5||dia===6)?200*n*n+260*n:0;
+  }
   function impactoFolga(i,dt,carga){
     const t=turnoDaFolga(equipeAtual()[i]),dia=carga[dataKey(dt)];
     // No feriado de folga, a pessoa já está fora da operação: contar DSR não tira outra pessoa.
@@ -18647,7 +18654,7 @@ function domingosQuantidadeForaDoSugerido(){
     return {semCobertura:(conhecido&&dia.total[t]>0&&disponiveis<=1?1:0)+(risco>=2?1:0)+posto.vazios,
       essenciais:posto.essenciais,concentracao:posto.concentracao,pressao:posto.pressao,
       desequilibrio:conhecido&&dia.total[t]>0&&dia.total[contra]>0?Math.max(0,Math.max(0,Math.abs(f[t]+1-f[contra])-1)-Math.max(0,Math.abs(f[t]-f[contra])-1)):0,
-      penalidade:maisCarregado*510+diferenca*275+(conhecido&&dia.total[t]>0?180*(f[t]+1)/dia.total[t]:0)+risco*2500};
+      penalidade:maisCarregado*510+custoPicoFolgas(dt,maisCarregado+1)-custoPicoFolgas(dt,maisCarregado)+diferenca*275+(conhecido&&dia.total[t]>0?180*(f[t]+1)/dia.total[t]:0)+risco*2500};
   }
   function pontuar(i,dt,carga,pessoaDesignadas){
     const dia=dt.getDay(),preferencia=dia>=1&&dia<=4?100:dia===5?45:10;
@@ -18740,13 +18747,13 @@ function domingosQuantidadeForaDoSugerido(){
   // Segunda passada: corrige concentração criada pelo planejamento pessoa a pessoa.
   // Só move uma folga automática se a semana e a fronteira continuarem válidas.
   function redistribuirTurnos(pessoas,semanas,designadas,carga,travadas={}){
-    const peso=d=>{
+    const peso=(d,dt)=>{
       const f=d.folgas,t=d.total,n=f.ABERTURA+f.FECHAMENTO+f.OUTROS;
       const vazios=['ABERTURA','FECHAMENTO'].filter(k=>t[k]>0&&f[k]>=t[k]).length;
       const l=d.lideres,turnos=['ABERTURA','FECHAMENTO'];
       const setorSemLider=l&&Object.keys(l.total).some(k=>l.total[k]>0)&&Object.keys(l.total).every(k=>l.total[k]===l.folgas[k]);
       const turnosSemLider=l?turnos.filter(k=>l.total[k]>0&&l.folgas[k]===l.total[k]).length:0;
-      return vazios*1e6 + n*n*160 + (f.ABERTURA-f.FECHAMENTO)**2*120+(setorSemLider?20000:0)+turnosSemLider*2500;
+      return vazios*1e6 + n*n*160 + custoPicoFolgas(dt,n) + (f.ABERTURA-f.FECHAMENTO)**2*120+(setorSemLider?20000:0)+turnosSemLider*2500;
     };
     const forte=dt=>cfg.folgaMoavi&&vendaForte(dt)?1000:0;
     const pares=ds=>ds.slice().sort().reduce((n,k,j,s)=>n+(j>0&&vizinha(dataDe(k),dataDe(s[j-1]))?1:0),0);
@@ -18785,9 +18792,9 @@ function domingosQuantidadeForaDoSugerido(){
               const riscoA=riscoPostos(dadosA,f,-1),riscoB=riscoPostos(dadosB,f);
               if(riscoB.essenciais>0)continue;
               const essenciais=-riscoA.essenciais,vazios=-riscoA.vazios-riscoB.vazios,concentracao=-riscoA.concentracao-riscoB.concentracao,pressao=-riscoA.pressao-riscoB.pressao;
-              const antes=peso(dadosA)+peso(dadosB)+forte(a);
+              const antes=peso(dadosA,a)+peso(dadosB,b)+forte(a);
               mexerCarga(dadosA,f,-1); mexerCarga(dadosB,f,1);
-              const depois=peso(dadosA)+peso(dadosB)+forte(b),delta=antes-depois;
+              const depois=peso(dadosA,a)+peso(dadosB,b)+forte(b),delta=antes-depois;
               const esvaziouTurno=['ABERTURA','FECHAMENTO'].some(t=>dadosB.total[t]>0&&dadosB.folgas[t]===dadosB.total[t]&&turnoDaFolga(f)===t);
               mexerCarga(dadosA,f,1); mexerCarga(dadosB,f,-1);
               if(esvaziouTurno)continue;
@@ -19450,7 +19457,7 @@ function domingosQuantidadeForaDoSugerido(){
       const vazios=['ABERTURA','FECHAMENTO'].filter(x=>t[x]>0&&f[x]>=t[x]).length+Object.values(d.postos||{}).filter(x=>x.total>0&&x.folgas>=x.total).length;
       const horarios=Object.values(d.postos||{}).reduce((n,x)=>n+(x.faixa?excessoHorario(x):0),0);
       const essenciais=Object.values(d.postos||{}).filter(x=>x.essencial&&x.total>0&&x.folgas>=x.total).length+conflitosFolgaHortifruti(d).length;
-      return [acc[0]+essenciais,acc[1]+vazios,acc[2]+horarios,acc[3]+folgas*folgas,acc[4]+Math.abs(f.ABERTURA-f.FECHAMENTO)];
+      return [acc[0]+essenciais,acc[1]+vazios,acc[2]+horarios,acc[3]+160*folgas*folgas+custoPicoFolgas(dt,folgas),acc[4]+Math.abs(f.ABERTURA-f.FECHAMENTO)];
     },[0,0,0,0,0]);
     const melhorQue=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false;};
     let melhor=atual, nota=custo(atual);

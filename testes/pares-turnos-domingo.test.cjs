@@ -259,3 +259,28 @@ test('V421 filtra intermediários no domingo comum e no balanço sem desmarcar p
   assert.deepEqual(r.marcados,{3:[0,1],24:[0,2,3]});
  }finally{await b.close();}
 });
+
+test('V422 deixa menos folgas por dia na sexta e no sábado, mantendo fixas e o 5×2',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(); await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='2'; $('ano').value='2027'; $('modoGeracao').value='motor';
+   equipe=Array.from({length:24},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'991'+i,cargo:'Operador',
+    turno:i%2?'FECHAMENTO':'ABERTURA',horario:i%2?'14:00-22:20':'06:00-14:20',
+    setor:'Frente de Loja',situacao:'A',folgaFixa:i===0?5:i===1?6:null,folgaPendente:i>1}));
+   trabalhoDomingo=Object.fromEntries([7,14,21,28].map((d,j)=>[d,equipe.map((_,i)=>i).filter(i=>i%4<2=== (j%2===0))]));
+   trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   const plano=window.motor5x2.construir();
+   const semana=['08','09','10','11','12','13'].map(d=>'2027-03-'+d);
+   const abertas=semana.map(k=>{const d=plano.equilibrioTurnos[k];return {n:Object.values(d.folgas).reduce((a,b)=>a+b,0),
+    turnos:['ABERTURA','FECHAMENTO'].every(t=>d.folgas[t]<d.total[t])};});
+   return {auditoria:plano.auditoria,abertas,fixas:[plano.pessoas[0].folgas.includes('2027-03-12'),plano.pessoas[1].folgas.includes('2027-03-13')]};
+  });
+  assert.equal(r.auditoria.ok,true,JSON.stringify(r.auditoria.erros));
+  assert.deepEqual(r.fixas,[true,true]);
+  assert.ok(r.abertas.every(d=>d.turnos));
+  const [a,b1,c,d,sex,sab]=r.abertas.map(d=>d.n);
+  assert.ok(a+b1+c+d>2*(sex+sab),JSON.stringify(r.abertas));
+ }finally{await b.close();}
+});
