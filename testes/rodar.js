@@ -2955,14 +2955,30 @@ async function testarTabelaFeriadoClicavel(browser, app, nome){   // V342: feria
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => /pronta|validada|revis|⚠️/i.test(document.getElementById('validacao')?.innerText || ''))) break; }
   await p.waitForTimeout(800);
   await p.evaluate(() => { window.__v247PreviaSempre = true; try{ renderPreviaFolgasFeriado(true); }catch(e){} }); await p.waitForTimeout(400);
-  ok(await p.evaluate(() => document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]').length > 0), nome + ': a tabela de prévia tem feriados clicáveis');
+  ok(await p.evaluate(() => document.querySelectorAll('#previaTabelaFolgas [data-pv-fer]').length > 0), nome + ': a tabela de prévia tem feriados clicáveis');
   // colocar no feriado
-  const add = await p.evaluate(() => { const td = [...document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]')].find(t => t.textContent.includes('FOLGA')); if(!td) return null; const d = +td.dataset.pvFer, i = +td.dataset.pvFunc; const antes = (trabalhoFeriado[d] || []).includes(i); td.click(); return { d, i, antes, depois: (trabalhoFeriado[d] || []).includes(i) }; });
-  ok(add && add.antes === false && add.depois === true, nome + ': tocar num feriado (FOLGA) coloca a pessoa para trabalhar' + (add ? ` (dia ${add.d})` : ''));
+  const add = await p.evaluate(() => {
+    const candidatos=[...document.querySelectorAll('#previaTabelaFolgas [data-pv-fer]')]
+      .filter(t=>t.textContent.includes('FOLGA')&&!feriadoFixaBloqueiaOFeriado(+t.dataset.pvFunc,new Date(+$('ano').value,+$('mes').value,+t.dataset.pvFer)))
+      .map(t=>({d:+t.dataset.pvFer,i:+t.dataset.pvFunc}));
+    for(const {d,i} of candidatos){
+      const td=document.querySelector(`#previaTabelaFolgas [data-pv-fer="${d}"][data-pv-func="${i}"]`);
+      if(!td)continue;
+      const antes=(trabalhoFeriado[d]||[]).includes(i);
+      td.click();
+      const dialog=document.getElementById('pvFerDialog');
+      document.getElementById('pvFerTrabalho')?.click();
+      const depois=(trabalhoFeriado[d]||[]).includes(i);
+      if(depois&&!antes)return {d,i,antes,depois};
+      if(dialog?.open)dialog.close();
+    }
+    return null;
+  });
+  ok(add && add.antes === false && add.depois === true, nome + ': escolher Trabalhar coloca a pessoa no feriado' + (add ? ` (dia ${add.d})` : ''));
   await p.waitForTimeout(300);
   // tirar do feriado (a mesma pessoa, agora TRAB)
-  const rem = await p.evaluate(a => { const td = [...document.querySelectorAll('#previaTabelaFolgas td[data-pv-fer]')].find(t => +t.dataset.pvFer === a.d && +t.dataset.pvFunc === a.i); if(!td) return null; td.click(); return { depois: (trabalhoFeriado[a.d] || []).includes(a.i) }; }, add);
-  ok(rem && rem.depois === false, nome + ': tocar de novo tira a pessoa do feriado');
+  const rem = await p.evaluate(a => { const td = [...document.querySelectorAll('#previaTabelaFolgas [data-pv-fer]')].find(t => +t.dataset.pvFer === a.d && +t.dataset.pvFunc === a.i); if(!td) return null; td.click(); document.getElementById('pvFerFolga')?.click(); return { depois: (trabalhoFeriado[a.d] || []).includes(a.i) }; }, add);
+  ok(rem && rem.depois === false, nome + ': escolher Folga de feriado tira a pessoa do trabalho no feriado');
   await p.waitForTimeout(300);
   // aceitar uma sugestão de folga de feriado (na V343 o toque abre uma janela; aceita no botão da janela)
   const ace = await p.evaluate(() => { const td = [...document.querySelectorAll('#previaTabelaFolgas td[data-pv-folgafer][data-pv-ace="0"]')][0]; if(!td) return null; const d = +td.dataset.pvFolgafer, i = +td.dataset.pvFunc, chave = d + '_' + i; td.click(); const btn = document.getElementById('v343Aceitar'); if(btn) btn.click(); return { d, i, depoisAce: !!(folgasCompensatorias || {})[chave] }; });
@@ -3263,7 +3279,14 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     let viol3 = 0, viol2x2 = 0;
     ops.forEach(i => { const s = seqArr(i);
       for(let k = 2; k < s.length; k++){ if(s[k] && s[k-1] && s[k-2] && doms[k] !== bal && doms[k-1] !== bal && doms[k-2] !== bal) viol3++; }
-      if(ciclo[i] === 4){ for(let k = 2; k < s.length; k++){ if(s[k] && s[k-2] && doms[k] !== bal && doms[k-2] !== bal) viol2x2++; } }
+      if(ciclo[i] === 4){ for(let k = 2; k < s.length; k++){
+        if(!s[k]||!s[k-2]||doms[k]===bal||doms[k-2]===bal)continue;
+        // Apenas a exceção registrada pelo Automático para cobrir a liderança.
+        // A troca 1×1 não autoriza trabalhar o domingo anterior nem troca de operacional.
+        const excecao=ultimaEscala?.excecoesLideranca1x1?.[doms[k]]===i&&ehLiderancaDomingo(equipe[i])
+          &&!s[k-1]&&(trabalhoDomingo[doms[k]]||[]).filter(j=>ehLiderancaDomingo(equipe[j])).length===1;
+        if(!excecao)viol2x2++;
+      } }
     });
     const covOps = doms.filter(d => d !== bal).map(d => (trabalhoDomingo[d] || []).filter(i => opSet.has(Number(i))).length);
     const n4 = ops.filter(i => ciclo[i] === 4).length, n3 = ops.length - n4;
@@ -4265,6 +4288,15 @@ async function testarLiderTurno(browser, app){
       texto: document.getElementById('v280LiderAlt')?.innerText || document.getElementById('validacao')?.innerText || '',
       gerou: Object.values(trabalhoDomingo || {}).some(a => Array.isArray(a) && a.length)
     }));
+    if(versao>=420){
+      ok(aviso.dlg && /Falta liderança/i.test(aviso.texto) && /pelo menos uma/i.test(aviso.texto) && aviso.gerou,
+        'V420: falta de liderança é sinalizada sem bloquear a geração manual');
+      const regra=await p.evaluate(()=>({exige:exigeLiderancaNoDomingoSetores(),aceite:!!$('v280Sim'),
+        gravou:!!estadoFinalMes?.v280SemLideranca?.concordou,
+        semLider:window.v280Lideranca.semLideranca().length}));
+      ok(regra.exige && !regra.aceite && !regra.gravou && regra.semLider>0,
+        'V420: pendência de liderança não vira aceite nem é gravada como exceção');
+    }else{
     ok(aviso.dlg && /sem liderança/i.test(aviso.texto) && /não bloqueou/i.test(aviso.texto) && aviso.gerou,
       `V280: domingo sem liderança gera a escala e abre aviso sem bloquear o resultado (${aviso.dlg}; gerou: ${aviso.gerou})`);
     await p.click('#v280Nao',{timeout:4000}); await p.waitForTimeout(300);
@@ -4280,14 +4312,25 @@ async function testarLiderTurno(browser, app){
     }));
     ok(aceito.gerou && aceito.ok && aceito.dias.length > 0,
       `V280: “Sim, concordo” gera a escala e registra a decisão no resultado (${aceito.dias.length} domingo(s))`);
+    }
     ok(!erros.length, 'sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : '')); }
   // V281: o Gabriel explica a mesma regra da tela, sem deixar a resposta escondida no cartão.
   { const { p, erros } = await abrir('Frente de Loja', 'setores_frente_de_loja_50.txt');
     const g = await p.evaluate(() => { const t = h => String(h).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       const qs = ['Como funciona a liderança no domingo?', 'A liderança é obrigatória?', 'O que acontece se faltar liderança?'];
       return qs.map(q => t(window.v265Chat.responder(q))); });
+    if(versao>=420){
+      ok(g.every(x=>/duas ou mais lideranças/i.test(x)&&/pelo menos uma por domingo normal/i.test(x)&&/passo Domingos/i.test(x)),
+        'V420: Gabriel explica quando a liderança é exigida e onde corrigir');
+      const abaixo=await p.evaluate(()=>{
+        let n=0;equipe.forEach(f=>{if(ehLiderancaDomingo(f)&&++n>1)f.situacao='AF';});
+        return window.v265Chat.responder('A liderança é obrigatória?');
+      });
+      ok(/opcional/.test(abaixo)&&/Sim, concordo/.test(abaixo),'V420: com menos de duas lideranças, o fluxo opcional continua');
+    }else{
     ok(g.every(x => /opcional/.test(x) && /pode ser gerada/.test(x) && /aviso amarelo/.test(x)), 'V281: Gabriel explica que liderança é opcional, a escala gera mesmo sem ela e o aviso aparece depois');
     ok(g.every(x => /Sim, concordo/.test(x) && /Voltar e escolher liderança/.test(x) && (versao>=402?/passo Domingos e a seleção da equipe/.test(x):/passo 3/.test(x))), 'V281: Gabriel explica os dois botões e onde escolher a liderança');
+    }
     ok(!erros.length, 'sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : '')); }
   if(versao>=402){
     const {p,erros}=await abrir('CPD','setores_cpd_6.txt');

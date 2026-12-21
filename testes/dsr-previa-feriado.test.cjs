@@ -32,19 +32,29 @@ test('Setores: o DSR na prévia de feriados pode ser transferido na mesma semana
    return {de,aplicado,auditoria:motor5x2.estado().auditoria,folgas:semana.folgas,dom:JSON.stringify(trabalhoDomingo),fer:JSON.stringify(trabalhoFeriado),outros:JSON.stringify(Object.values(plano.pessoas).slice(1))};
   });
   assert.equal(antes.aplicado,true,JSON.stringify(antes.auditoria));
-  const botao=p.locator('button[data-pv-dsr="'+antes.de+'"][data-pv-func="0"]');
+  const botao=p.locator('button[data-pv-fer="'+Number(antes.de.slice(-2))+'"][data-pv-func="0"]');
   assert.equal(await botao.innerText(),'DSR');
   await botao.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));
   await botao.press("Enter");
+  const escolhas=p.locator('#pvFerDialog');
+  assert.equal(await escolhas.isVisible(),true);
+  for(const nome of ['Folga de feriado','DSR','Trabalhar'])
+    assert.equal(await escolhas.getByRole('button',{name:nome,exact:true}).isVisible(),true);
+  await escolhas.getByRole('button',{name:'Cancelar',exact:true}).tap();
+  assert.equal(await escolhas.isVisible(),false);
+  assert.equal(await botao.innerText(),'DSR');
+  await botao.press("Enter");
+  await escolhas.getByRole('button',{name:'Escolher outro dia para o DSR'}).tap();
   assert.equal(await p.locator('#pvDsrDialog').isVisible(),true);
   const dias=await p.locator('#pvDsrDestino option').evaluateAll(os=>os.map(o=>o.value).filter(Boolean));
   assert.ok(dias.length>0,'deve haver dia de destino com cobertura');
   assert.ok(dias.every(k=>k>='2027-01-04'&&k<='2027-01-09'&&!antes.folgas.includes(k)));
-  await p.getByRole('button',{name:'Cancelar',exact:true}).tap();
+  await p.locator('#pvDsrDialog').getByRole('button',{name:'Cancelar',exact:true}).tap();
   assert.equal(await p.locator('#pvDsrDialog').isVisible(),false);
   assert.equal(await botao.count(),1);
   await botao.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));
   await botao.press("Enter");
+  await escolhas.getByRole('button',{name:'Escolher outro dia para o DSR'}).tap();
   await p.locator('#pvDsrDestino').selectOption(dias[0]);
   await p.getByRole('button',{name:'Confirmar troca'}).tap();
   const depois=await p.evaluate(({de,para})=>{
@@ -67,6 +77,19 @@ test('Setores: o DSR na prévia de feriados pode ser transferido na mesma semana
   assert.equal(depois.rejeitouFora,true);
   assert.equal(depois.fixaBloqueada,true);
   assert.deepEqual(depois.erros,[]);
+  await botao.press('Enter');
+  await escolhas.getByRole('button',{name:'DSR',exact:true}).tap();
+  assert.equal(await escolhas.isVisible(),false);
+  assert.equal(await botao.innerText(),'DSR');
+  await botao.press('Enter');
+  await escolhas.getByRole('button',{name:'Folga de feriado',exact:true}).tap();
+  assert.equal(await escolhas.isVisible(),false);
+  assert.equal(await botao.innerText(),'FOLGA FER.');
+  await botao.press('Enter');
+  await escolhas.getByRole('button',{name:'Trabalhar',exact:true}).tap();
+  assert.equal(await escolhas.isVisible(),false);
+  assert.equal(await botao.innerText(),'TRAB. FER.');
+  assert.deepEqual(await p.evaluate(()=>motor5x2.plano().auditoria.erros),[]);
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });

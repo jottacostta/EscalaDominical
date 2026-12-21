@@ -65,7 +65,7 @@ test('V382: folga casada só em último caso e Conformidade sem alarme falso',as
       window.__v247PreviaSempre=true; try{renderPreviaFolgasFeriado(true);}catch(e){}
       const semana=i=>(window.motor5x2.plano()?.pessoas?.[String(i)]?.semanas||[]).find(x=>x.inicio==='2026-12-21');
       const i=equipe.findIndex((f,k)=>!(trabalhoFeriado[25]||[]).includes(k));
-      const clicavel=!!document.querySelector(`#previaTabelaFolgas td[data-pv-fer="25"][data-pv-func="${i}"]`);
+      const clicavel=!!document.querySelector(`#previaTabelaFolgas button[data-pv-fer="25"][data-pv-func="${i}"]`);
       window.v342FeriadoTabela.toggleFeriado(25,i);
       const w1=semana(i),trabalha=(trabalhoFeriado[25]||[]).includes(i),aud1=!!window.motor5x2.plano()?.auditoria?.ok;
       window.v342FeriadoTabela.toggleFeriado(25,i);
@@ -214,4 +214,45 @@ test('V419: tabela mensal exclui AF e EP sem remover ativos ou recalcular folgas
   assert.equal(ctx.totais[3],2,'domingo conta só os descansos das linhas visíveis');
   assert.equal(ctx.totais[4],1,'a folga mantém o índice original da pessoa');
   assert.equal(equipe.length,5,'cadastro permanece intacto');
+});
+
+
+test('V420: metas de cargo e turno no Misto não empilham sobras em um domingo',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const html=fs.readFileSync(path.join(__dirname,'../setores/index.html'),'utf8');
+  const codigo=html.slice(html.indexOf('function calcularMetasDistribuicaoFuncoes('),html.indexOf('function garantirAlvoGlobal('));
+  const equipe=['Padaria','Açougue','Caixa'].map(cargo=>({cargo,turno:'ABERTURA'}));
+  const ctx={equipe,norm:s=>s.toLowerCase(),chaveFuncaoDistribuicao:i=>equipe[i].cargo};
+  vm.runInNewContext(codigo,ctx);
+  const testar=(doms,total)=>{
+    const metas=ctx.calcularMetasDistribuicaoFuncoes(doms,[0,1,2],false);
+    const volumes=[...ctx.metasTotaisPorDomingo(metas,doms)];
+    assert.equal(volumes.reduce((a,b)=>a+b,0),total);
+    assert.ok(Math.max(...volumes)-Math.min(...volumes)<=1,volumes.join(','));
+    assert.ok(Object.values(metas).every(m=>m.porDomingo.every(q=>q.total===q.abertura&&q.abertura<=1)));
+  };
+  testar([3,10,17,24],6);
+  testar([3,10,17,24,31],8);
+  const doms=[3,10,17,24,31], automatico=ctx.calcularMetasDistribuicaoFuncoes(doms,[0,1,2],true,()=>3);
+  assert.deepEqual([...ctx.metasTotaisPorDomingo(automatico,doms)],[2,2,2,2,1]);
+});
+
+
+test('V420: liderança ocupa uma vaga da meta sem substituir escolha confirmada',()=>{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const html=fs.readFileSync(path.join(__dirname,'../setores/index.html'),'utf8');
+  const trecho=html.slice(html.indexOf('function exigeLiderancaNoDomingoSetores('),html.indexOf('function gerarSetoresCore('));
+  const equipe=[{lider:true},{lider:true},{lider:false}];
+  const ctx={equipe,ehLiderancaDomingo:f=>f.lider,naoAptoDomingoFeriado:f=>!!f.inapto};
+  vm.runInNewContext(trecho,ctx);
+  assert.equal(ctx.exigeLiderancaNoDomingoSetores(),true);
+  equipe[1].inapto=true;
+  assert.equal(ctx.exigeLiderancaNoDomingoSetores(),false);
+  const op={alvo:3,ehLider:i=>i>=8,protegidos:new Set([1]),turno:i=>i===2||i===8?'F':'A',podeTrocar:()=>true,podeAdicionar:()=>true};
+  const tentar=(ids,lid,extras={})=>[...ctx.completarLiderancaDomingo(ids,lid,{...op,...extras})];
+  assert.deepEqual(tentar([1,2,3],[8]),[1,8,3]);
+  assert.deepEqual(tentar([1,2],[8]),[1,2,8]);
+  assert.deepEqual(tentar([1,2,8],[9]),[1,2,8]);
+  assert.deepEqual(tentar([1,2,3],[8],{protegidos:new Set([1,2,3])}),[1,2,3]);
+  assert.deepEqual(tentar([1,2,3],[]),[1,2,3]);
 });
