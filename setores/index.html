@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V424 [ChatGPT] — DOMINGOS: protege o primeiro horário dos cargos essenciais, sem confundir quem entra mais tarde com quem abre.
+V424 [ChatGPT] — DOMINGOS: preserva a cobertura por setor até 07h e reserva pessoal das 06h com antecedência, sem quebrar o descanso.
 V423 [ChatGPT] — DOMINGOS: protege a abertura dos cargos essenciais e usa a seleção real do balanço ao dividir por cargo e turno, evitando o terceiro domingo seguido.
 V422 [ChatGPT] — FOLGAS: prioriza a cobertura de sexta e sábado na geração e na otimização.
 V421 [ChatGPT] — SELEÇÃO DE DOMINGO: adiciona filtro e identificação de intermediários, inclusive no balanço.
@@ -8853,7 +8853,9 @@ function protegerAberturaDomingo(escalados,grupos,{abre,elegivel,protegidos,disp
     const cobertos=equipeDia.filter(i=>ids.includes(i));
     if(cobertos.some(abre))continue;
     const candidatos=ids.filter(i=>!equipeDia.includes(i)&&elegivel(i));
-    const entra=candidatos.find(abre) ?? (!cobertos.length?candidatos[0]:undefined);
+    const abreHoje=candidatos.filter(abre);
+    // Use primeiro quem pode abrir hoje sem consumir a reserva futura do setor.
+    const entra=abreHoje.find(i=>!reserva(i)) ?? abreHoje[0] ?? (!cobertos.length?candidatos[0]:undefined);
     if(entra===undefined)continue;
     const possiveis=equipeDia.filter(i=>!protegidos.has(i)&&dispensavel(i,equipeDia,entra))
       .sort((a,b)=>Number(turno(b)===turno(entra))-Number(turno(a)===turno(entra)));
@@ -8867,10 +8869,10 @@ function protegerAberturaDomingo(escalados,grupos,{abre,elegivel,protegidos,disp
     for(const sai of r){
       if(protegidos.has(sai))continue;
       const sobram=equipeDia.filter(i=>i!==sai&&ids.includes(i)&&abre(i));
-      const entra=ids.find(i=>!equipeDia.includes(i)&&elegivel(i)&&abre(i));
+      const entra=ids.find(i=>!equipeDia.includes(i)&&!reserva(i)&&elegivel(i)&&abre(i));
       if(entra!==undefined&&dispensavel(sai,equipeDia,entra,true)){equipeDia=equipeDia.map(i=>i===sai?entra:i);break;}
       if(sobram.length&&dispensavel(sai,equipeDia,null,true)){
-        const outro=candidatosGerais.find(i=>!equipeDia.includes(i)&&turno(i)===turno(sai)&&elegivel(i));
+        const outro=candidatosGerais.find(i=>!equipeDia.includes(i)&&!reserva(i)&&turno(i)===turno(sai)&&elegivel(i));
         equipeDia=outro===undefined?equipeDia.filter(i=>i!==sai):equipeDia.map(i=>i===sai?outro:i);break;
       }
     }
@@ -9505,7 +9507,8 @@ function gerarSetoresCore(){
       const prox=doms[idx+1], aptoProx=i=>isNext&&podeAbrir(i,prox)&&apto(i,prox)&&!(cicloDe(i)===4&&estadoAnterior(i,idx)[1])&&
         !(ancora(i,idx+2)&&ancora(i,idx+3));
       const temReserva=new Set();
-      for(const ids of gruposEssenciais.values()){
+      const gruposDeAbertura=[...gruposEssenciais.values(),...(equipeDasSeis.length?[equipeDasSeis]:[])];
+      for(const ids of gruposDeAbertura){
         const aptos=ids.filter(aptoProx);
         // Só se todos os aptos do próximo domingo ficariam impedidos pelo
         // terceiro seguido. Quem folgou antes continua apto mesmo se entrar agora.
@@ -9528,7 +9531,7 @@ function gerarSetoresCore(){
         return true;
       };
       const qtdAntesAbertura=esc.length;
-      esc=protegerAberturaDomingo(esc,[...gruposEssenciais.values(),...(equipeDasSeis.length?[equipeDasSeis]:[])],{abre:i=>podeAbrir(i,d),turno:turnoDivisao,protegidos,dispensavel,
+      esc=protegerAberturaDomingo(esc,gruposDeAbertura,{abre:i=>podeAbrir(i,d),turno:turnoDivisao,protegidos,dispensavel,
         alvo:alvoDia,candidatosGerais:ativos,reserva:i=>temReserva.has(i),elegivel:i=>apto(i,d)&&podeDomingo(i,idx)&&
           !(cicloDe(i)===4&&estadoAnterior(i,idx)[0])&&
           ![[idx-1,idx,idx+1],[idx,idx+1,idx+2]].some(seq=>seq.every(j=>j===idx|| (j===idx-1?estadoAnterior(i,idx)[1]:ancora(i,j))))});

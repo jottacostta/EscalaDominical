@@ -402,3 +402,14 @@ test('V424 busca alguém habitual das 6h mesmo em setor sem cargo essencial espe
   assert.match(r.msg,/17\/01\/2027: ninguém da equipe das 06:00 cobre a abertura/);
  }finally{await b.close();}
 });
+
+test('V424 reserva o único abridor apto do próximo domingo e usa outro hoje',()=>{
+ const inicio=fonte.indexOf('function protegerAberturaDomingo(');
+ const fim=fonte.indexOf('function gerarSetoresCore()',inicio);
+ const proteger=vm.runInThisContext(fonte.slice(inicio,fim)+'\nprotegerAberturaDomingo');
+ const op={abre:i=>i<3,elegivel:()=>true,protegidos:new Set([3]),dispensavel:()=>true,
+   turno:()=> 'ABERTURA',reserva:i=>i===0,alvo:2,candidatosGerais:[0,1,2,3]};
+ assert.deepEqual(proteger([3],[[0,1,2]],op),[3,1],'não usa a reserva se outro já pode abrir hoje');
+ assert.deepEqual(proteger([0,3],[[0,1,2]],op),[1,3],'troca o abridor antes de deixar o domingo seguinte descoberto');
+ assert.deepEqual(proteger([0,3],[[0,1,2]],{...op,protegidos:new Set([0,3])}),[0,3],'não desmarca horário/seleção confirmados');
+});
