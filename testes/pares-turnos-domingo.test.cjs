@@ -349,7 +349,8 @@ test('V423 Dividir evita três domingos antes do balanço de 24/01 sem alterar c
  }finally{await b.close();}
 });
 
-test('V424 só considera o balcão aberto quando alguém cobre o primeiro horário',async()=>{
+
+test('V424 protege o pessoal das 6h e não conta entradas depois da abertura',async()=>{
  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
  try{
   const p=await b.newPage(); await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
@@ -359,27 +360,20 @@ test('V424 só considera o balcão aberto quando alguém cobre o primeiro horár
     nome:'Pessoa fictícia '+i,matricula:'994'+i,cargo:i===2?'BALC LATIC A':'Balconista',setor:'Laticínios',turno,horario,situacao:'A',folgaPendente:true
    }));
    horariosManuaisDomingo={};
-   atribuirHorariosAutomaticosDomingo(17,[2,4]);
-   const cobertura=[horarioDomingoSelecionado(17,2),horarioDomingoSelecionado(17,4)];
-   atribuirHorariosAutomaticosDomingo(17,[3,4]);
-   const flex=horarioDomingoSelecionado(17,3);
-   horariosManuaisDomingo={17:{}};
-   const opcao=listaHorariosDomingoParaData(17).find(h=>h[0]==='07:45');
-   horariosManuaisDomingo[17][2]=opcao[0];
+   atribuirHorariosAutomaticosDomingo(17,[1,2,4]);
+   const cobertura=[horarioDomingoSelecionado(17,1),horarioDomingoSelecionado(17,2),horarioDomingoSelecionado(17,4)];
    atribuirHorariosAutomaticosDomingo(17,[2,3,4]);
-   const manual=horarioDomingoSelecionado(17,2),substituto=horarioDomingoSelecionado(17,3);
+   const semSeis=[2,3,4].map(i=>horarioDomingoSelecionado(17,i));
    HORARIOS_OFICIAIS_DOMINGO.push(['07:00','15:40']);
-   horariosManuaisDomingo={17:{2:'07:00'}};
-   atribuirHorariosAutomaticosDomingo(17,[2,3,4]);
-   return {cobertura,flex,manual,substituto,asSete:horarioDomingoSelecionado(17,2),flexAsSete:horarioDomingoSelecionado(17,3),valida:[cobreAberturaLojaDomingo('06:50'),cobreAberturaLojaDomingo('07:00'),cobreAberturaLojaDomingo('07:20')]};
+   horariosManuaisDomingo={17:{1:'07:00'}};
+   atribuirHorariosAutomaticosDomingo(17,[1,3,4]);
+   return {cobertura,semSeis,manual:horarioDomingoSelecionado(17,1),valida:[cobreAberturaLojaDomingo('06:50'),cobreAberturaLojaDomingo('07:00'),cobreAberturaLojaDomingo('07:20')],
+     aptos:[0,1,2,3,4].map(qualificadoAberturaDomingo)};
   });
-  assert.match(r.cobertura[0],/^06:00-/);
-  assert.match(r.cobertura[1],/^12:00-/);
-  assert.match(r.flex,/^06:00-/);
-  assert.equal(r.manual,'07:45');
-  assert.match(r.substituto,/^06:00-/);
-  assert.equal(r.asSete,'07:00');
-  assert.match(r.flexAsSete,/^10:00-/);
+  assert.match(r.cobertura[0],/^06:00-/); assert.match(r.cobertura[1],/^07:45-/); assert.match(r.cobertura[2],/^12:00-/);
+  assert.ok(r.semSeis.every(h=>!/^0[0-6]:/.test(h)));
+  assert.equal(r.manual,'07:00');
   assert.deepEqual(r.valida,[true,true,false]);
+  assert.deepEqual(r.aptos,[true,true,false,false,false]);
  }finally{await b.close();}
 });
