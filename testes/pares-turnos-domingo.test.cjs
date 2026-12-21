@@ -348,3 +348,68 @@ test('V423 Dividir evita três domingos antes do balanço de 24/01 sem alterar c
   assert.doesNotMatch(r.msg,/bloqueada pela auditoria final/);
  }finally{await b.close();}
 });
+
+
+test('V424 protege o pessoal das 6h e não conta entradas depois da abertura',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(); await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='mista';
+   equipe=[['ABERTURA','06:00'],['ABERTURA','06:00'],['ABERTURA','07:45'],['INTERMEDIARIO','10:00'],['FECHAMENTO','12:00']].map(([turno,horario],i)=>({
+    nome:'Pessoa fictícia '+i,matricula:'994'+i,cargo:i===2?'BALC LATIC A':'Balconista',setor:'Laticínios',turno,horario,situacao:'A',folgaPendente:true
+   }));
+   horariosManuaisDomingo={};
+   atribuirHorariosAutomaticosDomingo(17,[1,2,4]);
+   const cobertura=[horarioDomingoSelecionado(17,1),horarioDomingoSelecionado(17,2),horarioDomingoSelecionado(17,4)];
+   atribuirHorariosAutomaticosDomingo(17,[2,3,4]);
+   const semSeis=[2,3,4].map(i=>horarioDomingoSelecionado(17,i));
+   HORARIOS_OFICIAIS_DOMINGO.push(['07:00','15:40']);
+   horariosManuaisDomingo={17:{1:'07:00'}};
+   atribuirHorariosAutomaticosDomingo(17,[1,3,4]);
+   return {cobertura,semSeis,manual:horarioDomingoSelecionado(17,1),valida:[cobreAberturaLojaDomingo('06:50'),cobreAberturaLojaDomingo('07:00'),cobreAberturaLojaDomingo('07:20')],
+     aptos:[0,1,2,3,4].map(qualificadoAberturaDomingo)};
+  });
+  assert.match(r.cobertura[0],/^06:00-/); assert.match(r.cobertura[1],/^07:45-/); assert.match(r.cobertura[2],/^12:00-/);
+  assert.ok(r.semSeis.every(h=>!/^0[0-6]:/.test(h)));
+  assert.equal(r.manual,'07:00');
+  assert.deepEqual(r.valida,[true,true,false]);
+  assert.deepEqual(r.aptos,[true,true,false,false,false]);
+ }finally{await b.close();}
+});
+
+test('V424 busca alguém habitual das 6h mesmo em setor sem cargo essencial específico',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(); await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='mista';$('modoCobertura').value='50';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'995'+i,cargo:'Operador',
+    setor:'Mercearia',situacao:'A',turno:i<4?'ABERTURA':'FECHAMENTO',horario:i<2?'06:00-14:40':i<4?'07:45-16:20':'12:00-20:40',folgaPendente:true}));
+   datasBalanco=[]; trabalhoFeriado={}; folgasCompensatorias={};
+   selecaoManualDomingo={17:[2,3,4,5,6,7]};
+   v387GuardarDomingos([3,10],false);
+   window.gerarSetoresCore();
+   const escala=(trabalhoDomingo[17]||[]).slice();
+   const abre=escala.filter(i=>i<2&&cobreAberturaLojaDomingo(horarioDomingoSelecionado(17,i)));
+   v387GuardarDomingos([3,10,17],false);
+   window.gerarSetoresCore();
+   return {escala,abre,fechado:trabalhoDomingo[17],msg:$('validacao').textContent};
+  });
+  assert.ok([2,3,4,5,6,7].every(i=>r.escala.includes(i)));
+  assert.equal(r.abre.length,1);
+  assert.deepEqual(r.fechado,[2,3,4,5,6,7]);
+  assert.match(r.msg,/17\/01\/2027: ninguém da equipe das 06:00 cobre a abertura/);
+ }finally{await b.close();}
+});
+
+test('V424 reserva o único abridor apto do próximo domingo e usa outro hoje',()=>{
+ const inicio=fonte.indexOf('function protegerAberturaDomingo(');
+ const fim=fonte.indexOf('function gerarSetoresCore()',inicio);
+ const proteger=vm.runInThisContext(fonte.slice(inicio,fim)+'\nprotegerAberturaDomingo');
+ const op={abre:i=>i<3,elegivel:()=>true,protegidos:new Set([3]),dispensavel:()=>true,
+   turno:()=> 'ABERTURA',reserva:i=>i===0,alvo:2,candidatosGerais:[0,1,2,3]};
+ assert.deepEqual(proteger([3],[[0,1,2]],op),[3,1],'não usa a reserva se outro já pode abrir hoje');
+ assert.deepEqual(proteger([0,3],[[0,1,2]],op),[1,3],'troca o abridor antes de deixar o domingo seguinte descoberto');
+ assert.deepEqual(proteger([0,3],[[0,1,2]],{...op,protegidos:new Set([0,3])}),[0,3],'não desmarca horário/seleção confirmados');
+});
