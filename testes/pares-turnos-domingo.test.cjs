@@ -413,3 +413,35 @@ test('V424 reserva o único abridor apto do próximo domingo e usa outro hoje',(
  assert.deepEqual(proteger([0,3],[[0,1,2]],op),[1,3],'troca o abridor antes de deixar o domingo seguinte descoberto');
  assert.deepEqual(proteger([0,3],[[0,1,2]],{...op,protegidos:new Set([0,3])}),[0,3],'não desmarca horário/seleção confirmados');
 });
+
+test('V425: 6h, 7h45 e 10h revezam separadamente entre 10 e 17 de janeiro',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  for(const [modo,tipo] of [['motor','50'],['motor','dividir'],['mista','50']]){
+   const p=await b.newPage();
+   const erros=[];p.on('pageerror',e=>erros.push(e.message));
+   await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+   const r=await p.evaluate(([modo,tipo])=>{
+    $('mes').value='0';$('ano').value='2027';$('modoGeracao').value=modo;$('modoCobertura').value=tipo;
+    equipe=['06:00','06:00','07:45','07:45','10:00','10:00','12:00','12:00'].map((horario,i)=>({
+     nome:'Balconista fictício '+(8-i),matricula:'925'+i,cargo:'Balconista de Laticínios',setor:'Laticínios',situacao:'A',
+     turno:i<4?'ABERTURA':i<6?'INTERMEDIARIO':'FECHAMENTO',horario,folgaPendente:true
+    }));
+    datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};selecaoManualDomingo={};horariosManuaisDomingo={};
+    window.gerarSetoresCore();
+    const t=trabalhoDomingo;
+    return {dias:[10,17].map(d=>(t[d]||[]).map(i=>({i,h:horarioDomingoSelecionado(d,i)}))),
+      auditoria:auditarResultadoFinal(t,0),msg:$('validacao').textContent};
+   },[modo,tipo]);
+   assert.deepEqual(erros,[]);
+   for(const d of r.dias){
+    for(const a of [0,2,4,6]) assert.equal(d.filter(x=>x.i===a||x.i===a+1).length,1,JSON.stringify({modo,tipo,r}));
+    assert.match(d.find(x=>x.i<2).h,/^06:00-/);
+   }
+   for(let i=0;i<8;i++)assert.equal(r.dias.filter(d=>d.some(x=>x.i===i)).length,1,JSON.stringify(r));
+   assert.doesNotMatch(r.auditoria.join(' '),/3 domingos consecutivos/);
+   assert.doesNotMatch(r.msg,/bloqueada pela auditoria final/);
+   await p.close();
+  }
+ }finally{await b.close();}
+});
