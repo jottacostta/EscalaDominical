@@ -64,9 +64,10 @@ async function verificar(browser){
     assert.equal(d.escalouNoite,false);
     assert.deepEqual(d.lista.map(x=>[x.p,x.f]),[[2,1],[2,1],[1,1],[2,1]]);
     assert.deepEqual(d.lista.map(x=>x.conde.length),[1,1,1,1]);
-    assert.deepEqual(d.lista[0].conde,d.lista[1].conde);
-    assert.deepEqual(d.lista[2].conde,d.lista[3].conde);
-    assert.notDeepEqual(d.lista[0].conde,d.lista[2].conde);
+    // V425: quando os dois têm o mesmo horário, alternam a cada domingo.
+    assert.notDeepEqual(d.lista[0].conde,d.lista[1].conde);
+    assert.deepEqual(d.lista[0].conde,d.lista[2].conde);
+    assert.deepEqual(d.lista[1].conde,d.lista[3].conde);
     assert.deepEqual(d.lista.map(x=>x.balc.length),[3,3,3,3]);
     for(let j=2;j<d.lista.length;j++)assert.ok(!d.lista[j].ids.some(i=>d.lista[j-1].ids.includes(i)&&d.lista[j-2].ids.includes(i)));
     assert.ok(d.descansos.filter(w=>w.domingoFolga).every(w=>w.folgas.some(k=>new Date(k+'T12:00:00').getDay()===6)));
@@ -167,17 +168,37 @@ async function verificarTrio(browser){
       return JSON.parse(JSON.stringify(estadoFinalMes));
     });
     assert.equal(salvo.funcionarios.length,2);
-    const folgaNoPrimeiro=salvo.funcionarios.find(f=>f.penultimo&&f.ultimo);
-    assert.ok(folgaNoPrimeiro,'uma das duas pessoas fechou os dois domingos de outubro');
+    assert.equal(salvo.funcionarios.filter(f=>f.ultimo).length,1);
+    assert.equal(salvo.funcionarios.filter(f=>f.penultimo).length,1);
+    assert.ok(salvo.funcionarios.every(f=>f.penultimo!==f.ultimo),'a dupla do mesmo horário alternou no fim de outubro');
+    // Reaproveite um histórico legado que fechou dois domingos na mesma
+    // pessoa para testar admissão/reordenação sem perder o descanso devido.
+    const legado=await p.evaluate(()=>{
+      const datas=domingosDoMes(2026,9);
+      $('modoGeracao').value='manual';
+      v387GuardarDomingos(datas,false);
+      selecaoManualDomingo=Object.fromEntries(datas.map((d,i)=>[d,[i<2?0:1]]));
+      gerarSetoresCore();
+      $('modoGeracao').value='motor';
+      selecaoManualDomingo={};
+      return JSON.parse(JSON.stringify(estadoFinalMes));
+    });
+    // O teste é de histórico e quadro novo, sem uma prévia já publicada.
+    delete legado.previsaoProximo;
+    const folgaNoPrimeiro=legado.funcionarios.find(f=>f.penultimo&&f.ultimo);
+    assert.ok(folgaNoPrimeiro,'o histórico manual registrou os dois últimos domingos');
     await importar([2,0,1]);
     const aposAdmissao=await p.evaluate(hist=>{
       $('mes').value=10;$('mes').dispatchEvent(new Event('change',{bubbles:true}));
+      previsoesDomingo={};
       aplicarHistoricoArquivo(hist);
+      $('modoGeracao').value='motor';
+      $('modoCobertura').value='dividir';
       gerarSetoresCore();
       return domingosDoMes(2026,10).map(d=>(trabalhoDomingo[d]||[]).map(i=>String(equipe[i].matricula)));
-    },salvo);
+    },legado);
     assert.deepEqual(aposAdmissao[0].sort(),['202','201','203'].filter(m=>m!==String(folgaNoPrimeiro.matricula)).sort());
-    assert.ok(aposAdmissao.every(d=>d.length===2));
+    assert.ok(aposAdmissao.every(d=>d.length===2),JSON.stringify(aposAdmissao));
     for(let i=2;i<aposAdmissao.length;i++){
       assert.ok(!aposAdmissao[i].some(m=>aposAdmissao[i-1].includes(m)&&aposAdmissao[i-2].includes(m)));
     }
