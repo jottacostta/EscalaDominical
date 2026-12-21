@@ -70,7 +70,8 @@ test('V420 Misto 50% preserva a meta mensal ímpar no gerador e independe da ord
    await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
    return await p.evaluate(({mes,n,inverter})=>{
     $('mes').value=String(mes);$('ano').value='2027';$('modoGeracao').value='mista';$('modoCobertura').value='50';
-    equipe=['Padeiro','Confeiteiro','Balconista'].slice(0,n).map((cargo,i)=>({
+    // Este cenário mede o arredondamento sem mínimos de abertura dominical.
+    equipe=['Operador de Padaria','Auxiliar de Padaria','Balconista'].slice(0,n).map((cargo,i)=>({
      nome:'Pessoa fictícia '+i,matricula:'9980'+i,turno:'ABERTURA',horario:'06:00-14:20',
      cargo,setor:'Padaria',situacao:'A',folgaPendente:false
     }));
@@ -302,7 +303,7 @@ test('V423 mantém a abertura dos três cargos no domingo 17 e preserva domingo 
    const nomes=['Padeiro','Açougueiro','Balconista Laticínios'];
    equipe=Array.from({length:15},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'992'+i,
     turno:i<3?'FECHAMENTO':'ABERTURA',horario:i<3?'14:00-22:20':i===3?'10:00-18:20':'06:00-14:20',
-    cargo:i<6?nomes[i%3]:'Operador',setor:'Teste',situacao:'A',folgaFixa:null,folgaPendente:true}));
+    cargo:i<6?nomes[i%3]:'Operador',setor:'Teste',situacao:'A',folgaPendente:true}));
    const manuais=[6,7,8,9,10,11,12,13,14];
    trabalhoFeriado={};folgasCompensatorias={};datasBalanco=[];
    selecaoManualDomingo={17:manuais.slice()};
