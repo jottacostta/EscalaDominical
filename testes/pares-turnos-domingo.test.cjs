@@ -363,16 +363,16 @@ test('V424 só considera o balcão aberto quando alguém cobre o primeiro horár
    const cobertura=[horarioDomingoSelecionado(17,2),horarioDomingoSelecionado(17,4)];
    atribuirHorariosAutomaticosDomingo(17,[3,4]);
    const flex=horarioDomingoSelecionado(17,3);
-   horariosManuaisDomingo={17:{2:'07:45-16:20'}};
+   horariosManuaisDomingo={17:{}};
    const opcao=listaHorariosDomingoParaData(17).find(h=>h[0]==='07:45');
-   horariosManuaisDomingo[17][2]=opcao.join('-');
+   horariosManuaisDomingo[17][2]=opcao[0];
    atribuirHorariosAutomaticosDomingo(17,[2,3,4]);
    return {cobertura,flex,manual:horarioDomingoSelecionado(17,2),substituto:horarioDomingoSelecionado(17,3)};
   });
   assert.match(r.cobertura[0],/^06:00-/);
   assert.match(r.cobertura[1],/^12:00-/);
   assert.match(r.flex,/^06:00-/);
-  assert.match(r.manual,/^07:45-/);
+  assert.equal(r.manual,'07:45');
   assert.match(r.substituto,/^06:00-/);
  }finally{await b.close();}
 });
