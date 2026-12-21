@@ -98,3 +98,33 @@ test('V420 Misto 50% preserva a meta mensal ímpar no gerador e independe da ord
   assert.deepEqual((await gerar(0,2)).porCargo,(await gerar(0,2,true)).porCargo);
  }finally{await b.close();}
 });
+
+test('V420 Automático cobre os domingos alternando líderes em 1×1 quando o 2×2 deixaria um vazio',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();const erros=[];p.on('pageerror',e=>erros.push(e.message));
+  await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='1';$('ano').value='2027';$('modoGeracao').value='motor';$('modoCobertura').value='50';
+   equipe=['Encarregado','Subencarregado','Padeiro','Padeiro','Padeiro','Padeiro'].map((cargo,i)=>({
+    nome:'Pessoa fictícia '+i,matricula:'990'+i,cargo,turno:i%2?'FECHAMENTO':'ABERTURA',
+    horario:i%2?'14:00-22:20':'06:00-14:20',setor:'Padaria',situacao:'A',folgaPendente:false
+   }));
+   trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};selecaoManualDomingo={};
+   montarHistoricoManual();
+   // As duas lideranças trabalharam o penúltimo domingo e folgaram o último.
+   // O ciclo 2×2 normal deixaria 07/02 sem ambas; no 1×1 uma pode trabalhar.
+   window.v341Regime.cicloDe=()=>4;
+   historicoManual=i=>({penultimo:i<2,ultimo:false});
+   historicoTrabalhou=(i,j)=>i<2&&j===0;
+   window.gerarSetoresCore();
+   return {esc:Object.values(trabalhoDomingo),msg:$('validacao').textContent};
+  });
+  assert.deepEqual(r.esc.map(ids=>ids.filter(i=>i<2)),[[0],[1],[0],[1]]);
+  assert.ok(r.esc.every(ids=>ids.length===3));
+  assert.match(r.msg,/liderança em rodízio 1×1/);
+  assert.match(r.msg,/Folgas do 5×2 conferidas/);
+  assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});

@@ -9294,7 +9294,7 @@ function gerarSetoresCore(){
       }
     }
     esc=[...new Set(esc)];
-    if(exigeLiderNoMes&&!ehBalanco&&!semComplemento&&!prevOp&&modoGeracaoAtual!=='manual'&&modo!=='grupos'&&!esc.some(i=>ehLiderancaDomingo(equipe[i]))){
+    if(exigeLiderNoMes&&!ehBalanco&&!semComplemento&&!prevOp&&modoGeracaoAtual!=='manual'&&(modo!=='grupos'||modoGeracaoAtual==='motor')&&!esc.some(i=>ehLiderancaDomingo(equipe[i]))){
       const ehLider=i=>ehLiderancaDomingo(equipe[i]);
       const fixos=new Set([...(modoGeracaoAtual==='mista'?fixados:[]),...(fixosPorIdx[idx]||[]),
         ...esc.filter(i=>horarioManualSelecionado(d,i)||(rodizio2x1&&fechaDupla(i,idx)))]);
@@ -9305,8 +9305,7 @@ function gerarSetoresCore(){
         return dia===bal?vaiTrabalharNoBalanco(i):(fixosPorIdx[j]||[]).includes(i)||
           (modoGeracaoAtual==='mista'&&(selecaoManualDomingo[dia]||[]).map(Number).includes(i));
       };
-      const candidatas=ativos.filter(i=>ehLider(i)&&podeDomingo(i,idx)&&!feriasNoDomingo(d,i)
-        &&(cicloDe(i)!==4||!estadoAnterior(i,idx)[0])
+      const elegiveis=ativos.filter(i=>ehLider(i)&&podeDomingo(i,idx)&&!feriasNoDomingo(d,i)
         &&candidatoPodeDomingo5x2(i,d)&&candidatoRespeitaDescanso(i,d)
         &&descansosDoCandidato(i,d).every(dt=>candidatoPodeReceberDSRPorTurno(i,dt))
         &&![idx-1,idx].some(k=>[k,k+1,k+2].every(j=>trabalhoFuturo(i,j))))
@@ -9315,15 +9314,29 @@ function gerarSetoresCore(){
       const metaLider=metasFuncoesGlobal.lideranca?.porDomingo?.[idx];
       const podeCota=i=>modo!=='funcao'||(Number(metaLider?.total)>0&&(!metaLider.protegerTurnos||
         Number(metaLider[turnoDivisao(i).toLowerCase()]||0)>0));
-      esc=completarLiderancaDomingo(esc,candidatas,{alvo:alvoDia,ehLider,protegidos:fixos,turno:turnoDivisao,podeAdicionar:podeCota,
+      const opcoesLider={alvo:alvoDia,ehLider,protegidos:fixos,turno:turnoDivisao,podeAdicionar:podeCota,
         podeTrocar:(sai,entra)=>{
-          if(!podeCota(entra))return false;
+          if(modo==='grupos'||!podeCota(entra))return false;
           const cargo=chaveFuncaoDistribuicao(sai),turno=turnoDivisao(sai),meta=metasFuncoesGlobal[cargo]?.porDomingo?.[idx];
           const semelhantes=esc.filter(i=>chaveFuncaoDistribuicao(i)===cargo&&turnoDivisao(i)===turno).length;
           const mesmoCargo=esc.filter(i=>chaveFuncaoDistribuicao(i)===cargo).length;
           if(modo==='funcao'&&mesmoCargo<=Number(meta?.total||0))return false;
           return semelhantes>Math.max(1,modo==='funcao'?Number(meta?.[turno==='OUTROS'?'outros':turno.toLowerCase()]||0):0);
-        }});
+        }};
+      const candidatas=elegiveis.filter(i=>cicloDe(i)!==4||!estadoAnterior(i,idx)[0]);
+      esc=completarLiderancaDomingo(esc,candidatas,opcoesLider);
+      if(modoGeracaoAtual==='motor'&&!esc.some(ehLider)){
+        // Se o ciclo normal descobriu este domingo, tente liderança 1×1: só quem
+        // folgou no domingo anterior, sem relaxar férias, folgas ou âncoras.
+        const alternadas=elegiveis.filter(i=>!estadoAnterior(i,idx)[1]&&podeCota(i));
+        esc=completarLiderancaDomingo(esc,alternadas,opcoesLider);
+        // Em metas não explícitas, prefira reforçar a equipe a retirar a única
+        // pessoa de um cargo/turno ou abrir um domingo sem liderança.
+        const reforco=alternadas[0]??candidatas.find(podeCota);
+        if(modo!=='funcao'&&!esc.some(ehLider)&&reforco!==undefined)esc=[...esc,reforco];
+        if(esc.some(i=>ehLider(i)&&!candidatas.includes(i)))
+          observacoes.push(formatarDataDomingo(d)+': liderança em rodízio 1×1 para manter cobertura.');
+      }
     }
     if(!ehBalanco&&!semComplemento&&!prevOp&&modoGeracaoAtual!=='manual'){
       const fixos=new Set([...(modoGeracaoAtual==='mista'?fixados:[]),...(fixosPorIdx[idx]||[])]);
@@ -9333,12 +9346,16 @@ function gerarSetoresCore(){
         &&!window.estaDeFeriasNaData?.(i,new Date(ano,mes,d))&&candidatoPodeDomingo5x2(i,d)
         &&!violaAncoraBalanco(i,idx)&&candidatoRespeitaDescanso(i,d)
         &&descansosDoCandidato(i,d).every(dt=>candidatoPodeReceberDSRPorTurno(i,dt))
-        &&(cicloDe(i)!==4||!estadoAnterior(i,idx)[0]))
-        .sort((a,b)=>domingosDeFolga(b,idx)-domingosDeFolga(a,idx)||a-b);
+        &&(cicloDe(i)!==4||!estadoAnterior(i,idx)[0]||(modoGeracaoAtual==='motor'&&exigeLiderNoMes)))
+        .sort((a,b)=>Number(cicloDe(a)===4&&estadoAnterior(a,idx)[0])-Number(cicloDe(b)===4&&estadoAnterior(b,idx)[0])||
+          domingosDeFolga(b,idx)-domingosDeFolga(a,idx)||a-b);
       for(let pos=0;pos<esc.length;pos++){
         const i=esc[pos];
         if(!lider(i)||!antes(i)||fixos.has(i))continue;
         const k=livres.findIndex(j=>{
+          const proximos=doms.slice(idx+1,idx+3).map((dia,k)=>dia===bal?vaiTrabalharNoBalanco(j):
+            (fixosPorIdx[idx+1+k]||[]).includes(j)||(modoGeracaoAtual==='mista'&&(selecaoManualDomingo[dia]||[]).map(Number).includes(j)));
+          if(proximos.length===2&&proximos.every(Boolean))return false;
           const novo=esc.map((p,n)=>n===pos?j:p);
           if(coberturaOperacional(esc,d).ok&&!coberturaOperacional(novo,d).ok)return false;
           // Em Por cargo, respeitar a vaga por turno configurada. Outros modos
@@ -9346,6 +9363,26 @@ function gerarSetoresCore(){
           return modo!=='funcao'||turnoDivisao(i)===turnoDivisao(j);
         });
         if(k>=0)esc[pos]=livres.splice(k,1)[0];
+      }
+    }
+    // Se todos os líderes do próximo domingo trabalharem dois seguidos agora,
+    // reserve um deles antes de fechar a equipe deste domingo.
+    const proximoNormal=doms[idx+1]&&doms[idx+1]!==bal;
+    if(modoGeracaoAtual==='motor'&&exigeLiderNoMes&&proximoNormal&&!ehBalanco&&!prevOp&&
+        (modo==='50'||dividir)&&esc.filter(i=>ehLiderancaDomingo(equipe[i])).length>1){
+      const prox=doms[idx+1], lider=i=>ehLiderancaDomingo(equipe[i]);
+      const aptosProx=ativos.filter(i=>lider(i)&&!feriasNoDomingo(prox,i)&&!violaAncoraBalanco(i,idx+1)&&
+        candidatoRespeitaDescanso(i,prox)&&descansosDoCandidato(i,prox).every(dt=>candidatoPodeReceberDSRPorTurno(i,dt)));
+      if(aptosProx.length&&aptosProx.every(i=>esc.includes(i)&&estadoAnterior(i,idx)[1])){
+        for(const sai of aptosProx){
+          if(horarioManualSelecionado(d,sai))continue;
+          const entra=aptosParaPares.find(i=>!esc.includes(i)&&!lider(i)&&turnoDivisao(i)===turnoDivisao(sai)&&
+            coberturaOperacional(esc.map(x=>x===sai?i:x),d).ok);
+          if(entra!==undefined){
+            esc=esc.map(i=>i===sai?entra:i);
+            break;
+          }
+        }
       }
     }
     if(!ehBalanco&&!semComplemento&&!prevOp&&modoGeracaoAtual!=='manual'&&modo!=='grupos'){
