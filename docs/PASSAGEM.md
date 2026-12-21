@@ -1,3 +1,7 @@
+**V422 (PR #239):** `Escala_de_Setores_V422.html` reduz a concentração de folgas automáticas na sexta e no sábado, preservando as folgas fixas, a cobertura e o 5×2.
+
+**V421 (PR #238):** `Escala_de_Setores_V421.html` adiciona o filtro **Só intermediários** na seleção de domingo, inclusive no balanço, sem alterar as marcações.
+
 Warning: truncated output (original token count: 64125)
 
 **V420 (proposta):** `Escala_de_Setores_V420.html` distribui as sobras de vagas de domingo por cargo e turno no Misto, inclusive em meses de cinco domingos. Também prioriza uma liderança em cada domingo normal quando houver pelo menos duas no setor e sinaliza quando não houver ajuste válido. No feriado da prévia, o cartão pergunta se a pessoa folga pelo feriado, usa DSR ou trabalha, sem gravar ajustes inválidos.
@@ -32,7 +36,7 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 
 | App | Versão atual (arquivo na raiz) | Link fixo |
 |---|---|---|
-| Escala de Setores | `Escala_de_Setores_V411.html` | `setores/index.html` (cópia idêntica) |
+| Escala de Setores | `Escala_de_Setores_V422.html` | `setores/index.html` (cópia idêntica) |
 | Escala 2×1 de Encarregados | `Escala_2x1_encarregados_V237.html` | `encarregados/index.html` (cópia idêntica) |
 
 - **Testes no GitHub:** `.github/workflows/testes.yml` roda a suíte rápida (inclui 50 diálogos/250 turnos por app, com classificação de intenção interna/externa/ambígua/desconhecida), a completa de 12 meses e a bateria exploratória Gabriel de **100 perguntas (50 por app)** via `npm run test:gabriel-100`. O relatório ativo é `testes/relatorio-gabriel-100.json`; `testes/relatorio-gabriel-500.json` é histórico e não representa a bateria atual. Em cada PR, push no `main` e execução manual, o workflow mantém um único job com timeout de 60 minutos e cancelamento de execução obsoleta; após instalar o Playwright, as três etapas continuam mesmo se uma reprovar, para preservar o diagnóstico e o relatório. O resultado aparece na aba **Checks** do PR.
@@ -182,6 +186,10 @@ As camadas mais novas ficam por último e podem "embrulhar" funções antigas: g
 - A main V407 já continha um trecho truncado literalmente neste documento. Preservamos o texto disponível e registramos a recuperação do trecho perdido como pendência, sem inventar informações.
 
 ## 5. Diário — entradas recentes
+
+**2026-12-21 — V422 (PR #239):** Prioridade de cobertura para sexta e sábado na geração e na otimização. — ChatGPT
+
+**2026-12-21 — V421 (PR #238):** Filtro de intermediários na seleção de domingos e balanço, com teste de navegador. — ChatGPT
 
 ### 2026-12-18 — Setores V409 — ChatGPT
 - **O que mudou:** consolidação #213/#224/#226 sobre a V407, reposicionando as folgas pendentes/legadas e mantendo o rodízio dominical. Semana segunda–domingo; exatamente duas folgas; fixa opcional preservada. Seis dias na virada com aviso; sete nunca aceitos.

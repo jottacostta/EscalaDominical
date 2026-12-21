@@ -175,7 +175,7 @@ test('V382: feriado como DSR desempata só quando evita desequilibrar abertura e
   vm.createContext(contexto);
   vm.runInContext(trecho('  const dsrVedadoPosBalanco=(i,dt)=>{','  function sequencia(')+
     trecho('  function grupoCoberturaLider(f){','  function mexerCarga(dia,f,delta){')+
-    trecho('  function impactoFolga(i,dt,carga){','  function pontuar(')+
+    trecho('  function custoPicoFolgas(dt,n){','  function pontuar(')+
     trecho('  function custoCombinacao(i,base,datas,carga,pessoaDesignadas){','  // Segunda passada:')+';this.escolher=escolherFolgas;',contexto);
   const carga=Object.fromEntries(dias.map(d=>[chave(d),{total:{ABERTURA:5,FECHAMENTO:5},folgas:{ABERTURA:0,FECHAMENTO:0,OUTROS:0}}]));
   const escolher=()=>[...contexto.escolher(0,dias,new Set(),2,new Set(),carga).selecionadas];
