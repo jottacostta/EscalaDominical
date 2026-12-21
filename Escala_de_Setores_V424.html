@@ -9535,6 +9535,40 @@ function gerarSetoresCore(){
         alvo:alvoDia,candidatosGerais:ativos,reserva:i=>temReserva.has(i),elegivel:i=>apto(i,d)&&podeDomingo(i,idx)&&
           !(cicloDe(i)===4&&estadoAnterior(i,idx)[0])&&
           ![[idx-1,idx,idx+1],[idx,idx+1,idx+2]].some(seq=>seq.every(j=>j===idx|| (j===idx-1?estadoAnterior(i,idx)[1]:ancora(i,j))))});
+      if(modoGeracaoAtual==='motor'&&modo==='50'&&esc.length<alvoDia){
+        // Reponha a vaga que o remanejamento deixou livre sem gastar a reserva
+        // da abertura, nem alterar o revezamento 2×2 ou as âncoras confirmadas.
+        const livres=aptosParaPares.filter(i=>!esc.includes(i)&&cicloDe(i)===3&&!temReserva.has(i)&&
+          !ehLiderancaDomingo(equipe[i])&&apto(i,d)&&podeDomingo(i,idx)&&
+          ![[idx-1,idx+1],[idx+1,idx+2]].some(js=>js.every(j=>j===idx-1?estadoAnterior(i,idx)[1]:ancora(i,j))));
+        livres.sort((a,b)=>Number(estadoAnterior(a,idx)[1])-Number(estadoAnterior(b,idx)[1])||
+          domingosDeFolga(b,idx)-domingosDeFolga(a,idx)||a-b);
+        esc.push(...livres.slice(0,alvoDia-esc.length));
+      }
+      if(modoGeracaoAtual==='motor'&&modo==='50'&&equipeDasSeis.length&&isNext){
+        // Preserve equipe suficiente para o próximo domingo. Se a dupla de
+        // hoje consumir candidatos demais, primeiro troque; só depois abra mão
+        // de uma vaga dispensável hoje para não abrir uma falta maior amanhã.
+        const vagasProx=Number(alvosPorDomingo[prox]||alvoDia);
+        const pool=ativos.filter(i=>cicloDe(i)===3&&apto(i,prox)&&!(ancora(i,idx+2)&&ancora(i,idx+3)));
+        const poolSet=new Set(pool), trabalhou=i=>estadoAnterior(i,idx)[1];
+        const disponiveis=()=>pool.filter(i=>!esc.includes(i)||!trabalhou(i)).length;
+        for(let tentativa=0;tentativa<3&&disponiveis()<vagasProx;tentativa++){
+          const saem=esc.filter(i=>poolSet.has(i)&&trabalhou(i)&&!protegidos.has(i));
+          const livres=aptosParaPares.filter(i=>!esc.includes(i)&&!trabalhou(i)&&cicloDe(i)===3&&!ehLiderancaDomingo(equipe[i])&&
+            apto(i,d)&&podeDomingo(i,idx)&&!(ancora(i,idx+1)&&ancora(i,idx+2)));
+          let mudou=false;
+          for(const sai of saem){
+            const entra=livres.find(i=>turnoDivisao(i)===turnoDivisao(sai)&&dispensavel(sai,esc,i));
+            if(entra!==undefined){esc=esc.map(i=>i===sai?entra:i);mudou=true;break;}
+          }
+          if(mudou)continue;
+          if(esc.length<=Math.min(alvoDia,vagasProx)-1||esc.length<=disponiveis()+1)break;
+          const sai=saem.find(i=>dispensavel(i,esc,null));
+          if(sai===undefined)break;
+          esc=esc.filter(i=>i!==sai);
+        }
+      }
       if(modoGeracaoAtual==='motor'&&esc.length>Math.max(qtdAntesAbertura,alvoDia)){
         alvosPorDomingo[d]=esc.length;
         observacoes.push(formatarDataDomingo(d)+': equipe reforçada para cobrir a abertura às 07:00.');
