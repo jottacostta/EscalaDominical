@@ -1,4 +1,4 @@
-**V424 (proposta):** `Escala_de_Setores_V424.html` distingue o primeiro horário dos cargos essenciais da faixa genérica de abertura e procura cobertura quando os titulares folgam.
+**V424 (proposta):** `Escala_de_Setores_V424.html` distingue a abertura da loja às 07:00 da faixa genérica da manhã e procura cobertura dos cargos essenciais até esse horário, usando as opções dominicais configuradas.
 
 **V423 (proposta):** `Escala_de_Setores_V423.html` consolida o filtro de intermediários da V421, a prioridade de cobertura de sexta e sábado da V422 e a proteção da abertura dos cargos essenciais no domingo, quando há pessoa apta. A divisão automática considera quem foi escolhido para o balanço, evitando o terceiro domingo consecutivo antes de fechar a escala.
 

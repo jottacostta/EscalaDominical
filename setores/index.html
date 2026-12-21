@@ -9491,8 +9491,7 @@ function gerarSetoresCore(){
         ...esc.filter(i=>ehLiderancaDomingo(equipe[i])||horarioManualSelecionado(d,i)||(rodizio2x1&&cicloDe(i)===4&&fechaDupla(i,idx)))]);
       const podeAbrir=(i,dia)=>{
         if(horarioManualValido(dia,i)){
-          const h=primeiroHorarioEssencialDomingo(dia,cargoEssencial(i)),manual=horarioManualSelecionado(dia,i);
-          return faixaHorarioDomingo(manual)==='ABERTURA'&&(!h||horaMinutos(manual)<=horaMinutos(h[0]));
+          return cobreAberturaLojaDomingo(horarioManualSelecionado(dia,i));
         }
         return listaHorariosDomingoParaData(dia).some(([ini])=>faixaHorarioDomingo(ini)==='ABERTURA')&&
           (turnoDivisao(i)==='ABERTURA'||ehIntermediario(equipe[i]));
@@ -9559,11 +9558,8 @@ function gerarSetoresCore(){
       });
     }
     if(!ehBalanco)for(const [cargo,ids] of gruposEssenciais){
-      const primeiro=primeiroHorarioEssencialDomingo(d,cargo);
-      if(!ids.some(i=>{const h=esc.includes(i)&&horarioDomingoSelecionado(d,i);
-        return h&&faixaHorarioDomingo(h)==='ABERTURA'&&(!primeiro||horaMinutos(h)<=horaMinutos(primeiro[0]));
-      })){
-        const detalhe=ids.some(i=>esc.includes(i))?'tem equipe, mas ninguém na abertura'+(primeiro?' às '+primeiro[0]:''):'sem ninguém escalado';
+      if(!ids.some(i=>esc.includes(i)&&cobreAberturaLojaDomingo(horarioDomingoSelecionado(d,i)))){
+        const detalhe=ids.some(i=>esc.includes(i))?'tem equipe, mas ninguém escalado até a abertura às 07:00':'sem ninguém escalado';
         (comEdicao?pendencias:avisos).push(formatarDataDomingo(d)+': '+cargo+' '+detalhe+'. Confira a cobertura da abertura.');
       }
     }
@@ -9889,8 +9885,12 @@ function horarioDomingoOficialMaisProximo(inicio,faixa,lista=HORARIOS_OFICIAIS_D
 function faixaHorarioDomingo(inicio){ return horaMinutos(inicio)>=720?'FECHAMENTO':'ABERTURA'; }
 function cargoEhAcougueiro(i){ const c=norm(equipe[i]?.cargo||''); return c.includes('açougueiro')||c.includes('acougueiro'); }
 function cargoEhApoioAcougue(i){ const c=norm(equipe[i]?.cargo||''); return (c.includes('operador')&&(c.includes('camara')||c.includes('câmara')))||c.includes('balconista'); }
+function cobreAberturaLojaDomingo(horario){
+  const min=horaMinutos(horario);
+  return min!==null&&min<=7*60;
+}
 function primeiroHorarioEssencialDomingo(d,cargo){
-  const horarios=listaHorariosDomingoParaData(d).filter(([ini])=>faixaHorarioDomingo(ini)==='ABERTURA');
+  const horarios=listaHorariosDomingoParaData(d).filter(([ini])=>cobreAberturaLojaDomingo(ini));
   if(!horarios.length)return null;
   const inicios=equipe.flatMap((f,i)=>{
     if(cargoEssencialSetores(f)!==cargo||foraDom(f)||!(turnoDivisao(i)==='ABERTURA'||ehIntermediario(f)))return [];
@@ -9933,7 +9933,7 @@ function atribuirHorariosAutomaticosDomingo(d,indices,isBalanco=false){
     if(!v387DomingoSemComplemento(d))for(const cargo of cargos){
       const h=primeiroHorarioEssencialDomingo(d,cargo); if(!h)continue;
       const ids=operacionais.filter(i=>cargoEssencialSetores(equipe[i])===cargo);
-      if(ids.some(i=>horarioManualValido(d,i)&&horaMinutos(horarioManualSelecionado(d,i))<=horaMinutos(h[0])))continue;
+      if(ids.some(i=>horarioManualValido(d,i)&&cobreAberturaLojaDomingo(horarioManualSelecionado(d,i))))continue;
       const aptos=ids.filter(i=>!horarioManualValido(d,i)&&(turnoDivisao(i)==='ABERTURA'||ehIntermediario(equipe[i])))
         .sort((a,b)=>Number(ehIntermediario(equipe[a]))-Number(ehIntermediario(equipe[b]))||
           Math.abs((horarioHabitualInicio(a)??600)-horaMinutos(h[0]))-Math.abs((horarioHabitualInicio(b)??600)-horaMinutos(h[0])));
