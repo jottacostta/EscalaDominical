@@ -284,3 +284,39 @@ test('V422 deixa menos folgas por dia na sexta e no sábado, mantendo fixas e o 
   assert.ok(a+b1+c+d>2*(sex+sab),JSON.stringify(r.abertas));
  }finally{await b.close();}
 });
+
+test('V423 reserva um abridor para o próximo domingo sem retirar seleção protegida',()=>{
+ const inicio=fonte.indexOf('function protegerAberturaDomingo(');
+ const fim=fonte.indexOf('function gerarSetoresCore()',inicio);
+ const proteger=vm.runInThisContext(fonte.slice(inicio,fim)+'\nprotegerAberturaDomingo');
+ const op={abre:i=>i!==3,elegivel:()=>true,protegidos:new Set([0]),dispensavel:()=>true,
+   turno:()=>'ABERTURA',reserva:i=>i===1,alvo:3,candidatosGerais:[0,1,2,3]};
+ assert.deepEqual(proteger([0,1,3],new Map([['Padeiro',[0,1,2]]]).values(),op),[0,2,3]);
+});
+test('V423 mantém a abertura dos três cargos no domingo 17 e preserva domingo sem complemento',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='mista';$('modoCobertura').value='50';
+   const nomes=['Padeiro','Açougueiro','Balconista Laticínios'];
+   equipe=Array.from({length:15},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'992'+i,
+    turno:i<3?'FECHAMENTO':'ABERTURA',horario:i<3?'14:00-22:20':i===3?'10:00-18:20':'06:00-14:20',
+    cargo:i<6?nomes[i%3]:'Operador',setor:'Teste',situacao:'A',folgaFixa:null,folgaPendente:true}));
+   const manuais=[6,7,8,9,10,11,12,13,14];
+   trabalhoFeriado={};folgasCompensatorias={};datasBalanco=[];
+   selecaoManualDomingo={17:manuais.slice()};
+   v387GuardarDomingos([3,10],false);
+   window.gerarSetoresCore();
+   const escala=(trabalhoDomingo[17]||[]).slice();
+   const ab=escala.filter(i=>i<6&&faixaHorarioDomingo(horarioDomingoSelecionado(17,i))==='ABERTURA');
+   v387GuardarDomingos([3,10,17],false);
+   window.gerarSetoresCore();
+   return {ab,escala,fechado:trabalhoDomingo[17],aviso:$('validacao').textContent,manuais};
+  });
+  assert.deepEqual(r.ab.sort((a,b)=>a-b),[3,4,5]);
+  assert.ok(r.manuais.every(i=>r.escala.includes(i)));
+  assert.deepEqual(r.fechado,r.manuais);
+  assert.match(r.aviso,/17\/01\/2027: Padeiro sem ninguém escalado/);
+ }finally{await b.close();}
+});

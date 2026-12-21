@@ -1,3 +1,5 @@
+**V423 (proposta):** `Escala_de_Setores_V423.html` protege a abertura dos cargos essenciais nos domingos, quando há pessoa apta; respeita escolhas confirmadas e sinaliza faltas.
+
 **V422 (PR #239):** `Escala_de_Setores_V422.html` reduz a concentração de folgas automáticas na sexta e no sábado, preservando as folgas fixas, a cobertura e o 5×2.
 
 **V421 (PR #238):** `Escala_de_Setores_V421.html` adiciona o filtro **Só intermediários** na seleção de domingo, inclusive no balanço, sem alterar as marcações.
@@ -36,7 +38,7 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 
 | App | Versão atual (arquivo na raiz) | Link fixo |
 |---|---|---|
-| Escala de Setores | `Escala_de_Setores_V422.html` | `setores/index.html` (cópia idêntica) |
+| Escala de Setores | `Escala_de_Setores_V423.html` | `setores/index.html` (cópia idêntica) |
 | Escala 2×1 de Encarregados | `Escala_2x1_encarregados_V237.html` | `encarregados/index.html` (cópia idêntica) |
 
 - **Testes no GitHub:** `.github/workflows/testes.yml` roda a suíte rápida (inclui 50 diálogos/250 turnos por app, com classificação de intenção interna/externa/ambígua/desconhecida), a completa de 12 meses e a bateria exploratória Gabriel de **100 perguntas (50 por app)** via `npm run test:gabriel-100`. O relatório ativo é `testes/relatorio-gabriel-100.json`; `testes/relatorio-gabriel-500.json` é histórico e não representa a bateria atual. Em cada PR, push no `main` e execução manual, o workflow mantém um único job com timeout de 60 minutos e cancelamento de execução obsoleta; após instalar o Playwright, as três etapas continuam mesmo se uma reprovar, para preservar o diagnóstico e o relatório. O resultado aparece na aba **Checks** do PR.
@@ -186,6 +188,8 @@ As camadas mais novas ficam por último e podem "embrulhar" funções antigas: g
 - A main V407 já continha um trecho truncado literalmente neste documento. Preservamos o texto disponível e registramos a recuperação do trecho perdido como pendência, sem inventar informações.
 
 ## 5. Diário — entradas recentes
+
+**2026-12-21 — V423:** Cobertura de abertura dos cargos essenciais no domingo, respeitando escolhas manuais e descanso. — ChatGPT
 
 **2026-12-21 — V422 (PR #239):** Prioridade de cobertura para sexta e sábado na geração e na otimização. — ChatGPT
 
