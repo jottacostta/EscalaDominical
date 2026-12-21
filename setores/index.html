@@ -13,10 +13,13 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V420</title>
+<title>Escala de Setores — V423</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V423 [ChatGPT] — DOMINGOS: protege a abertura dos cargos essenciais e usa a seleção real do balanço ao dividir por cargo e turno, evitando o terceiro domingo seguido.
+V422 [ChatGPT] — FOLGAS: prioriza a cobertura de sexta e sábado na geração e na otimização.
+V421 [ChatGPT] — SELEÇÃO DE DOMINGO: adiciona filtro e identificação de intermediários, inclusive no balanço.
 V420 [ChatGPT] — DOMINGOS: distribui as sobras de vaga no Misto e protege a cobertura de liderança quando há duas ou mais lideranças aptas.
 V419 [ChatGPT] — TABELA MENSAL: não exibe AF e EP no setor em que estão indisponíveis.
 V418 [ChatGPT] — JORNADA NA VIRADA E BALANÇO: não conta dias sem histórico como trabalho; DSR da liderança não cai na segunda após balanço.
@@ -2699,6 +2702,7 @@ html[data-runtime="desktop"] #selecaoDomingosManual .dom-funcs,html[data-runtime
 .v222-t{display:inline-block;margin:3px 0 0;font-size:11px;font-weight:800;border-radius:999px;padding:1px 8px;line-height:1.5}
 .v222-t.ab{background:#FFF4CC;color:#7A5A00}
 .v222-t.fe{background:#E5ECFB;color:#1E3A8A}
+.v222-t.in{background:#E0F5EA;color:#125A3A}
 .v222-t.sem{background:var(--surface-3,#EDF1F7);color:var(--muted)}
 .v222-oculto{display:none!important}
 /* menu ⋮: nunca passa da altura da tela; rola por dentro quando tem muitas opções */
@@ -3258,7 +3262,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V420 · Equilíbrio dos domingos</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V423 · Cobertura da operação</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3669,6 +3673,16 @@ function ehHorarioIntermediario(h){return /^\s*10:00\b/.test(String(h||''));}
 function ehIntermediario(f){
   return ehHorarioIntermediario(f?.horario)||/^intermedi[aá]ri[oa]$/i.test(String(f?.turno||'').trim());
 }
+function cargoEssencialSetores(f){
+  const normalizar=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const cargo=normalizar(f?.cargo), setor=normalizar(f?.setor);
+  if(/^padeir[oa]s?\b/.test(cargo))return 'Padeiro';
+  if(/^confeiteir[oa]s?\b/.test(cargo))return 'Confeiteiro';
+  if(/^acougueir[oa]s?\b/.test(cargo))return 'Açougueiro';
+  if(/^balconista\b/.test(cargo)&&(/laticinio/.test(cargo)||/laticinio/.test(setor)))return 'Balconista de laticínios';
+  return '';
+}
+
 function turnoPeso(t){
   const x=String(t||'').toUpperCase();
   return x==='ABERTURA'?'ABERTURA':x==='FECHAMENTO'?'FECHAMENTO':'OUTROS';
@@ -8232,7 +8246,7 @@ function planejarTrioDomingos(grupo,turnos,idx,contexto,ranking){
     const pos=idx+k, dia=datas[pos];
     return pos>=fim?{livres:7,fixos:0,projecao:true}:
       {livres:mascara(grupo.filter(i=>livre(i,dia,pos))),fixos:mascara(fixosNaData(dia)),
-       balanco:dia===balanco};
+       balanco:dia===balanco,fechado:!!contexto.fechadoNaData?.(dia)};
   });
   const cache=new Map();
   const cobertura=(m,limite)=>{
@@ -8243,9 +8257,11 @@ function planejarTrioDomingos(grupo,turnos,idx,contexto,ranking){
     // Depois: cobertura do cargo, cobertura dos turnos e projeção.
     return qtd(m&limite.fixos)*100000+total*1000+porTurno*10;
   };
-  const opcoes=(l,a,b)=>{
-    if(l.balanco)return [7];
-    const aptos=l.livres&~(a&b), obrigatorios=l.fixos&aptos;
+  const opcoes=(l,a,b,prox)=>{
+    // Balanço/fechado já têm seleção definida; não simule o grupo inteiro.
+    if(l.balanco||l.fechado)return [l.fixos&l.livres];
+    const ancora=prox&&(prox.balanco||prox.fechado)?prox.fixos&prox.livres:0;
+    const aptos=l.livres&~(a&b)&~(b&ancora), obrigatorios=l.fixos&aptos;
     return mascaras.filter(m=>(m&aptos)===m&&(m&obrigatorios)===obrigatorios&&
       qtd(m)<=Math.max(2,qtd(obrigatorios)));
   };
@@ -8254,14 +8270,14 @@ function planejarTrioDomingos(grupo,turnos,idx,contexto,ranking){
     const chave=k*64+a*8+b;
     if(cache.has(chave))return cache.get(chave);
     const l=limites[k];
-    const valor=Math.max(...opcoes(l,a,b).map(m=>cobertura(m,l)+melhor(k+1,b,m)));
+    const valor=Math.max(...opcoes(l,a,b,limites[k+1]).map(m=>cobertura(m,l)+melhor(k+1,b,m)-qtd(m&a&b)*1000000));
     cache.set(chave,valor);
     return valor;
   }
   const prioridade=[...grupo].sort(ranking);
   const desempate=m=>prioridade.reduce((n,i,k)=>n+((m&mascara([i]))?1<<(2-k):0),0);
   const l=limites[0], valor=m=>cobertura(m,l)+melhor(1,ult,m);
-  return escolha(opcoes(l,pen,ult).sort((a,b)=>valor(b)-valor(a)||qtd(b)-qtd(a)||desempate(b)-desempate(a))[0]);
+  return escolha(opcoes(l,pen,ult,limites[1]).sort((a,b)=>valor(b)-valor(a)||qtd(b)-qtd(a)||desempate(b)-desempate(a))[0]);
 }
 
 function dividirDomingo(ids,d,idx,contexto){
@@ -8826,6 +8842,40 @@ function completarLiderancaDomingo(escalados,lideres,{alvo,ehLider,protegidos,tu
   }
   return escalados;
 }
+
+// Um cargo essencial não pode ser trocado por outro. Retire apenas uma vaga
+// dispensável; se não houver, a cobertura pode exigir uma vaga além da meta.
+function protegerAberturaDomingo(escalados,grupos,{abre,elegivel,protegidos,dispensavel,turno,reserva,alvo,candidatosGerais}){
+  let equipeDia=[...escalados];
+  grupos=Array.from(grupos);
+  for(const ids of grupos){
+    const cobertos=equipeDia.filter(i=>ids.includes(i));
+    if(cobertos.some(abre))continue;
+    const candidatos=ids.filter(i=>!equipeDia.includes(i)&&elegivel(i));
+    const entra=candidatos.find(abre) ?? (!cobertos.length?candidatos[0]:undefined);
+    if(entra===undefined)continue;
+    const possiveis=equipeDia.filter(i=>!protegidos.has(i)&&dispensavel(i,equipeDia,entra))
+      .sort((a,b)=>Number(turno(b)===turno(entra))-Number(turno(a)===turno(entra)));
+    equipeDia=possiveis.length&&equipeDia.length>=alvo?equipeDia.map(i=>i===possiveis[0]?entra:i):[...equipeDia,entra];
+  }
+  // Não escale hoje o último abridor que ainda poderia abrir na próxima data,
+  // se já existe outro abridor neste domingo ou há substituto válido.
+  for(const ids of grupos){
+    const r=ids.filter(reserva);
+    if(!r.length||!r.every(i=>equipeDia.includes(i)))continue;
+    for(const sai of r){
+      if(protegidos.has(sai))continue;
+      const sobram=equipeDia.filter(i=>i!==sai&&ids.includes(i)&&abre(i));
+      const entra=ids.find(i=>!equipeDia.includes(i)&&elegivel(i)&&abre(i));
+      if(entra!==undefined&&dispensavel(sai,equipeDia,entra,true)){equipeDia=equipeDia.map(i=>i===sai?entra:i);break;}
+      if(sobram.length&&dispensavel(sai,equipeDia,null,true)){
+        const outro=candidatosGerais.find(i=>!equipeDia.includes(i)&&turno(i)===turno(sai)&&elegivel(i));
+        equipeDia=outro===undefined?equipeDia.filter(i=>i!==sai):equipeDia.map(i=>i===sai?outro:i);break;
+      }
+    }
+  }
+  return equipeDia;
+}
 function gerarSetoresCore(){
   atualizarTituloEscala();
   integrarLiderancaSalva();
@@ -8839,6 +8889,12 @@ function gerarSetoresCore(){
   const elegiveis=()=>equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
   const ativos=elegiveis();
   const ativosOperacionais=ativos;
+  const gruposEssenciais=new Map(),cargoEssencial=i=>cargoEssencialSetores(equipe[i]);
+  equipe.forEach((f,i)=>{const cargo=cargoEssencial(i);if(!cargo)return;
+    if(!gruposEssenciais.has(cargo))gruposEssenciais.set(cargo,[]);
+    gruposEssenciais.get(cargo).push(i);
+  });
+  const ativosDomSet=new Set(ativos);
   const exigeLiderNoMes=exigeLiderancaNoDomingoSetores();
   if(!ativos.length&&!comEdicao){ const v=$('validacao'); if(v){ v.className='alert bad'; v.innerHTML='⛔ <b>Ninguém da equipe pode trabalhar no domingo</b>: todos estão afastados (AF/EP), de férias, marcados como não aptos ou com folga fixa no domingo. Confira a equipe no passo 1.'; } const sb=$('statusBadge'); if(sb) sb.textContent='Ninguém apto ao domingo'; window.showToast('Não há funcionários aptos ao domingo.','warn'); return; }   // V216: o status ficava preso em “Gerando…”
   if(!ativos.length) avisos.push('Ninguém da equipe está apto para trabalhar no domingo. Confira a equipe.');
@@ -9224,10 +9280,11 @@ function gerarSetoresCore(){
     else if(dividir){
       const r=dividirDomingo(ativosOperacionais,d,idx,{
         historico:estadoAnterior,espera:domingosDeFolga,
-        livre:(i,dia)=>!window.estaDeFeriasNaData?.(i,new Date(ano,mes,dia)),
+        livre:(i,dia,pos)=>!feriasNoDomingo(dia,i)&&(pos!==idx||!violaAncoraBalanco(i,idx)),
+        fechadoNaData:dia=>v387DomingoSemComplemento(dia,bal),
         datas:doms,balanco:bal,
         fixos:modoGeracaoAtual==='mista'?fixados:[],
-        fixosNaData:dia=>modoGeracaoAtual==='mista'?(selecaoManualDomingo[String(dia)]||[]).map(Number):[]
+        fixosNaData:dia=>dia===bal?ativos.filter(i=>vaiTrabalharNoBalanco(i)):modoGeracaoAtual==='mista'?(selecaoManualDomingo[String(dia)]||[]).map(Number):[]
       });
       esc=r.escolhidos;aptosParaPares=r.aptos;
       if(modoGeracaoAtual==='mista'){
@@ -9428,6 +9485,50 @@ function gerarSetoresCore(){
       if(Math.abs(pj.abertura-pj.fechamento)>1)
         observacoes.push(formatarDataDomingo(d)+': '+pj.abertura+' na abertura e '+pj.fechamento+' no fechamento. Mantidas as vagas possíveis, os cargos e as escolhas confirmadas.');
     }
+    if(gruposEssenciais.size&&!ehBalanco&&!semComplemento&&!prevOp&&modoGeracaoAtual!=='manual'&&!(fixosPorIdx[idx]||[]).length){
+      const protegidos=new Set([...(modoGeracaoAtual==='mista'?fixados:[]),
+        ...esc.filter(i=>ehLiderancaDomingo(equipe[i])||horarioManualSelecionado(d,i)||(rodizio2x1&&cicloDe(i)===4&&fechaDupla(i,idx)))]);
+      const podeAbrir=(i,dia)=>{
+        if(horarioManualValido(dia,i))return faixaHorarioDomingo(horarioManualSelecionado(dia,i))==='ABERTURA';
+        return listaHorariosDomingoParaData(dia).some(([ini])=>faixaHorarioDomingo(ini)==='ABERTURA')&&
+          (turnoDivisao(i)==='ABERTURA'||ehIntermediario(equipe[i]));
+      };
+      const apto=(i,dia)=>ativosDomSet.has(i)&&!feriasNoDomingo(dia,i)&&candidatoPodeDomingo5x2(i,dia)&&candidatoRespeitaDescanso(i,dia)&&
+        descansosDoCandidato(i,dia).every(dt=>candidatoPodeReceberDSRPorTurno(i,dt));
+      const ancora=(i,j)=>{
+        const dia=doms[j];return !!dia&&(dia===bal?vaiTrabalharNoBalanco(i):
+          (fixosPorIdx[j]||[]).includes(i)||(modoGeracaoAtual==='mista'&&(selecaoManualDomingo[dia]||[]).map(Number).includes(i)));
+      };
+      const isNext=doms[idx+1]&&doms[idx+1]!==bal&&!v387DomingoSemComplemento(doms[idx+1],bal)&&!(fixosPorIdx[idx+1]||[]).length;
+      const prox=doms[idx+1], aptoProx=i=>isNext&&podeAbrir(i,prox)&&apto(i,prox)&&!(cicloDe(i)===4&&estadoAnterior(i,idx)[1])&&
+        !(ancora(i,idx+2)&&ancora(i,idx+3));
+      const temReserva=new Set();
+      for(const ids of gruposEssenciais.values()){
+        const aptos=ids.filter(aptoProx);
+        // Só se todos os aptos do próximo domingo ficariam impedidos pelo
+        // terceiro seguido. Quem folgou antes continua apto mesmo se entrar agora.
+        if(aptos.length&&aptos.every(i=>estadoAnterior(i,idx)[1]))aptos.forEach(i=>temReserva.add(i));
+      }
+      const dispensavel=(sai,lista,entra,reservando=false)=>{
+        if(modo==='grupos')return false; // Não desmonte grupo confirmado para preencher o posto.
+        if(rodizio2x1&&cicloDe(sai)===4)return false;
+        const cargo=cargoEssencial(sai);
+        if(cargo&&cargo!==cargoEssencial(entra)&&!lista.some(i=>i!==sai&&cargoEssencial(i)===cargo&&podeAbrir(i,d)))return false;
+        if(!reservando&&cargo&&podeAbrir(sai,d)&&!lista.some(i=>i!==sai&&cargoEssencial(i)===cargo&&podeAbrir(i,d))&&
+          !(cargo===cargoEssencial(entra)&&podeAbrir(entra,d)))return false;
+        if(modo==='funcao'){
+          const k=chaveFuncaoDistribuicao(sai),meta=metasFuncoesGlobal[k]?.porDomingo?.[idx],t=turnoDivisao(sai);
+          if(k!==chaveFuncaoDistribuicao(entra)&&lista.filter(i=>chaveFuncaoDistribuicao(i)===k).length<=Number(meta?.total||0))return false;
+          if(meta?.protegerTurnos&&!(k===chaveFuncaoDistribuicao(entra)&&t===turnoDivisao(entra))&&
+              lista.filter(i=>chaveFuncaoDistribuicao(i)===k&&turnoDivisao(i)===t).length<=Number(meta[t.toLowerCase()]||0))return false;
+        }
+        return true;
+      };
+      esc=protegerAberturaDomingo(esc,gruposEssenciais.values(),{abre:i=>podeAbrir(i,d),turno:turnoDivisao,protegidos,dispensavel,
+        alvo:alvoDia,candidatosGerais:ativos,reserva:i=>temReserva.has(i),elegivel:i=>apto(i,d)&&podeDomingo(i,idx)&&
+          !(cicloDe(i)===4&&estadoAnterior(i,idx)[0])&&
+          ![[idx-1,idx,idx+1],[idx,idx+1,idx+2]].some(seq=>seq.every(j=>j===idx|| (j===idx-1?estadoAnterior(i,idx)[1]:ancora(i,j))))});
+    }
     if(semComplemento){
       esc=esc.filter(i=>!window.estaDeFeriasNaData?.(i,new Date(ano,mes,d)));
       const qtd=esc.length;
@@ -9452,6 +9553,12 @@ function gerarSetoresCore(){
       esc.forEach(i=>{
         if(!horarioDomingoSelecionado(d,i)) (comEdicao?pendencias:errosHorarios).push(`${formatarDataDomingo(d)}: ${equipe[i].nome} está sem horário de domingo. Confira os horários em Configurações.`);
       });
+    }
+    if(!ehBalanco)for(const [cargo,ids] of gruposEssenciais){
+      if(!ids.some(i=>esc.includes(i)&&horarioDomingoSelecionado(d,i)&&faixaHorarioDomingo(horarioDomingoSelecionado(d,i))==='ABERTURA')){
+        const detalhe=ids.some(i=>esc.includes(i))?'tem equipe, mas ninguém na abertura':'sem ninguém escalado';
+        (comEdicao?pendencias:avisos).push(formatarDataDomingo(d)+': '+cargo+' '+detalhe+'. Confira a cobertura da abertura.');
+      }
     }
     // V94: cobertura funcional do Açougue é obrigatória no motor.
     if(modoGeracaoAtual!=='manual' && !ehBalanco){
@@ -9810,7 +9917,7 @@ function atribuirHorariosAutomaticosDomingo(d,indices,isBalanco=false){
     for(const i of flex){
       const k=chaveFuncaoDistribuicao(i)||String(equipe[i]?.cargo||''),c=porCargo.get(k)||{};
       const permitidos=lados.filter(t=>listaHorarios.some(([ini])=>faixaHorarioDomingo(ini)===t));
-      permitidos.sort((a,b)=>(c[a]||0)-(c[b]||0)||total[a]-total[b]);
+      permitidos.sort((a,b)=>(cargoEssencialSetores(equipe[i])&&!c.ABERTURA?Number(b==='ABERTURA')-Number(a==='ABERTURA'):0)||(c[a]||0)-(c[b]||0)||total[a]-total[b]);
       if(permitidos.length){gravar(i,permitidos[0]);contar(i,horariosGeradosDomingo[String(d)][String(i)]);}
     }
   }else if(false&&(setor==='açougue'||setor==='acougue')){   // V311: sem a divisão fixa 3+2 / 3+3 do Açougue; vale a divisão geral abaixo
@@ -9906,7 +10013,7 @@ function renderSelecaoDomingosGeracao(){
         <span class="dom-func-main">
           <b>${htmlEsc(f.nome)}</b>
           ${emFerias?'<span class="dom-ferias-status">FÉRIAS</span>':''}
-          <small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)}${f.subsetor?` • ${htmlEsc(f.subsetor)}`:''}${emFerias?'':foraDom(f)?' • '+(String(f.situacao||'A').toUpperCase()!=='A'?'AFASTADO(A)'+(f.situacaoDetalhe?' — '+htmlEsc(String(f.situacaoDetalhe).toUpperCase()):''):Number(f.folgaFixa)===0?'FOLGA FIXA NO DOMINGO':'NÃO APTO'):(ehLiderancaDomingo(f)?' • ⭐ LIDERANÇA':'')} • ${htmlEsc(String(f.turno||'SEM TURNO').toUpperCase())}</small>
+          <small>${htmlEsc(f.cargo)} • ${htmlEsc(f.setor)}${f.subsetor?` • ${htmlEsc(f.subsetor)}`:''}${emFerias?'':foraDom(f)?' • '+(String(f.situacao||'A').toUpperCase()!=='A'?'AFASTADO(A)'+(f.situacaoDetalhe?' — '+htmlEsc(String(f.situacaoDetalhe).toUpperCase()):''):Number(f.folgaFixa)===0?'FOLGA FIXA NO DOMINGO':'NÃO APTO'):(ehLiderancaDomingo(f)?' • ⭐ LIDERANÇA':'')} • ${htmlEsc(ehIntermediario(f)?'INTERMEDIÁRIO':String(f.turno||'SEM TURNO').toUpperCase())}</small>
           ${(modo==='manual' || ehBalanco) && checked ? `<div class="dom-hour"><span>⏰</span><select class="func-dom-hour" data-dom-hour-func="${d}" data-func="${i}">${opcoesHorarioManual(horarioManualSelecionado(d,i),d)}</select></div>${ehBalanco?'':`<div class="dom-hour"><span>🛌</span><small style="font-weight:700">Folga posterior:</small><select class="func-folga-pos" data-dom-folga="${d}" data-func="${i}">${opcoesAntecipacaoPosterior(i,d)}</select></div>`}` : ''}
         </span>
       </label>`;
@@ -14261,7 +14368,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   let porCard={}; try{ porCard=JSON.parse(localStorage.getItem(CHC)||'{}')||{}; }catch(e){}
   const chaveCard=d=>`${$id('setorSelecionado')?.value||''}|${$id('ano')?.value}-${$id('mes')?.value}-${d}`;
   const cfgDe=d=>({...cfg,...(porCard[chaveCard(d)]||{})});
-  const turnoDe=f=>{ const t=String(f?.turno||'').toUpperCase(); return t.startsWith('ABERT')?'ab':t.startsWith('FECH')?'fe':''; };
+  const turnoDe=f=>{ if(ehIntermediario(f)) return 'in'; const t=String(f?.turno||'').trim().toUpperCase(); return t.startsWith('ABERT')?'ab':t.startsWith('FECH')?'fe':''; };
   const semAc=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'');
   const admIso=s=>{ s=String(s||''); let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if(m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`; m=s.match(/^\d{4}-\d{2}-\d{2}/); return m?m[0]:''; };
   let aplicando=false, agendado=0;
@@ -14270,7 +14377,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const lista=card.querySelector('.dom-funcs'); if(!lista) return null;
     div=document.createElement('div'); div.className='v222-ctrl v223-card'; div.dataset.dom=d;
     div.innerHTML=`<label>Ordenar <select data-v222="ordem"><option value="az">Nome: A → Z</option><option value="za">Nome: Z → A</option><option value="antigos">Admissão: mais antigos</option><option value="novos">Admissão: mais novos</option></select></label>`
-      +`<label>Turno <select data-v222="turno"><option value="todos">Todos</option><option value="ab">🌅 Só abertura</option><option value="fe">🌙 Só fechamento</option></select></label>`
+      +`<label>Turno <select data-v222="turno"><option value="todos">Todos</option><option value="ab">🌅 Só abertura</option><option value="in">☀️ Só intermediários</option><option value="fe">🌙 Só fechamento</option></select></label>`
       +`<label>Função <select data-v222="funcao"><option value="todas">Todas</option></select></label>`;   // V226
     div.addEventListener('change',e=>{ const s=e.target.closest('select[data-v222]'); if(!s) return; const k=chaveCard(d);
       porCard[k]={...(porCard[k]||{}),[s.dataset.v222]:s.value};   // cada domingo tem o seu filtro
@@ -14313,7 +14420,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
           const t=turnoDe(f); const oculto=(c.turno!=='todos'&&t!==c.turno)||(c.funcao!=='todas'&&fn!==c.funcao); row.classList.toggle('v222-oculto',oculto);
           const x=cont.get(fn)||[0,0,0]; x[2]++; if(ch.checked) x[1]++; if(!oculto&&(!soEsc||ch.checked)) x[0]++; cont.set(fn,x);
           const main=row.querySelector('.dom-func-main'); if(!main) return;
-          let tag=main.querySelector(':scope > .v222-t'); const cls='v222-t '+(t||'sem'), txt=t==='ab'?'🌅 Abertura':t==='fe'?'🌙 Fechamento':'Sem turno';
+          let tag=main.querySelector(':scope > .v222-t'); const cls='v222-t '+(t||'sem'), txt=t==='ab'?'🌅 Abertura':t==='in'?'☀️ Intermediário':t==='fe'?'🌙 Fechamento':'Sem turno';
           if(!tag){ tag=document.createElement('span'); main.querySelector(':scope > b')?.after(tag); }
           if(tag.className!==cls) tag.className=cls; if(tag.textContent!==txt) tag.textContent=txt;
         });
@@ -18504,14 +18611,6 @@ function domingosQuantidadeForaDoSugerido(){
   // V377: o total por turno não protege dois colegas do mesmo cargo e horário.
   const postosCache=new WeakMap();
   const normalizarPosto=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
-  function cargoEssencialFolga(f){
-    const cargo=normalizarPosto(f?.cargo), setor=normalizarPosto(f?.setor);
-    if(/^padeir[oa]s?\b/.test(cargo))return 'Padeiro';
-    if(/^confeiteir[oa]s?\b/.test(cargo))return 'Confeiteiro';
-    if(/^acougueir[oa]s?\b/.test(cargo))return 'Açougueiro';
-    if(/^balconista\b/.test(cargo)&&(/laticinio/.test(cargo)||/laticinio/.test(setor)))return 'Balconista de laticínios';
-    return '';
-  }
   function postosDaFolga(f){
     if(!f||typeof f!=='object')return [];
     if(postosCache.has(f))return postosCache.get(f);
@@ -18526,7 +18625,7 @@ function domingosQuantidadeForaDoSugerido(){
     ]:[];
     // V380: colegas do mesmo turno e início podem ter cargos diferentes.
     if(grupo&&inicio)postos.push(['@horario|'+grupo+'|'+inicio,grupo.toLowerCase()+' · '+inicio,true]);
-    const essencial=cargoEssencialFolga(f);
+    const essencial=cargoEssencialSetores(f);
     const faixaEssencial=grupo||(ehIntermediario(f)?'INTERMEDIÁRIO':'');
     if(SETORES&&essencial&&faixaEssencial){
       const setor=normalizarPosto(f.setor||document.getElementById('setorSelecionado')?.value);
@@ -18631,6 +18730,12 @@ function domingosQuantidadeForaDoSugerido(){
     }
     return carga;
   }
+  // Dias de pico admitem folgas quando necessárias. O custo cresce com a
+  // concentração e nunca substitui descanso, cobertura essencial ou folga fixa.
+  function custoPicoFolgas(dt,n){
+    const dia=dt.getDay();
+    return SETORES&&(dia===5||dia===6)?200*n*n+260*n:0;
+  }
   function impactoFolga(i,dt,carga){
     const t=turnoDaFolga(equipeAtual()[i]),dia=carga[dataKey(dt)];
     // No feriado de folga, a pessoa já está fora da operação: contar DSR não tira outra pessoa.
@@ -18645,7 +18750,7 @@ function domingosQuantidadeForaDoSugerido(){
     return {semCobertura:(conhecido&&dia.total[t]>0&&disponiveis<=1?1:0)+(risco>=2?1:0)+posto.vazios,
       essenciais:posto.essenciais,concentracao:posto.concentracao,pressao:posto.pressao,
       desequilibrio:conhecido&&dia.total[t]>0&&dia.total[contra]>0?Math.max(0,Math.max(0,Math.abs(f[t]+1-f[contra])-1)-Math.max(0,Math.abs(f[t]-f[contra])-1)):0,
-      penalidade:maisCarregado*510+diferenca*275+(conhecido&&dia.total[t]>0?180*(f[t]+1)/dia.total[t]:0)+risco*2500};
+      penalidade:maisCarregado*510+custoPicoFolgas(dt,maisCarregado+1)-custoPicoFolgas(dt,maisCarregado)+diferenca*275+(conhecido&&dia.total[t]>0?180*(f[t]+1)/dia.total[t]:0)+risco*2500};
   }
   function pontuar(i,dt,carga,pessoaDesignadas){
     const dia=dt.getDay(),preferencia=dia>=1&&dia<=4?100:dia===5?45:10;
@@ -18738,13 +18843,13 @@ function domingosQuantidadeForaDoSugerido(){
   // Segunda passada: corrige concentração criada pelo planejamento pessoa a pessoa.
   // Só move uma folga automática se a semana e a fronteira continuarem válidas.
   function redistribuirTurnos(pessoas,semanas,designadas,carga,travadas={}){
-    const peso=d=>{
+    const peso=(d,dt)=>{
       const f=d.folgas,t=d.total,n=f.ABERTURA+f.FECHAMENTO+f.OUTROS;
       const vazios=['ABERTURA','FECHAMENTO'].filter(k=>t[k]>0&&f[k]>=t[k]).length;
       const l=d.lideres,turnos=['ABERTURA','FECHAMENTO'];
       const setorSemLider=l&&Object.keys(l.total).some(k=>l.total[k]>0)&&Object.keys(l.total).every(k=>l.total[k]===l.folgas[k]);
       const turnosSemLider=l?turnos.filter(k=>l.total[k]>0&&l.folgas[k]===l.total[k]).length:0;
-      return vazios*1e6 + n*n*160 + (f.ABERTURA-f.FECHAMENTO)**2*120+(setorSemLider?20000:0)+turnosSemLider*2500;
+      return vazios*1e6 + n*n*160 + custoPicoFolgas(dt,n) + (f.ABERTURA-f.FECHAMENTO)**2*120+(setorSemLider?20000:0)+turnosSemLider*2500;
     };
     const forte=dt=>cfg.folgaMoavi&&vendaForte(dt)?1000:0;
     const pares=ds=>ds.slice().sort().reduce((n,k,j,s)=>n+(j>0&&vizinha(dataDe(k),dataDe(s[j-1]))?1:0),0);
@@ -18783,9 +18888,9 @@ function domingosQuantidadeForaDoSugerido(){
               const riscoA=riscoPostos(dadosA,f,-1),riscoB=riscoPostos(dadosB,f);
               if(riscoB.essenciais>0)continue;
               const essenciais=-riscoA.essenciais,vazios=-riscoA.vazios-riscoB.vazios,concentracao=-riscoA.concentracao-riscoB.concentracao,pressao=-riscoA.pressao-riscoB.pressao;
-              const antes=peso(dadosA)+peso(dadosB)+forte(a);
+              const antes=peso(dadosA,a)+peso(dadosB,b)+forte(a);
               mexerCarga(dadosA,f,-1); mexerCarga(dadosB,f,1);
-              const depois=peso(dadosA)+peso(dadosB)+forte(b),delta=antes-depois;
+              const depois=peso(dadosA,a)+peso(dadosB,b)+forte(b),delta=antes-depois;
               const esvaziouTurno=['ABERTURA','FECHAMENTO'].some(t=>dadosB.total[t]>0&&dadosB.folgas[t]===dadosB.total[t]&&turnoDaFolga(f)===t);
               mexerCarga(dadosA,f,1); mexerCarga(dadosB,f,-1);
               if(esvaziouTurno)continue;
@@ -19448,7 +19553,7 @@ function domingosQuantidadeForaDoSugerido(){
       const vazios=['ABERTURA','FECHAMENTO'].filter(x=>t[x]>0&&f[x]>=t[x]).length+Object.values(d.postos||{}).filter(x=>x.total>0&&x.folgas>=x.total).length;
       const horarios=Object.values(d.postos||{}).reduce((n,x)=>n+(x.faixa?excessoHorario(x):0),0);
       const essenciais=Object.values(d.postos||{}).filter(x=>x.essencial&&x.total>0&&x.folgas>=x.total).length+conflitosFolgaHortifruti(d).length;
-      return [acc[0]+essenciais,acc[1]+vazios,acc[2]+horarios,acc[3]+folgas*folgas,acc[4]+Math.abs(f.ABERTURA-f.FECHAMENTO)];
+      return [acc[0]+essenciais,acc[1]+vazios,acc[2]+horarios,acc[3]+160*folgas*folgas+custoPicoFolgas(dt,folgas),acc[4]+Math.abs(f.ABERTURA-f.FECHAMENTO)];
     },[0,0,0,0,0]);
     const melhorQue=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false;};
     let melhor=atual, nota=custo(atual);

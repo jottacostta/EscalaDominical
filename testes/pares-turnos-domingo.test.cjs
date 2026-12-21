@@ -70,7 +70,8 @@ test('V420 Misto 50% preserva a meta mensal ímpar no gerador e independe da ord
    await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
    return await p.evaluate(({mes,n,inverter})=>{
     $('mes').value=String(mes);$('ano').value='2027';$('modoGeracao').value='mista';$('modoCobertura').value='50';
-    equipe=['Padeiro','Confeiteiro','Balconista'].slice(0,n).map((cargo,i)=>({
+    // Este cenário mede o arredondamento sem mínimos de abertura dominical.
+    equipe=['Operador de Padaria','Auxiliar de Padaria','Balconista'].slice(0,n).map((cargo,i)=>({
      nome:'Pessoa fictícia '+i,matricula:'9980'+i,turno:'ABERTURA',horario:'06:00-14:20',
      cargo,setor:'Padaria',situacao:'A',folgaPendente:false
     }));
@@ -220,5 +221,130 @@ test('V420: equipe pequena do Hortifruti separa as folgas dos líderes e balconi
   assert.equal(r.fixas,true);
   assert.ok(r.avisos.some(s=>/2027-02-16.*Hortifruti, encarregado e balconista da abertura/.test(s)));
   assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});
+
+test('V421 filtra intermediários no domingo comum e no balanço sem desmarcar pessoas',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(); await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(html).href);
+  await p.evaluate(()=>{
+   $('mes').value='0'; $('ano').value='2027'; $('modoGeracao').value='mista';
+   datasBalanco=[{a:2027,m:0,d:24}];
+   equipe=[['ABERTURA','06:00-14:20'],['ABERTURA','10:00-18:20'],['FECHAMENTO','14:00-22:20'],['INTERMEDIARIO','11:00-19:20']]
+    .map(([turno,horario],i)=>({nome:'Pessoa teste '+i,matricula:'9900'+i,turno,horario,cargo:'Balconista',setor:'Padaria',situacao:'A',folgaFixa:2,folgaPendente:false}));
+   selecaoManualDomingo={3:[0,1],24:[0,2,3]};
+   renderSelecaoDomingosGeracao();
+  });
+  await p.waitForFunction(()=>document.querySelector('#selecaoDomingosMista [data-geracao-dom="3"] select[data-v222="turno"] option[value="in"]'));
+  const r=await p.evaluate(()=>{
+   const card=(area,d)=>document.querySelector('#'+area+' [data-geracao-dom="'+d+'"]');
+   const misto=card('selecaoDomingosMista',3), bal=card('selecaoDomingosManual',24);
+   const set=(c,v)=>{const el=c.querySelector('select[data-v222="turno"]');el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));};
+   const get=(c)=>[...c.querySelectorAll('.dom-funcs .dom-func:not(.v222-oculto) input[data-func]')].map(x=>+x.dataset.func);
+   set(misto,'in'); set(bal,'in');
+   const filtrados=[get(misto),get(bal)];
+   const rotulos=[...bal.querySelectorAll('.v222-t.in')].map(x=>x.textContent);
+   const nomeBal=bal.querySelector('h3').textContent;
+   set(misto,'ab'); const abertura=get(misto);
+   set(bal,'fe'); const fechamento=get(bal);
+   set(misto,'todos');set(bal,'todos');
+   return {filtrados,rotulos,nomeBal,abertura,fechamento,todos:[get(misto),get(bal)],marcados:selecaoManualDomingo};
+  });
+  assert.match(r.nomeBal,/Domingo de balanço/);
+  assert.deepEqual(r.filtrados,[[1,3],[1,3]]);
+  assert.deepEqual(r.rotulos,['☀️ Intermediário','☀️ Intermediário']);
+  assert.deepEqual(r.abertura,[0]); assert.deepEqual(r.fechamento,[2]);
+  assert.deepEqual(r.todos,[[0,1,2,3],[0,1,2,3]]);
+  assert.deepEqual(r.marcados,{3:[0,1],24:[0,2,3]});
+ }finally{await b.close();}
+});
+
+test('V422 deixa menos folgas por dia na sexta e no sábado, mantendo fixas e o 5×2',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(); await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='2'; $('ano').value='2027'; $('modoGeracao').value='motor';
+   equipe=Array.from({length:24},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'991'+i,cargo:'Operador',
+    turno:i%2?'FECHAMENTO':'ABERTURA',horario:i%2?'14:00-22:20':'06:00-14:20',
+    setor:'Frente de Loja',situacao:'A',folgaFixa:i===0?5:i===1?6:null,folgaPendente:i>1}));
+   trabalhoDomingo=Object.fromEntries([7,14,21,28].map((d,j)=>[d,equipe.map((_,i)=>i).filter(i=>i%4<2=== (j%2===0))]));
+   trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   const plano=window.motor5x2.construir();
+   const semana=['08','09','10','11','12','13'].map(d=>'2027-03-'+d);
+   const abertas=semana.map(k=>{const d=plano.equilibrioTurnos[k];return {n:Object.values(d.folgas).reduce((a,b)=>a+b,0),
+    turnos:['ABERTURA','FECHAMENTO'].every(t=>d.folgas[t]<d.total[t])};});
+   return {auditoria:plano.auditoria,abertas,fixas:[plano.pessoas[0].folgas.includes('2027-03-12'),plano.pessoas[1].folgas.includes('2027-03-13')]};
+  });
+  assert.equal(r.auditoria.ok,true,JSON.stringify(r.auditoria.erros));
+  assert.deepEqual(r.fixas,[true,true]);
+  assert.ok(r.abertas.every(d=>d.turnos));
+  const [a,b1,c,d,sex,sab]=r.abertas.map(d=>d.n);
+  assert.ok(a+b1+c+d>2*(sex+sab),JSON.stringify(r.abertas));
+ }finally{await b.close();}
+});
+
+test('V423 reserva um abridor para o próximo domingo sem retirar seleção protegida',()=>{
+ const inicio=fonte.indexOf('function protegerAberturaDomingo(');
+ const fim=fonte.indexOf('function gerarSetoresCore()',inicio);
+ const proteger=vm.runInThisContext(fonte.slice(inicio,fim)+'\nprotegerAberturaDomingo');
+ const op={abre:i=>i!==3,elegivel:()=>true,protegidos:new Set([0]),dispensavel:()=>true,
+   turno:()=>'ABERTURA',reserva:i=>i===1,alvo:3,candidatosGerais:[0,1,2,3]};
+ assert.deepEqual(proteger([0,1,3],new Map([['Padeiro',[0,1,2]]]).values(),op),[0,2,3]);
+});
+test('V423 mantém a abertura dos três cargos no domingo 17 e preserva domingo sem complemento',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='mista';$('modoCobertura').value='50';
+   const nomes=['Padeiro','Açougueiro','Balconista Laticínios'];
+   equipe=Array.from({length:15},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'992'+i,
+    turno:i<3?'FECHAMENTO':'ABERTURA',horario:i<3?'14:00-22:20':i===3?'10:00-18:20':'06:00-14:20',
+    cargo:i<6?nomes[i%3]:'Operador',setor:'Teste',situacao:'A',folgaPendente:true}));
+   const manuais=[6,7,8,9,10,11,12,13,14];
+   trabalhoFeriado={};folgasCompensatorias={};datasBalanco=[];
+   selecaoManualDomingo={17:manuais.slice()};
+   v387GuardarDomingos([3,10],false);
+   window.gerarSetoresCore();
+   const escala=(trabalhoDomingo[17]||[]).slice();
+   const ab=escala.filter(i=>i<6&&faixaHorarioDomingo(horarioDomingoSelecionado(17,i))==='ABERTURA');
+   v387GuardarDomingos([3,10,17],false);
+   window.gerarSetoresCore();
+   return {ab,escala,fechado:trabalhoDomingo[17],aviso:$('validacao').textContent,manuais};
+  });
+  assert.deepEqual(r.ab.sort((a,b)=>a-b),[3,4,5]);
+  assert.ok(r.manuais.every(i=>r.escala.includes(i)));
+  assert.deepEqual(r.fechado,r.manuais);
+  assert.match(r.aviso,/17\/01\/2027: Padeiro sem ninguém escalado/);
+ }finally{await b.close();}
+});
+
+test('V423 Dividir evita três domingos antes do balanço de 24/01 sem alterar convocados',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();
+  await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='motor';$('modoCobertura').value='dividir';
+   equipe=['Operador','Operador','Operador','Balconista','Balconista','Balconista','Balconista'].map((cargo,i)=>({
+    nome:'Pessoa fictícia '+i,matricula:'993'+i,cargo,turno:i%2?'FECHAMENTO':'ABERTURA',
+    horario:i%2?'14:00-22:20':'06:00-14:20',setor:'Mercearia',situacao:'A',folgaFixa:2,folgaPendente:false
+   }));
+   montarHistoricoManual();
+   datasBalanco=[{a:2027,m:0,d:24}];
+   const convocados=[0,1,2,3,4,5];
+   trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};selecaoManualDomingo={24:convocados.slice()};
+   window.gerarSetoresCore();
+   return {convocados,dom:trabalhoDomingo,ok:Boolean(ultimaEscala),msg:$('validacao').textContent,checks:auditarResultadoFinal(trabalhoDomingo,0)};
+  });
+  assert.deepEqual(r.dom[24],r.convocados);
+  assert.ok(r.dom[17].length>0);
+  assert.ok(r.dom[10].length>0);
+  assert.ok(r.convocados.every(i=>!r.dom[10].includes(i)||!r.dom[17].includes(i)),JSON.stringify(r.dom));
+  assert.ok(!r.checks.some(e=>/3 domingos consecutivos/.test(e)),r.msg);
+  assert.doesNotMatch(r.msg,/bloqueada pela auditoria final/);
  }finally{await b.close();}
 });
