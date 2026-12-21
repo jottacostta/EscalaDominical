@@ -321,3 +321,30 @@ test('V423 mantém a abertura dos três cargos no domingo 17 e preserva domingo 
   assert.match(r.aviso,/17\/01\/2027: Padeiro sem ninguém escalado/);
  }finally{await b.close();}
 });
+
+test('V423 Dividir evita três domingos antes do balanço de 24/01 sem alterar convocados',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();
+  await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='motor';$('modoCobertura').value='dividir';
+   equipe=['Operador','Operador','Operador','Balconista','Balconista','Balconista','Balconista'].map((cargo,i)=>({
+    nome:'Pessoa fictícia '+i,matricula:'993'+i,cargo,turno:i%2?'FECHAMENTO':'ABERTURA',
+    horario:i%2?'14:00-22:20':'06:00-14:20',setor:'Mercearia',situacao:'A',folgaFixa:2,folgaPendente:false
+   }));
+   montarHistoricoManual();
+   datasBalanco=[{a:2027,m:0,d:24}];
+   const convocados=[0,1,2,3,4,5];
+   trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};selecaoManualDomingo={24:convocados.slice()};
+   window.gerarSetoresCore();
+   return {convocados,dom:trabalhoDomingo,ok:Boolean(ultimaEscala),msg:$('validacao').textContent,checks:auditarResultadoFinal(trabalhoDomingo,0)};
+  });
+  assert.deepEqual(r.dom[24],r.convocados);
+  assert.ok(r.dom[17].length>0);
+  assert.ok(r.dom[10].length>0);
+  assert.ok(r.convocados.every(i=>!r.dom[10].includes(i)||!r.dom[17].includes(i)),JSON.stringify(r.dom));
+  assert.ok(!r.checks.some(e=>/3 domingos consecutivos/.test(e)),r.msg);
+  assert.doesNotMatch(r.msg,/bloqueada pela auditoria final/);
+ }finally{await b.close();}
+});

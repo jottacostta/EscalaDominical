@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V423 [ChatGPT] — DOMINGOS: protege a abertura dos cargos essenciais e reserva opções para o domingo seguinte.
+V423 [ChatGPT] — DOMINGOS: protege a abertura dos cargos essenciais e usa a seleção real do balanço ao dividir por cargo e turno, evitando o terceiro domingo seguido.
 V422 [ChatGPT] — FOLGAS: prioriza a cobertura de sexta e sábado na geração e na otimização.
 V421 [ChatGPT] — SELEÇÃO DE DOMINGO: adiciona filtro e identificação de intermediários, inclusive no balanço.
 V420 [ChatGPT] — DOMINGOS: distribui as sobras de vaga no Misto e protege a cobertura de liderança quando há duas ou mais lideranças aptas.
@@ -8246,7 +8246,7 @@ function planejarTrioDomingos(grupo,turnos,idx,contexto,ranking){
     const pos=idx+k, dia=datas[pos];
     return pos>=fim?{livres:7,fixos:0,projecao:true}:
       {livres:mascara(grupo.filter(i=>livre(i,dia,pos))),fixos:mascara(fixosNaData(dia)),
-       balanco:dia===balanco};
+       balanco:dia===balanco,fechado:!!contexto.fechadoNaData?.(dia)};
   });
   const cache=new Map();
   const cobertura=(m,limite)=>{
@@ -8257,9 +8257,11 @@ function planejarTrioDomingos(grupo,turnos,idx,contexto,ranking){
     // Depois: cobertura do cargo, cobertura dos turnos e projeção.
     return qtd(m&limite.fixos)*100000+total*1000+porTurno*10;
   };
-  const opcoes=(l,a,b)=>{
-    if(l.balanco)return [7];
-    const aptos=l.livres&~(a&b), obrigatorios=l.fixos&aptos;
+  const opcoes=(l,a,b,prox)=>{
+    // Balanço/fechado já têm seleção definida; não simule o grupo inteiro.
+    if(l.balanco||l.fechado)return [l.fixos&l.livres];
+    const ancora=prox&&(prox.balanco||prox.fechado)?prox.fixos&prox.livres:0;
+    const aptos=l.livres&~(a&b)&~(b&ancora), obrigatorios=l.fixos&aptos;
     return mascaras.filter(m=>(m&aptos)===m&&(m&obrigatorios)===obrigatorios&&
       qtd(m)<=Math.max(2,qtd(obrigatorios)));
   };
@@ -8268,14 +8270,14 @@ function planejarTrioDomingos(grupo,turnos,idx,contexto,ranking){
     const chave=k*64+a*8+b;
     if(cache.has(chave))return cache.get(chave);
     const l=limites[k];
-    const valor=Math.max(...opcoes(l,a,b).map(m=>cobertura(m,l)+melhor(k+1,b,m)));
+    const valor=Math.max(...opcoes(l,a,b,limites[k+1]).map(m=>cobertura(m,l)+melhor(k+1,b,m)-qtd(m&a&b)*1000000));
     cache.set(chave,valor);
     return valor;
   }
   const prioridade=[...grupo].sort(ranking);
   const desempate=m=>prioridade.reduce((n,i,k)=>n+((m&mascara([i]))?1<<(2-k):0),0);
   const l=limites[0], valor=m=>cobertura(m,l)+melhor(1,ult,m);
-  return escolha(opcoes(l,pen,ult).sort((a,b)=>valor(b)-valor(a)||qtd(b)-qtd(a)||desempate(b)-desempate(a))[0]);
+  return escolha(opcoes(l,pen,ult,limites[1]).sort((a,b)=>valor(b)-valor(a)||qtd(b)-qtd(a)||desempate(b)-desempate(a))[0]);
 }
 
 function dividirDomingo(ids,d,idx,contexto){
@@ -9278,10 +9280,11 @@ function gerarSetoresCore(){
     else if(dividir){
       const r=dividirDomingo(ativosOperacionais,d,idx,{
         historico:estadoAnterior,espera:domingosDeFolga,
-        livre:(i,dia)=>!window.estaDeFeriasNaData?.(i,new Date(ano,mes,dia)),
+        livre:(i,dia,pos)=>!feriasNoDomingo(dia,i)&&(pos!==idx||!violaAncoraBalanco(i,idx)),
+        fechadoNaData:dia=>v387DomingoSemComplemento(dia,bal),
         datas:doms,balanco:bal,
         fixos:modoGeracaoAtual==='mista'?fixados:[],
-        fixosNaData:dia=>modoGeracaoAtual==='mista'?(selecaoManualDomingo[String(dia)]||[]).map(Number):[]
+        fixosNaData:dia=>dia===bal?ativos.filter(i=>vaiTrabalharNoBalanco(i)):modoGeracaoAtual==='mista'?(selecaoManualDomingo[String(dia)]||[]).map(Number):[]
       });
       esc=r.escolhidos;aptosParaPares=r.aptos;
       if(modoGeracaoAtual==='mista'){
