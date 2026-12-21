@@ -18534,6 +18534,24 @@ function domingosQuantidadeForaDoSugerido(){
   // Num grupo maior podem sair duas ou mais, mantendo pelo menos metade.
   const limiteFolgasHorario=p=>Math.floor(p.total/2);
   const excessoHorario=p=>Math.max(0,p.folgas-limiteFolgasHorario(p));
+  const gruposFolgaHortifruti=[
+    ['enc','sub','encarregado e subencarregado'],
+    ['enc','ab','encarregado e balconista da abertura'],
+    ['sub','fe','subencarregado e balconista do fechamento']
+  ];
+  function papelFolgaHortifruti(f){
+    if(!SETORES||!f||!/^(flv\b|horti[ -]?fruti|frutas,? legumes)/.test(normalizarPosto(f.setor||$('setorSelecionado')?.value)))return '';
+    const lider=classificacaoLideranca(f);
+    if(lider==='enc'||lider==='sub')return lider;
+    if(!/^balconista\b/.test(normalizarPosto(f.cargo)))return '';
+    const t=turnoDaFolga(f);
+    return t==='ABERTURA'?'ab':t==='FECHAMENTO'?'fe':'';
+  }
+  function conflitosFolgaHortifruti(dia,papel='',delta=0){
+    const h=dia?.hortifruti;
+    return h?gruposFolgaHortifruti.filter(([a,b])=>
+      h[a]+(a===papel?delta:0)>0&&h[b]+(b===papel?delta:0)>0):[];
+  }
   function riscoPostos(dia,f,delta=1){
     let vazios=0,essenciais=0,concentracao=0,pressao=0;
     if(dia?.postos)for(const [chave] of postosDaFolga(f)){
@@ -18544,6 +18562,8 @@ function domingosQuantidadeForaDoSugerido(){
       if(p.faixa)pressao+=Math.max(0,p.folgas+delta-limiteFolgasHorario(p))-excessoHorario(p);
       else concentracao+=Math.max(0,p.folgas+delta-1)-Math.max(0,p.folgas-1);
     }
+    const papel=papelFolgaHortifruti(f);
+    if(papel&&dia?.hortifruti)essenciais+=conflitosFolgaHortifruti(dia,papel,delta).length-conflitosFolgaHortifruti(dia).length;
     return {vazios,essenciais,concentracao,pressao};
   }
   const vazio=()=>({ABERTURA:0,FECHAMENTO:0,OUTROS:0});
@@ -18565,6 +18585,7 @@ function domingosQuantidadeForaDoSugerido(){
   function mexerCarga(dia,f,delta){
     const t=turnoDaFolga(f);
     dia.folgas[t]+=delta;
+    const h=dia.hortifruti&&papelFolgaHortifruti(f);if(h)dia.hortifruti[h]+=delta;
     if(dia.postos)for(const [chave] of postosDaFolga(f))if(dia.postos[chave])dia.postos[chave].folgas+=delta;
     if(dia.lideres&&ehLiderancaDomingo(f))dia.lideres.folgas[t]+=delta;
     const grupo=grupoCoberturaLider(f);
@@ -18590,6 +18611,7 @@ function domingosQuantidadeForaDoSugerido(){
       if(lideranca&&dataGerenciada(dt)&&dt.getDay()!==0)dia.lideres={total:vazio(),folgas:vazio()};
       equipeAtual().forEach((f,i)=>{
         if(String(f?.situacao||'A').toUpperCase()!=='A'||window.estaDeFeriasNaData?.(i,dt))return;
+        const h=dia.postos&&papelFolgaHortifruti(f);if(h)dia.hortifruti||={enc:0,sub:0,ab:0,fe:0};
         const t=turnoDaFolga(f); dia.total[t]++;
         if(dia.postos)for(const [chave,rotulo,faixa=false,essencial=false] of postosDaFolga(f))if(essencial||efetivo.get(chave)>1){
           (dia.postos[chave]||={rotulo,total:0,folgas:0,faixa,essencial}).total++;
@@ -18689,7 +18711,7 @@ function domingosQuantidadeForaDoSugerido(){
     // V303: ordem — 1) nunca passar de 5 dias seguidos; 2) folgas separadas; 3) melhor pontuação (evita terminar a semana com sequência longa).
     const nota=x=>x.custo.score-(x.seq.final>=4?400*(x.seq.final-3):0);
     const opcoesPorModo=new Map();
-    const buscar=(modo,preservarTurnos=false,preservarHorario=false,soPrevisaoValida=false)=>{
+    const buscar=(modo,preservarTurnos=false,preservarHorario=false,soPrevisaoValida=false,protegerEssenciais=false)=>{
       if(!opcoesPorModo.has(modo)){
         const candidatas=sem.filter(dt=>(modo==='separada'?candidatoValido:candidatoUltimoRecurso)(i,dt,selecionadas,pessoaDesignadas)&&!esvaziaCoberturaLider(carga[dataKey(dt)],f));
         let opcoes=combinacoes(candidatas,falta).map(avaliar);
@@ -18699,6 +18721,7 @@ function domingosQuantidadeForaDoSugerido(){
       }
       let opcoes=opcoesPorModo.get(modo);
       if(soPrevisaoValida)opcoes=opcoes.filter(x=>!x.excessoProxima);
+      if(protegerEssenciais)opcoes=opcoes.filter(x=>!x.custo.essenciais);
       if(preservarTurnos)opcoes=opcoes.filter(x=>!x.custo.semCobertura&&!x.custo.essenciais);
       if(preservarHorario)opcoes=opcoes.filter(x=>!x.custo.pressao);
       opcoes.sort((a,b)=>a.seq.excesso-b.seq.excesso||a.excessoProxima-b.excessoProxima||a.custo.essenciais-b.custo.essenciais||a.custo.semCobertura-b.custo.semCobertura||
@@ -18706,7 +18729,7 @@ function domingosQuantidadeForaDoSugerido(){
       const melhor=opcoes[0];if(!melhor)return null;
       return{selecionadas:melhor.set,modoFolga:modo==='separada'&&!melhor.custo.adj?'separada':'ultimo-recurso'};
     };
-    return (antecipar&&(buscar('separada',true,true,true)||buscar('junta',true,true,true)||buscar('separada',true,false,true)||buscar('junta',true,false,true)||buscar('separada',false,false,true)||buscar('junta',false,false,true)))||buscar('separada',true,true)||buscar('junta',true,true)||buscar('separada',true)||buscar('junta',true)||buscar('separada')||buscar('junta')||buscar('qualquer');
+    return (antecipar&&(buscar('separada',true,true,true)||buscar('junta',true,true,true)||buscar('separada',true,false,true)||buscar('junta',true,false,true)||buscar('separada',false,false,true)||buscar('junta',false,false,true)))||buscar('separada',true,true)||buscar('junta',true,true)||buscar('separada',true)||buscar('junta',true)||buscar('separada',false,false,false,true)||buscar('junta',false,false,false,true)||buscar('separada')||buscar('junta')||buscar('qualquer');
   }
   // Segunda passada: corrige concentração criada pelo planejamento pessoa a pessoa.
   // Só move uma folga automática se a semana e a fronteira continuarem válidas.
@@ -19137,7 +19160,10 @@ function domingosQuantidadeForaDoSugerido(){
   function repararCoberturaEssencial(plano,travadas={}){
     if(!SETORES||!plano?.auditoria?.ok)return plano;
     let atual=plano,avaliadas=0;
-    const vazios=dia=>new Set(Object.entries(dia.postos||{}).filter(([,p])=>p.essencial&&p.total>0&&p.folgas>=p.total).map(([k])=>k));
+    const vazios=dia=>new Set([
+      ...Object.entries(dia.postos||{}).filter(([,p])=>p.essencial&&p.total>0&&p.folgas>=p.total).map(([k])=>k),
+      ...conflitosFolgaHortifruti(dia).map(([a,b])=>'@flv|'+a+'|'+b)
+    ]);
     for(let rodada=0;rodada<12&&avaliadas<40;rodada++){
       let melhora=null;
       for(const [origem,dia] of Object.entries(atual.equilibrioTurnos)){
@@ -19150,7 +19176,9 @@ function domingosQuantidadeForaDoSugerido(){
         const podeReceber=(i,k)=>{const d=dataDe(k);return diaEditavelDsr(i,d)&&!feriadosAtuais()[d.getDate()]&&
           !dsrVedadoPosBalanco(i,d)&&!descansoMemo(i,d)&&!chaveNoPlano(atual,i,k);};
         for(const i of atual.designadas[origem]||[]){
-          if(!postosDaFolga(equipeAtual()[i]).some(([k])=>zerados.has(k))||!podeMover(i,origem))continue;
+          const pessoa=equipeAtual()[i],papel=papelFolgaHortifruti(pessoa);
+          const daDupla=papel&&conflitosFolgaHortifruti(dia).some(([a,b])=>a===papel||b===papel);
+          if((!daDupla&&!postosDaFolga(pessoa).some(([k])=>zerados.has(k)))||!podeMover(i,origem))continue;
           for(const [destino,outro] of Object.entries(atual.equilibrioTurnos)){
             if(destino===origem||destino<inicio||destino>semana(i).fim||!podeReceber(i,destino))continue;
             const fi=equipeAtual()[i],antesB=vazios(outro);
@@ -19319,6 +19347,10 @@ function domingosQuantidadeForaDoSugerido(){
         else if(posto.faixa&&excessoHorario(posto)>0)
           avisos.push('Cobertura em '+data+': só '+(posto.total-posto.folgas)+' de '+posto.total+' no horário '+posto.rotulo+'. Confira as folgas na equipe.');
       }
+      const dt=dataDe(data);
+      if(dt&&!feriadosAtuais()[dt.getDate()])
+        for(const [,,dupla] of conflitosFolgaHortifruti(dia))
+          avisos.unshift('Cobertura em '+data+': Hortifruti, '+dupla+' de folga no mesmo dia. Confira as folgas fixas.');
       if(Math.abs(a-b)>1)avisos.push('Folgas de '+data+': '+a+' na abertura e '+b+' no fechamento. Confira a cobertura.');
     }
     return{ok:erros.length===0,erros:[...new Set(erros)],avisos:[...new Set([...avisos,...avisosLideranca,...avisosJornada])],avisosLideranca,avisosJornada:[...new Set(avisosJornada)],infracoesJornada};
@@ -19411,7 +19443,7 @@ function domingosQuantidadeForaDoSugerido(){
       const f=d.folgas,t=d.total,folgas=f.ABERTURA+f.FECHAMENTO+f.OUTROS;
       const vazios=['ABERTURA','FECHAMENTO'].filter(x=>t[x]>0&&f[x]>=t[x]).length+Object.values(d.postos||{}).filter(x=>x.total>0&&x.folgas>=x.total).length;
       const horarios=Object.values(d.postos||{}).reduce((n,x)=>n+(x.faixa?excessoHorario(x):0),0);
-      const essenciais=Object.values(d.postos||{}).filter(x=>x.essencial&&x.total>0&&x.folgas>=x.total).length;
+      const essenciais=Object.values(d.postos||{}).filter(x=>x.essencial&&x.total>0&&x.folgas>=x.total).length+conflitosFolgaHortifruti(d).length;
       return [acc[0]+essenciais,acc[1]+vazios,acc[2]+horarios,acc[3]+folgas*folgas,acc[4]+Math.abs(f.ABERTURA-f.FECHAMENTO)];
     },[0,0,0,0,0]);
     const melhorQue=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false;};
