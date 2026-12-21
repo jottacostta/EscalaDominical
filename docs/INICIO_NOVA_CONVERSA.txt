@@ -1,5 +1,8 @@
 INÍCIO DE UMA NOVA CONVERSA — PROJETO ESCALA DOMINICAL (Supermercados Guanabara)
 ==================================================================================
+**V426 (proposta):** `Escala_de_Setores_V426.html` corrige a regressão V425: no modo Por cargo, a cobertura mínima usa as vagas já configuradas, troca somente pessoas elegíveis da mesma função quando necessário e não sobrescreve horários explícitos da V267. Mantém escolhas confirmadas, 5×2, rodízio e cobertura mínima dos demais modos. CI integral pendente; V425 é a base do main (PR #242).
+
+Atualizado em 21/12/2026: Setores V426 (candidata), Encarregados V237; próximos V427/V238. Semana 5×2 de segunda a domingo, fixa opcional, domingo de folga conta como uma, seis dias na virada só com aviso e nunca sete. Por cargo: não exceder metas ou substituir horários explícitos para garantir cobertura; usar vagas elegíveis e preservar confirmações. O Gerente autorizou produção depois dos checks integrais. O bloco anterior fica como histórico.
 **V412 (proposta):** `Escala_de_Setores_V412.html` mostra “Motor escolhe” no campo Folga fixa de Editar equipe quando não há dia escolhido.
 
 Atualizado em 18/12/2026 — proposta Setores V409, Encarregados V237. Próximas versões V410/V238. A V409 consolida as PRs #213, #224 e #226: semana de segunda a domingo com exatamente duas folgas, domingo de descanso conta como uma, fixa opcional e segunda automática; seis dias na virada só com aviso, nunca sete. Não reintroduzir o 6×1 na geração de Setores. CI integral e aprovação do gerente pendentes antes do merge. O registro histórico anterior abaixo fica para consulta.

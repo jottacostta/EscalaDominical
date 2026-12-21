@@ -90,7 +90,13 @@ async function guardarHistoricoNoTeste(p, acionar, timeout=15000){
       return window.__historicosServidorTeste.length;
     });
     await acionar();
-    await p.waitForFunction(n=>window.__historicosServidorTeste.length===n+1&&window.escalaSync.filaCount()===0,anterior,{timeout});
+    try{await p.waitForFunction(n=>window.__historicosServidorTeste.length===n+1&&window.escalaSync.filaCount()===0,anterior,{timeout});}
+    catch(e){
+      const diag=await p.evaluate(()=>({recebidos:window.__historicosServidorTeste?.length,fila:window.escalaSync?.filaCount(),
+        escalaGerada:!!ultimaEscala,validacao:document.getElementById('validacao')?.innerText?.slice(0,3000),
+        avisos:[...document.querySelectorAll('[role="alert"],.toast')].map(x=>x.innerText).filter(Boolean).slice(-5)}));
+      console.error('Diagnóstico de histórico fictício:',JSON.stringify(diag));throw e;
+    }
     const enviado=await p.evaluate(n=>window.__historicosServidorTeste[n],anterior);
     const nome='Historico_'+(enviado.p_setor||'escala').replace(/[^\wÀ-ÿ-]+/g,'_')+'_'+String(enviado.p_mes).padStart(2,'0')+'_'+enviado.p_ano+'.json';
     return {suggestedFilename:()=>nome,saveAs:async(arq)=>fs.writeFileSync(arq,JSON.stringify(enviado.p_payload))};

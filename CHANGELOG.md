@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+**V426 (proposta):** `Escala_de_Setores_V426.html` corrige a regressão V425: no modo Por cargo, a cobertura mínima usa as vagas já configuradas, troca somente pessoas elegíveis da mesma função quando necessário e não sobrescreve horários explícitos da V267. Mantém escolhas confirmadas, 5×2, rodízio e cobertura mínima dos demais modos. CI integral pendente; V425 é a base do main (PR #242).
+
 **V420 (proposta):** `Escala_de_Setores_V420.html` distribui as sobras de vagas de domingo por cargo e turno no Misto, inclusive em meses de cinco domingos. Também prioriza uma liderança em cada domingo normal quando houver pelo menos duas no setor e sinaliza quando não houver ajuste válido. No feriado da prévia, o cartão pergunta se a pessoa folga pelo feriado, usa DSR ou trabalha, sem gravar ajustes inválidos.
 
 **V419:** a tabela mensal oculta AF e EP no setor em que estão indisponíveis, sem alterar o cadastro ou o motor.
@@ -40,6 +42,7 @@ As versões antigas ficam na pasta [`versoes_anteriores/`](versoes_anteriores/).
 - **17/10/2026** — Iniciada documentação em seis pilares: PRD, TRD, fluxos, Design System, modelo de dados e plano. Os documentos registram lacunas a validar; não alteram o comportamento nem as versões dos aplicativos. — *ChatGPT*
 
 ## Escala de Setores
+- **V426** — Corrige a adição de pessoa além da meta no Por cargo; mantém os horários explícitos por função, protege confirmados e procura cobertura de abertura/fechamento dentro das vagas configuradas. Cinco regressões focadas e diagnóstico do salvamento fictício; CI integral pendente. — *ChatGPT*
 - **V413** — Confere o total de folgas quando o primeiro domingo está no mês atual; mostra as folgas da virada no Resumo sem reescrever o mês anterior. — *ChatGPT*
 - **V412** — Em Editar equipe, a opção sem folga fixa agora se chama “Motor escolhe”, sem alterar dados ou regras. — *ChatGPT*
 - **V409** — Consolidação das PRs #213, #224 e #226 sobre V407: importação distingue folga pendente de fixa verdadeira; semana de segunda a domingo com exatamente duas folgas (domingo de descanso já conta), fixa opcional preservada e demais escolhidas pelo motor. Projeções antigas não criam terceira folga no mês atual; seis dias na virada só com aviso e fixa preservada; nunca sete. Mantém rodízio de domingos, otimização por turno e feriados/compensatórias com rótulos próprios. Testes de regressão e CI atualizados; validação integral no GitHub pendente. — *ChatGPT*
