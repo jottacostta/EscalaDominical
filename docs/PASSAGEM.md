@@ -1,4 +1,4 @@
-**V423 (proposta):** `Escala_de_Setores_V423.html` protege a abertura dos cargos essenciais nos domingos, quando há pessoa apta; respeita escolhas confirmadas e sinaliza faltas.
+**V423 (proposta):** `Escala_de_Setores_V423.html` consolida o filtro de intermediários da V421, a prioridade de cobertura de sexta e sábado da V422 e a proteção da abertura dos cargos essenciais no domingo, quando há pessoa apta.
 
 **V422 (PR #239):** `Escala_de_Setores_V422.html` reduz a concentração de folgas automáticas na sexta e no sábado, preservando as folgas fixas, a cobertura e o 5×2.
 

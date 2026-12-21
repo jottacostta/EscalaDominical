@@ -3262,7 +3262,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V423 · Abertura dominical</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V423 · Cobertura da operação</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3673,6 +3673,16 @@ function ehHorarioIntermediario(h){return /^\s*10:00\b/.test(String(h||''));}
 function ehIntermediario(f){
   return ehHorarioIntermediario(f?.horario)||/^intermedi[aá]ri[oa]$/i.test(String(f?.turno||'').trim());
 }
+function cargoEssencialSetores(f){
+  const normalizar=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const cargo=normalizar(f?.cargo), setor=normalizar(f?.setor);
+  if(/^padeir[oa]s?\b/.test(cargo))return 'Padeiro';
+  if(/^confeiteir[oa]s?\b/.test(cargo))return 'Confeiteiro';
+  if(/^acougueir[oa]s?\b/.test(cargo))return 'Açougueiro';
+  if(/^balconista\b/.test(cargo)&&(/laticinio/.test(cargo)||/laticinio/.test(setor)))return 'Balconista de laticínios';
+  return '';
+}
+
 function turnoPeso(t){
   const x=String(t||'').toUpperCase();
   return x==='ABERTURA'?'ABERTURA':x==='FECHAMENTO'?'FECHAMENTO':'OUTROS';
@@ -8829,14 +8839,6 @@ function completarLiderancaDomingo(escalados,lideres,{alvo,ehLider,protegidos,tu
     if(trocaveis.length)return escalados.map(i=>i===trocaveis[0]?entra:i);
   }
   return escalados;
-}
-function cargoEssencialSetores(f){
-  const cargo=norm(f?.cargo), setor=norm(f?.setor);
-  if(/^padeir[oa]s?\b/.test(cargo))return 'Padeiro';
-  if(/^confeiteir[oa]s?\b/.test(cargo))return 'Confeiteiro';
-  if(/^acougueir[oa]s?\b/.test(cargo))return 'Açougueiro';
-  if(/^balconista\b/.test(cargo)&&(/laticinio/.test(cargo)||/laticinio/.test(setor)))return 'Balconista de laticínios';
-  return '';
 }
 
 // Um cargo essencial não pode ser trocado por outro. Retire apenas uma vaga
