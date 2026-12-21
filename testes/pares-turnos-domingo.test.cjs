@@ -445,3 +445,36 @@ test('V425: 6h, 7h45 e 10h revezam separadamente entre 10 e 17 de janeiro',async
   }
  }finally{await b.close();}
 });
+
+test('V425: equipe mínima da Manutenção e horários reais de abertura e fechamento',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(); await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='motor';$('modoCobertura').value='dividir';
+   const montar=(setor,horarios)=>horarios.map((horario,i)=>({nome:'Pessoa fictícia '+i,matricula:'541'+i,
+    setor,cargo:setor==='Manutenção'?'Técnico de manutenção':'Auxiliar',situacao:'A',horario,folgaPendente:true}));
+   equipe=montar('Manutenção',['06:00','06:00']);
+   datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};selecaoManualDomingo={};horariosManuaisDomingo={};
+   window.gerarSetoresCore();
+   const dias=domingosDoMes(2027,0), manutencao=dias.map(d=>(trabalhoDomingo[d]||[]).map(i=>horarioDomingoSelecionado(d,i)));
+   equipe=montar('Mercearia',['06:00','06:00','07:45','07:45','10:00','10:00','11:30','11:30','12:00','12:00']);
+   equipe[6].turno='FECHAMENTO';equipe[7].turno='FECHAMENTO';
+   $('modoGeracao').value='mista';
+   HORARIOS_OFICIAIS_DOMINGO=[['06:00','14:40'],['07:45','16:20'],['10:00','18:40'],['12:00','19:00'],['12:30','20:40']];
+   horariosManuaisDomingo={17:{8:'12:00'}};
+   selecaoManualDomingo={17:[8]};
+   window.gerarSetoresCore();
+   const escala=dias.map(d=>({d,ids:trabalhoDomingo[d]||[],h:(trabalhoDomingo[d]||[]).map(i=>horarioDomingoSelecionado(d,i))}));
+   const confirmado=horarioDomingoSelecionado(17,8), auditoria=auditarResultadoFinal(trabalhoDomingo,0);
+   return {manutencao,escala,auditoria,confirmado};
+  });
+  assert.ok(r.manutencao.every(h=>h.length>=1&&h.some(x=>/^06:00-/.test(x))),JSON.stringify(r));
+  for(const {h} of r.escala){
+   assert.ok(h.some(x=>/^06:00-/.test(x)),JSON.stringify(r));
+   assert.ok(h.some(x=>/20:40$/.test(x)),JSON.stringify(r));
+  }
+  assert.equal(r.confirmado,'12:00');
+  assert.doesNotMatch(r.auditoria.join(' '),/3 domingos consecutivos/);
+ }finally{await b.close();}
+});

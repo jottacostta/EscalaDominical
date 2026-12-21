@@ -1,4 +1,4 @@
-**V425 (proposta):** `Escala_de_Setores_V425.html` distribui os domingos por cargo e hora habitual; duplas revezam uma pessoa por domingo, respeitando cobertura até 07:00, 5×2 e escolhas confirmadas.
+**V425 (proposta):** `Escala_de_Setores_V425.html` distribui os domingos por cargo e hora habitual; duplas revezam uma pessoa por domingo, respeitando cobertura até 07:00, 5×2 e escolhas confirmadas. O mínimo busca evitar domingos vazios e cobrir as duas pontas em setores com dois turnos, usando os horários reais de entrada e saída.
 
 **V424 (proposta):** `Escala_de_Setores_V424.html` distingue a abertura da loja às 07:00 da faixa genérica da manhã e procura cobertura dos cargos essenciais até esse horário, usando as opções dominicais configuradas. Quando o setor tem equipe habitual das 06:00, pelo menos uma pessoa dessa equipe deve cobrir a abertura; entradas tardias não contam.
 
