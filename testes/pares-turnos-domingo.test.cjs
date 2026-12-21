@@ -377,3 +377,28 @@ test('V424 protege o pessoal das 6h e não conta entradas depois da abertura',as
   assert.deepEqual(r.aptos,[true,true,false,false,false]);
  }finally{await b.close();}
 });
+
+test('V424 busca alguém habitual das 6h mesmo em setor sem cargo essencial específico',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(); await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='mista';$('modoCobertura').value='50';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'995'+i,cargo:'Operador',
+    setor:'Mercearia',situacao:'A',turno:i<4?'ABERTURA':'FECHAMENTO',horario:i<2?'06:00-14:40':i<4?'07:45-16:20':'12:00-20:40',folgaPendente:true}));
+   datasBalanco=[]; trabalhoFeriado={}; folgasCompensatorias={};
+   selecaoManualDomingo={17:[2,3,4,5,6,7]};
+   v387GuardarDomingos([3,10],false);
+   window.gerarSetoresCore();
+   const escala=(trabalhoDomingo[17]||[]).slice();
+   const abre=escala.filter(i=>i<2&&cobreAberturaLojaDomingo(horarioDomingoSelecionado(17,i)));
+   v387GuardarDomingos([3,10,17],false);
+   window.gerarSetoresCore();
+   return {escala,abre,fechado:trabalhoDomingo[17],msg:$('validacao').textContent};
+  });
+  assert.ok([2,3,4,5,6,7].every(i=>r.escala.includes(i)));
+  assert.equal(r.abre.length,1);
+  assert.deepEqual(r.fechado,[2,3,4,5,6,7]);
+  assert.match(r.msg,/17\/01\/2027: ninguém da equipe das 06:00 cobre a abertura/);
+ }finally{await b.close();}
+});
