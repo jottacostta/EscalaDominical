@@ -348,3 +348,31 @@ test('V423 Dividir evita três domingos antes do balanço de 24/01 sem alterar c
   assert.doesNotMatch(r.msg,/bloqueada pela auditoria final/);
  }finally{await b.close();}
 });
+
+test('V424 só considera o balcão aberto quando alguém cobre o primeiro horário',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(); await p.route('https://**',r=>r.abort()); await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='mista';
+   equipe=[['ABERTURA','06:00'],['ABERTURA','06:00'],['ABERTURA','07:45'],['INTERMEDIARIO','10:00'],['FECHAMENTO','12:00']].map(([turno,horario],i)=>({
+    nome:'Pessoa fictícia '+i,matricula:'994'+i,cargo:i===2?'BALC LATIC A':'Balconista',setor:'Laticínios',turno,horario,situacao:'A',folgaPendente:true
+   }));
+   horariosManuaisDomingo={};
+   atribuirHorariosAutomaticosDomingo(17,[2,4]);
+   const cobertura=[horarioDomingoSelecionado(17,2),horarioDomingoSelecionado(17,4)];
+   atribuirHorariosAutomaticosDomingo(17,[3,4]);
+   const flex=horarioDomingoSelecionado(17,3);
+   horariosManuaisDomingo={17:{2:'07:45-16:20'}};
+   const opcao=listaHorariosDomingoParaData(17).find(h=>h[0]==='07:45');
+   horariosManuaisDomingo[17][2]=opcao.join('-');
+   atribuirHorariosAutomaticosDomingo(17,[2,3,4]);
+   return {cobertura,flex,manual:horarioDomingoSelecionado(17,2),substituto:horarioDomingoSelecionado(17,3)};
+  });
+  assert.match(r.cobertura[0],/^06:00-/);
+  assert.match(r.cobertura[1],/^12:00-/);
+  assert.match(r.flex,/^06:00-/);
+  assert.match(r.manual,/^07:45-/);
+  assert.match(r.substituto,/^06:00-/);
+ }finally{await b.close();}
+});

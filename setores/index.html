@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V423</title>
+<title>Escala de Setores — V424</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V424 [ChatGPT] — DOMINGOS: protege o primeiro horário dos cargos essenciais, sem confundir quem entra mais tarde com quem abre.
 V423 [ChatGPT] — DOMINGOS: protege a abertura dos cargos essenciais e usa a seleção real do balanço ao dividir por cargo e turno, evitando o terceiro domingo seguido.
 V422 [ChatGPT] — FOLGAS: prioriza a cobertura de sexta e sábado na geração e na otimização.
 V421 [ChatGPT] — SELEÇÃO DE DOMINGO: adiciona filtro e identificação de intermediários, inclusive no balanço.
@@ -3262,7 +3263,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V423 · Cobertura da operação</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V424 · Primeiro horário do balcão</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3679,7 +3680,7 @@ function cargoEssencialSetores(f){
   if(/^padeir[oa]s?\b/.test(cargo))return 'Padeiro';
   if(/^confeiteir[oa]s?\b/.test(cargo))return 'Confeiteiro';
   if(/^acougueir[oa]s?\b/.test(cargo))return 'Açougueiro';
-  if(/^balconista\b/.test(cargo)&&(/laticinio/.test(cargo)||/laticinio/.test(setor)))return 'Balconista de laticínios';
+  if(/^balc(?:onista)?\b/.test(cargo)&&(/latic(?:inio)?\b|laticinios\b/.test(cargo)||/latic(?:inio)?\b|laticinios\b/.test(setor)))return 'Balconista de laticínios';
   return '';
 }
 
@@ -9489,7 +9490,10 @@ function gerarSetoresCore(){
       const protegidos=new Set([...(modoGeracaoAtual==='mista'?fixados:[]),
         ...esc.filter(i=>ehLiderancaDomingo(equipe[i])||horarioManualSelecionado(d,i)||(rodizio2x1&&cicloDe(i)===4&&fechaDupla(i,idx)))]);
       const podeAbrir=(i,dia)=>{
-        if(horarioManualValido(dia,i))return faixaHorarioDomingo(horarioManualSelecionado(dia,i))==='ABERTURA';
+        if(horarioManualValido(dia,i)){
+          const h=primeiroHorarioEssencialDomingo(dia,cargoEssencial(i)),manual=horarioManualSelecionado(dia,i);
+          return faixaHorarioDomingo(manual)==='ABERTURA'&&(!h||horaMinutos(manual)<=horaMinutos(h[0]));
+        }
         return listaHorariosDomingoParaData(dia).some(([ini])=>faixaHorarioDomingo(ini)==='ABERTURA')&&
           (turnoDivisao(i)==='ABERTURA'||ehIntermediario(equipe[i]));
       };
@@ -9555,8 +9559,11 @@ function gerarSetoresCore(){
       });
     }
     if(!ehBalanco)for(const [cargo,ids] of gruposEssenciais){
-      if(!ids.some(i=>esc.includes(i)&&horarioDomingoSelecionado(d,i)&&faixaHorarioDomingo(horarioDomingoSelecionado(d,i))==='ABERTURA')){
-        const detalhe=ids.some(i=>esc.includes(i))?'tem equipe, mas ninguém na abertura':'sem ninguém escalado';
+      const primeiro=primeiroHorarioEssencialDomingo(d,cargo);
+      if(!ids.some(i=>{const h=esc.includes(i)&&horarioDomingoSelecionado(d,i);
+        return h&&faixaHorarioDomingo(h)==='ABERTURA'&&(!primeiro||horaMinutos(h)<=horaMinutos(primeiro[0]));
+      })){
+        const detalhe=ids.some(i=>esc.includes(i))?'tem equipe, mas ninguém na abertura'+(primeiro?' às '+primeiro[0]:''):'sem ninguém escalado';
         (comEdicao?pendencias:avisos).push(formatarDataDomingo(d)+': '+cargo+' '+detalhe+'. Confira a cobertura da abertura.');
       }
     }
@@ -9882,6 +9889,17 @@ function horarioDomingoOficialMaisProximo(inicio,faixa,lista=HORARIOS_OFICIAIS_D
 function faixaHorarioDomingo(inicio){ return horaMinutos(inicio)>=720?'FECHAMENTO':'ABERTURA'; }
 function cargoEhAcougueiro(i){ const c=norm(equipe[i]?.cargo||''); return c.includes('açougueiro')||c.includes('acougueiro'); }
 function cargoEhApoioAcougue(i){ const c=norm(equipe[i]?.cargo||''); return (c.includes('operador')&&(c.includes('camara')||c.includes('câmara')))||c.includes('balconista'); }
+function primeiroHorarioEssencialDomingo(d,cargo){
+  const horarios=listaHorariosDomingoParaData(d).filter(([ini])=>faixaHorarioDomingo(ini)==='ABERTURA');
+  if(!horarios.length)return null;
+  const inicios=equipe.flatMap((f,i)=>{
+    if(cargoEssencialSetores(f)!==cargo||foraDom(f)||!(turnoDivisao(i)==='ABERTURA'||ehIntermediario(f)))return [];
+    const h=horarioHabitualInicio(i);
+    return Number.isFinite(h)?[h]:[];
+  });
+  if(!inicios.length)return null;
+  return horarioDomingoOficialMaisProximo(Math.min(...inicios),'ABERTURA',horarios)||null;
+}
 function atribuirHorariosAutomaticosDomingo(d,indices,isBalanco=false){
   garantirHorariosManuais();
   horariosGeradosDomingo[String(d)]={};
@@ -9908,8 +9926,22 @@ function atribuirHorariosAutomaticosDomingo(d,indices,isBalanco=false){
       if(!porCargo.has(k))porCargo.set(k,{ABERTURA:0,FECHAMENTO:0});
       porCargo.get(k)[lado]++;total[lado]++;
     };
+    const inicioEssencial=new Map();
+    // Não reprograme horário confirmado, mesmo no Misto. Quem entra no
+    // primeiro horário de cada cargo continua contando uma única vez.
+    const cargos=new Set(operacionais.map(i=>cargoEssencialSetores(equipe[i])).filter(Boolean));
+    if(!v387DomingoSemComplemento(d))for(const cargo of cargos){
+      const h=primeiroHorarioEssencialDomingo(d,cargo); if(!h)continue;
+      const ids=operacionais.filter(i=>cargoEssencialSetores(equipe[i])===cargo);
+      if(ids.some(i=>horarioManualValido(d,i)&&horaMinutos(horarioManualSelecionado(d,i))<=horaMinutos(h[0])))continue;
+      const aptos=ids.filter(i=>!horarioManualValido(d,i)&&(turnoDivisao(i)==='ABERTURA'||ehIntermediario(equipe[i])))
+        .sort((a,b)=>Number(ehIntermediario(equipe[a]))-Number(ehIntermediario(equipe[b]))||
+          Math.abs((horarioHabitualInicio(a)??600)-horaMinutos(h[0]))-Math.abs((horarioHabitualInicio(b)??600)-horaMinutos(h[0])));
+      if(aptos.length)inicioEssencial.set(aptos[0],h);
+    }
     for(const i of operacionais){
       if(horarioManualValido(d,i)){contar(i,horarioManualSelecionado(d,i));continue;}
+      if(inicioEssencial.has(i)){const h=inicioEssencial.get(i);horariosGeradosDomingo[String(d)][String(i)]=h.join('-');contar(i,h[0]);continue;}
       if(ehIntermediario(equipe[i])){flex.push(i);continue;}
       const t=turnoDivisao(i);
       gravar(i,lados.includes(t)?t:'ABERTURA');contar(i,horariosGeradosDomingo[String(d)][String(i)]);
