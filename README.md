@@ -1,5 +1,7 @@
 # EscalaDominical
 
+**V426 (proposta):** `Escala_de_Setores_V426.html` corrige a regressão V425: no modo Por cargo, a cobertura mínima usa as vagas já configuradas, troca somente pessoas elegíveis da mesma função quando necessário e não sobrescreve horários explícitos da V267. Mantém escolhas confirmadas, 5×2, rodízio e cobertura mínima dos demais modos. CI integral pendente; V425 é a base do main (PR #242).
+
 **V418 (proposta):** `Escala_de_Setores_V418.html` corrige a contagem na virada com histórico incompleto e evita DSR da liderança na segunda após o balanço.
 
 **V417 (proposta):** `Escala_de_Setores_V417.html` equilibra abertura e fechamento no Automático e no Misto, preservando as escolhas manuais e os limites por cargo.
@@ -21,9 +23,9 @@ As versões V292/V196 também têm uma área 🧪 para simular o 5×2 em memóri
 
 | Arquivo | O que é |
 |---|---|
-| `Escala_de_Setores_V418.html` | **Versão neste branch** da Escala de Setores |
+| `Escala_de_Setores_V426.html` | **Versão neste branch** da Escala de Setores |
 | `Escala_2x1_encarregados_V237.html` | **Versão atual** da Escala de Encarregados |
-| [`versoes_anteriores/`](versoes_anteriores/) | versões anteriores (V204–V414 e V150–V233), guardadas para comparação |
+| [`versoes_anteriores/`](versoes_anteriores/) | versões anteriores (V204–V425 e V150–V233), guardadas para comparação |
 | [`CHANGELOG.md`](CHANGELOG.md) | o que mudou em cada versão |
 | [`docs/INICIO_NOVA_CONVERSA.txt`](docs/INICIO_NOVA_CONVERSA.txt) | regras de continuidade para começar uma conversa nova com Manus, Claude ou ChatGPT/Codex |
 | [`docs/PRD.md`](docs/PRD.md) | produto, usuários, requisitos e aceitação |
