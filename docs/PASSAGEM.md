@@ -1,3 +1,5 @@
+**V427 (proposta):** cobertura dominical prioriza quem é das 06h e considera pessoas habilitadas para uma entrada oficial até 07h quando necessário, sem alterar vagas por cargo ou escolhas confirmadas. — *ChatGPT*
+
 **V426 (proposta):** `Escala_de_Setores_V426.html` corrige a regressão V425: no modo Por cargo, a cobertura mínima usa as vagas já configuradas, troca somente pessoas elegíveis da mesma função quando necessário e não sobrescreve horários explícitos da V267. Mantém escolhas confirmadas, 5×2, rodízio e cobertura mínima dos demais modos. CI integral pendente; V425 é a base do main (PR #242).
 
 **V425 (proposta):** `Escala_de_Setores_V425.html` distribui os domingos por cargo e hora habitual; duplas revezam uma pessoa por domingo, respeitando cobertura até 07:00, 5×2 e escolhas confirmadas. O mínimo busca evitar domingos vazios e cobrir as duas pontas em setores com dois turnos, usando os horários reais de entrada e saída.
