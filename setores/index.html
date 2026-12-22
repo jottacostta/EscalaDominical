@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V426</title>
+<title>Escala de Setores — V427</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V427 [ChatGPT] — DOMINGOS: prioriza as 06h e usa outra entrada apta até 07h quando necessário, sem mudar vagas nem escolhas confirmadas.
 V426 [ChatGPT] — DOMINGOS: cobertura mínima sem exceder a meta por cargo nem sobrescrever os horários configurados.
 V425 [ChatGPT] — DOMINGOS: revezamento por cargo e horário habitual, com proteção da abertura.
 V424 [ChatGPT] — DOMINGOS: preserva a cobertura por setor até 07h e reserva pessoal das 06h com antecedência, sem quebrar o descanso.
@@ -3265,7 +3266,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V426 · Cobertura por cargo</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V427 · Abertura de domingo</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -9704,9 +9705,10 @@ function gerarSetoresCore(){
         const slots=slotsCargo(i);
         return horarioDomingoOficialMaisProximo(h,lado,horas.filter(x=>serve(x)&&(!slots.length||slots.includes(x[0]))));
       };
-      const genteAbre=ativos.filter(i=>!!horarioExtremo(i,d,'ABERTURA'));
-      const seis=genteAbre.filter(i=>horarioHabitualInicio(i)===360);
-      const abridores=seis.length?seis:genteAbre;
+      // V427: 06h é preferência, não filtro. Considere a disponibilidade
+      // e a vaga real antes de descartar quem pode abrir no horário.
+      const dasSeis=i=>horarioHabitualInicio(i)===360;
+      const abridores=ativos.filter(i=>!!horarioExtremo(i,d,'ABERTURA'));
       const fechadores=ativos.filter(i=>!!horarioExtremo(i,d,'FECHAMENTO'));
       const normal=alvoDia>=2&&!manutencao&&abridores.some(i=>fechadores.some(j=>j!==i));
       const antes=i=>estadoAnterior(i,idx)[1];
@@ -9783,7 +9785,8 @@ function gerarSetoresCore(){
       }
       const escolhas=ids=>ids.filter(i=>esc.includes(i)||pode(i)).sort(ordem);
       if(abridores.length){
-        const candidatosA=escolhas(abridores);
+        const candidatosA=escolhas(abridores).sort((a,b)=>
+          Number(esc.includes(b))-Number(esc.includes(a))||Number(dasSeis(b))-Number(dasSeis(a))||ordem(a,b));
         const a=candidatosA.find(i=>(!normal||escolhas(fechadores).some(j=>j!==i))&&guardar(i,'ABERTURA'))??
           candidatosA.find(i=>guardar(i,'ABERTURA'));
         if(normal){
@@ -9829,7 +9832,13 @@ function gerarSetoresCore(){
         (comEdicao?pendencias:avisos).push(formatarDataDomingo(d)+': '+cargo+' '+detalhe+'. Confira a cobertura da abertura.');
       }
     }
-    if(!ehBalanco&&equipeDasSeis.length&&!equipeDasSeis.some(i=>esc.includes(i)&&cobreAberturaLojaDomingo(horarioDomingoSelecionado(d,i))))
+    const coberturaRealAbertura=!semComplemento&&modoGeracaoAtual!=='manual'&&esc.some(i=>{
+      const h=horarioHabitualInicio(i);
+      return (horarioManualValido(d,i)||(h!==null&&h<=420&&turnoDivisao(i)!=='FECHAMENTO'))&&
+        cobreAberturaLojaDomingo(horarioDomingoSelecionado(d,i));
+    });
+    if(!ehBalanco&&equipeDasSeis.length&&!coberturaRealAbertura&&
+        !equipeDasSeis.some(i=>esc.includes(i)&&cobreAberturaLojaDomingo(horarioDomingoSelecionado(d,i))))
       (comEdicao?pendencias:avisos).push(formatarDataDomingo(d)+': ninguém da equipe das 06:00 cobre a abertura às 07:00.');
     // V94: cobertura funcional do Açougue é obrigatória no motor.
     if(modoGeracaoAtual!=='manual' && !ehBalanco){
@@ -10160,7 +10169,10 @@ function cobreAberturaLojaDomingo(horario){
 function qualificadoAberturaDomingo(i){
   const f=equipe[i], cargo=cargoEssencialSetores(f);
   const dasSeis=j=>horarioHabitualInicio(j)===360&&turnoDivisao(j)==='ABERTURA';
-  if(cargo&&equipe.some((p,j)=>cargoEssencialSetores(p)===cargo&&!naoAptoDomingoFeriado(p)&&dasSeis(j)))return dasSeis(i);
+  if(cargo&&equipe.some((p,j)=>cargoEssencialSetores(p)===cargo&&!naoAptoDomingoFeriado(p)&&dasSeis(j))){
+    const h=horarioHabitualInicio(i);
+    return turnoDivisao(i)==='ABERTURA'&&h!==null&&h<=420;
+  }
   return turnoDivisao(i)==='ABERTURA'||ehIntermediario(f);
 }
 function primeiroHorarioEssencialDomingo(d,cargo){
@@ -10209,7 +10221,8 @@ function atribuirHorariosAutomaticosDomingo(d,indices,isBalanco=false){
       const ids=operacionais.filter(i=>cargoEssencialSetores(equipe[i])===cargo);
       if(ids.some(i=>qualificadoAberturaDomingo(i)&&horarioManualValido(d,i)&&cobreAberturaLojaDomingo(horarioManualSelecionado(d,i))))continue;
       const aptos=ids.filter(i=>!horarioManualValido(d,i)&&qualificadoAberturaDomingo(i))
-        .sort((a,b)=>Number(ehIntermediario(equipe[a]))-Number(ehIntermediario(equipe[b]))||
+        .sort((a,b)=>Number(horarioHabitualInicio(b)===360)-Number(horarioHabitualInicio(a)===360)||
+          Number(ehIntermediario(equipe[a]))-Number(ehIntermediario(equipe[b]))||
           Math.abs((horarioHabitualInicio(a)??600)-horaMinutos(h[0]))-Math.abs((horarioHabitualInicio(b)??600)-horaMinutos(h[0])));
       if(aptos.length)inicioEssencial.set(aptos[0],h);
     }

@@ -7,11 +7,12 @@ const vm=require('node:vm');
 const fonte=fs.readFileSync(path.join(__dirname,'../setores/index.html'),'utf8');
 const trecho=fonte.slice(fonte.indexOf('const horariosMinimos=new Map();'),fonte.indexOf('// V105 — horário dominical',fonte.indexOf('const horariosMinimos=new Map();')));
 assert.ok(trecho.length>1000);
-function simular({escalados=[0,1,2,3,4,5,6],config=[],fixados=[],meta=7,modo='funcao',setor='Frente de Loja',bloqueados=[]}={}){
+function simular({escalados=[0,1,2,3,4,5,6],config=[],fixados=[],meta=7,modo='funcao',setor='Frente de Loja',bloqueados=[],cenario07=false}={}){
  const equipe=[...Array.from({length:4},()=>({turno:'ABERTURA',horario:'06:50',cargo:'Operador'})),
   ...Array.from({length:3},()=>({turno:'OUTROS',horario:'10:00',cargo:'Operador'})),
   {turno:'FECHAMENTO',horario:'12:00',cargo:'Operador'}];
- const horas=[['06:50','15:10'],['07:45','16:05'],['12:00','20:20']];
+ if(cenario07){equipe[0].horario='06:00';for(const i of [1,2,3])equipe[i].horario='07:00';}
+ const horas=cenario07?[['07:00','15:20'],['12:00','20:20']]:[['06:50','15:10'],['07:45','16:05'],['12:00','20:20']];
  const horaMinutos=s=>{const m=/^(\d\d):(\d\d)/.exec(s||'');return m?+m[1]*60+ +m[2]:null;};
  const gerados={};const avisos=[];
  const ctx={equipe,ativos:equipe.map((_,i)=>i),esc:[...escalados],ehBalanco:false,semComplemento:false,prevOp:false,
@@ -57,4 +58,21 @@ test('V426: sem contraparte apta não acrescenta vaga nem altera confirmados',()
 test('V426: manutenção automática mantém equipe mínima quando há pessoa apta',()=>{
  const r=simular({escalados:[],modo:'dividir',setor:'manutencao',meta:1});
  assert.equal(r.esc.length,1);
+});
+
+
+for(const modo of ['dividir','funcao'])test('V427: '+modo+' cobre às 07h se a pessoa das 06h não pode',()=>{
+ const config=modo==='funcao'?['07:00','12:00']:[];
+ const op={cenario07:true,escalados:[7],meta:2,fixados:[7],modo,config};
+ const r=simular({...op,bloqueados:[0]});
+ assert.equal(r.esc.length,2);
+ assert.ok(r.esc.includes(7)&&r.esc.includes(1));
+ assert.deepEqual(r.avisos,[]);
+ if(modo==='funcao')assert.deepEqual(r.overrides,[]);
+ const comSeis=simular(op);
+ assert.ok(comSeis.esc.includes(0));
+ assert.deepEqual(comSeis.avisos,[]);
+ const semAbridor=simular({...op,bloqueados:[0,1,2,3]});
+ assert.deepEqual(semAbridor.esc,[7]);
+ assert.equal(semAbridor.avisos.length,1);
 });

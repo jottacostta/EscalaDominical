@@ -478,3 +478,41 @@ test('V425: equipe mínima da Manutenção e horários reais de abertura e fecha
   assert.doesNotMatch(r.auditoria.join(' '),/3 domingos consecutivos/);
  }finally{await b.close();}
 });
+
+test('V427: abertura das 07h no Setores quando a pessoa das 06h está de férias',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  for(const tipo of ['dividir','funcao']){
+   const p=await b.newPage();
+   const erros=[];p.on('pageerror',e=>erros.push(e.message));
+   await p.route('https://**',r=>r.abort());
+   await p.goto(pathToFileURL(html).href);
+   const r=await p.evaluate(tipo=>{
+    $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='motor';$('modoCobertura').value=tipo;
+    equipe=['06:00','07:00','07:00','07:00','12:00','12:00','12:00','12:00'].map((h,i)=>({
+     nome:'Balconista fictício '+i,matricula:'714'+i,cargo:'Balconista de Laticínios',setor:'Laticínios',
+     situacao:'A',turno:i<4?'ABERTURA':'FECHAMENTO',horario:h,folgaPendente:true}));
+    window.feriasProgramadas=[{matricula:'7140',nome:equipe[0].nome,inicio:'2027-01-17',fim:'2027-01-17'}];
+    HORARIOS_OFICIAIS_DOMINGO=[['07:00','15:20'],['12:00','20:40']];
+    datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};
+    selecaoManualDomingo={};horariosManuaisDomingo={};
+    const cargo=chaveFuncaoDistribuicao(0);
+    if(tipo==='funcao')window.v267HorFuncao.definir(cargo,[{h:'07:00',n:1},{h:'12:00',n:1}]);
+    window.gerarSetoresCore();
+    const ids=trabalhoDomingo[17]||[];
+    return {ids,horarios:ids.map(i=>horarioDomingoSelecionado(17,i)),
+     slots:window.v267HorFuncao.slots(cargo),msg:$('validacao').textContent};
+   },tipo);
+   assert.deepEqual(erros,[]);
+   assert.ok(!r.ids.includes(0),JSON.stringify(r));
+   assert.ok(r.ids.some((i,j)=>i>0&&i<4&&/^07:00-/.test(r.horarios[j])),JSON.stringify(r));
+   assert.ok(r.horarios.some(h=>/20:40$/.test(h)),JSON.stringify(r));
+   assert.doesNotMatch(r.msg,/17\/01\/2027:[^.]*?(ninguém[^.]*abertura|reveja disponibilidade)/,JSON.stringify(r));
+   if(tipo==='funcao'){
+    assert.deepEqual(r.slots,['07:00','12:00']);
+    assert.deepEqual(r.horarios.sort(),['07:00-15:20','12:00-20:40']);
+   }
+   await p.close();
+  }
+ }finally{await b.close();}
+});

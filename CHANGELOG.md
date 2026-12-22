@@ -1,6 +1,8 @@
 # Histórico de mudanças
 
-**V426 (proposta):** `Escala_de_Setores_V426.html` corrige a regressão V425: no modo Por cargo, a cobertura mínima usa as vagas já configuradas, troca somente pessoas elegíveis da mesma função quando necessário e não sobrescreve horários explícitos da V267. Mantém escolhas confirmadas, 5×2, rodízio e cobertura mínima dos demais modos. CI integral pendente; V425 é a base do main (PR #242).
+**V427 (proposta):** cobertura dominical prioriza quem é das 06h e considera pessoas habilitadas para uma entrada oficial até 07h quando necessário, sem alterar vagas por cargo ou escolhas confirmadas. — *ChatGPT*
+
+**V426 (produção, #243):** `Escala_de_Setores_V426.html` corrige a regressão V425: no modo Por cargo, a cobertura mínima usa as vagas já configuradas, troca somente pessoas elegíveis da mesma função quando necessário e não sobrescreve horários explícitos da V267. Mantém escolhas confirmadas, 5×2, rodízio e cobertura mínima dos demais modos. CI e GitHub Pages confirmados.
 
 **V420 (proposta):** `Escala_de_Setores_V420.html` distribui as sobras de vagas de domingo por cargo e turno no Misto, inclusive em meses de cinco domingos. Também prioriza uma liderança em cada domingo normal quando houver pelo menos duas no setor e sinaliza quando não houver ajuste válido. No feriado da prévia, o cartão pergunta se a pessoa folga pelo feriado, usa DSR ou trabalha, sem gravar ajustes inválidos.
 
