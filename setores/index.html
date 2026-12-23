@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V427</title>
+<title>Escala de Setores — V428</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V428 [ChatGPT] — DOMINGOS POR CARGO: combina abertura e fechamento nas vagas existentes, preservando escolhas confirmadas e descansos.
 V427 [ChatGPT] — DOMINGOS: prioriza as 06h e usa outra entrada apta até 07h quando necessário, sem mudar vagas nem escolhas confirmadas.
 V426 [ChatGPT] — DOMINGOS: cobertura mínima sem exceder a meta por cargo nem sobrescrever os horários configurados.
 V425 [ChatGPT] — DOMINGOS: revezamento por cargo e horário habitual, com proteção da abertura.
@@ -3266,7 +3267,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V427 · Abertura de domingo</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V428 · Abertura e fechamento</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -9744,10 +9745,10 @@ function gerarSetoresCore(){
           else horariosGeradosDomingo[String(d)]=anterior;
         }
       };
-      const guardar=(i,lado)=>{
+      const guardar=(i,lado,listas=propostas(i))=>{
         const h=horarioExtremo(i,d,lado);
         if(!h)return false;
-        for(const lista of propostas(i)){
+        for(const lista of listas){
           if(modo==='funcao'){
             // V267 é a fonte dos horários explicitamente configurados. Projete
             // a mesma atribuição final e não troque uma ponta já garantida.
@@ -9787,13 +9788,39 @@ function gerarSetoresCore(){
       if(abridores.length){
         const candidatosA=escolhas(abridores).sort((a,b)=>
           Number(esc.includes(b))-Number(esc.includes(a))||Number(dasSeis(b))-Number(dasSeis(a))||ordem(a,b));
+        // V428: Por cargo, confirme as duas pontas em conjunto se a primeira
+        // escolha consumir a vaga do outro turno. Preserve a melhor escala
+        // parcial caso nenhuma combinação válida cubra as duas pontas.
+        const snapshot=()=>({esc:esc.slice(),hor:[...horariosMinimos],pontas:[...pontasConfirmadas],fixos:[...fixosCob]});
+        const restaura=s=>{
+          esc=s.esc.slice();
+          horariosMinimos.clear();s.hor.forEach(([i,h])=>horariosMinimos.set(i,h));
+          pontasConfirmadas.clear();s.pontas.forEach(([i,l])=>pontasConfirmadas.set(i,l));
+          fixosCob.clear();s.fixos.forEach(i=>fixosCob.add(i));
+        };
+        const fechar=a=>escolhas(fechadores).filter(i=>i!==a)
+          .sort((i,j)=>(modo==='funcao'?Number(esc.includes(j))-Number(esc.includes(i)):0)||
+            Number(turnoDivisao(j)==='FECHAMENTO')-Number(turnoDivisao(i)==='FECHAMENTO')||ordem(i,j))
+          .some(i=>guardar(i,'FECHAMENTO'));
+        const inicial=normal&&modo==='funcao'?snapshot():null;
         const a=candidatosA.find(i=>(!normal||escolhas(fechadores).some(j=>j!==i))&&guardar(i,'ABERTURA'))??
           candidatosA.find(i=>guardar(i,'ABERTURA'));
         if(normal){
-          escolhas(fechadores).filter(i=>i!==a)
-            .sort((i,j)=>(modo==='funcao'?Number(esc.includes(j))-Number(esc.includes(i)):0)||
-              Number(turnoDivisao(j)==='FECHAMENTO')-Number(turnoDivisao(i)==='FECHAMENTO')||ordem(i,j))
-            .some(i=>guardar(i,'FECHAMENTO'));
+          const fechou=fechar(a);
+          if(inicial&&(!fechou||a===undefined)){
+            const parcial=snapshot();
+            let resolveu=false;
+            for(const i of candidatosA){
+              restaura(inicial);
+              const listas=propostas(i);
+              for(const lista of listas){
+                restaura(inicial);
+                if(guardar(i,'ABERTURA',[lista])&&fechar(i)){resolveu=true;break;}
+              }
+              if(resolveu)break;
+            }
+            if(!resolveu)restaura(parcial);
+          }
         }
       }
       if(!esc.length){
