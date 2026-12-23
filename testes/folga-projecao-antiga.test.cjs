@@ -212,3 +212,63 @@ test('Setores: antes de bloquear a jornada, o motor troca uma folga automática 
   assert.equal(r.domingosIgual,true);
  }finally{await b.close();}
 });
+
+test('V429: no Automático, duas folgas já cumpridas em dezembro orientam a escolha de 03/01 sem alterar a vaga',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(),erros=[];p.on('pageerror',e=>erros.push(e.message));
+  await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='motor';$('modoCobertura').value='funcao';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'900'+i,cargo:'Repositor',setor:'Mercearia',situacao:'A',
+     turno:i<4?'ABERTURA':'FECHAMENTO',horario:i<4?'06:00':'12:00',folgaPendente:true}));
+   carregarCfgFuncao(true);coberturaFuncao.base={repositor:4};
+   HORARIOS_OFICIAIS_DOMINGO=[['06:00','14:20'],['12:00','20:20']];
+   datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};selecaoManualDomingo={};horariosManuaisDomingo={};
+   gerarSetoresCore();
+   const antes=trabalhoDomingo[3].slice(),alvo=equipe.findIndex((f,i)=>!antes.includes(i)&&f.turno==='ABERTURA');
+   const hist={pessoas:{0:{chave:'m:'+equipe[alvo].matricula,semanas:[{regime:'5x2',inicio:'2026-12-28',fim:'2027-01-03',folgas:['2026-12-29','2026-12-31']}]}}};
+   const key='escalaSetores.motor5x2.planos';localStorage.setItem(key,JSON.stringify({'2026-12':hist}));
+   gerarSetoresCore();
+   const plano=motor5x2.plano(),depois=trabalhoDomingo[3].slice(),lista=Object.values(trabalhoDomingo);
+   return {antes,alvo,depois,lista,ok:plano?.auditoria.ok,folgas:plano?.pessoas[alvo]?.semanas[0].folgas,
+     preservou:JSON.stringify(JSON.parse(localStorage.getItem(key))['2026-12'])===JSON.stringify(hist),msg:$('validacao').textContent};
+  });
+  assert.ok(r.alvo>=0);assert.ok(r.depois.includes(r.alvo),r.msg);
+  assert.equal(r.depois.length,r.antes.length);assert.equal(r.ok,true,r.msg);
+  assert.deepEqual(r.folgas,['2026-12-29','2026-12-31']);assert.equal(r.preservou,true);
+  for(let j=2;j<r.lista.length;j++)for(const i of r.lista[j])assert.ok(!r.lista[j-1].includes(i)||!r.lista[j-2].includes(i));
+  assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});
+
+test('V429: conflito de cobertura com feriado e balanço nunca deixa liderança sem as duas folgas',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';
+   equipe=['Encarregado','Subencarregado'].map((cargo,i)=>({nome:'Pessoa fictícia '+i,matricula:'990'+i,cargo,setor:'Mercearia',situacao:'A',
+    turno:i?'FECHAMENTO':'ABERTURA',horario:i?'12:00':'06:00',folgaPendente:true}));
+   datasBalanco=[{a:2027,m:0,d:24}];
+   trabalhoDomingo={3:[],10:[],17:[],24:[0,1],31:[]};trabalhoFeriado={20:[0,1]};descansosDomingo={};
+   folgasCompensatorias={'1_0':'2027-01-19','1_1':'2027-01-18'};
+   const antes=JSON.stringify([trabalhoDomingo,trabalhoFeriado,folgasCompensatorias]);
+   const plano=motor5x2.construir();
+   const semana=Object.values(plano.pessoas).map(p=>p.semanas.find(w=>w.inicio==='2027-01-18').folgas);
+   const aplicou=motor5x2.aplicar(plano),previa=motor5x2.edicaoPreviaDsr?.();
+   return {semana,erros:plano.auditoria.erros,ok:plano.auditoria.ok,aplicou,visiveis:semana.map((ds,i)=>ds.filter(k=>previa?.tem(i,k)).length),
+    intacto:antes===JSON.stringify([trabalhoDomingo,trabalhoFeriado,folgasCompensatorias])};
+  });
+  assert.deepEqual(r.semana.map(x=>x.length),[2,2],JSON.stringify(r.erros));
+  assert.ok(r.semana.every(x=>!x.includes('2027-01-20')));
+  assert.ok(!r.semana[0].includes('2027-01-19')&&!r.semana[1].includes('2027-01-18'));
+  assert.ok(r.intacto);
+  // Com as duas compensações confirmadas e ambos trabalhando no feriado, falta
+  // um dia para manter liderança todos os dias. Não esconda o conflito nem retire DSR.
+  assert.equal(r.ok,false);assert.equal(r.aplicou,false);assert.deepEqual(r.visiveis,[2,2]);assert.ok(r.erros.some(e=>e.includes('sem cobertura')));
+  assert.ok(!r.erros.some(e=>e.includes('não encontrei duas')||e.includes('ficou com 0 folga')));
+ }finally{await b.close();}
+});
