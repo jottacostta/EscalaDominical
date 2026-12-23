@@ -346,7 +346,7 @@ test('6+3 oficial depende da marcação no mês, filial e setor; histórico pres
     Object.assign(c,{domingosDoMes:()=>[],historicoManual:()=>({}),foraDom:()=>false,
       auditarProtecao6x1:()=>[],domingosSemLideranca:()=>[],candidatosLideranca:()=>[],
       $:()=>null,alvosPorDomingo:{}});
-    vm.runInContext(select('function conformidadeMesSet(', '/* V151'),c);
+    vm.runInContext(select('function auditarCoberturaMinimaDomingo(', '/* V151'),c);
     return c.conformidadeMesSet(0,2027,0).itens.find(x=>/dias seguidos de trabalho/.test(x.t));
   };
   const recusado=exec();

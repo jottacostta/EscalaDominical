@@ -25,7 +25,7 @@ function simular({escalados=[0,1,2,3,4,5,6],config=[],fixados=[],meta=7,modo='fu
   cobreAberturaLojaDomingo:h=>horaMinutos(h)!==null&&horaMinutos(h)<=420,horarioManualValido:()=>false,
   horarioManualSelecionado:()=>null,horarioHabitualInicio:i=>horaMinutos(equipe[i].horario),turnoDivisao:i=>equipe[i].turno,
   ehIntermediario:f=>f.turno==='OUTROS',horarioDomingoOficialMaisProximo:(h,lado,hs)=>hs[0],
-  domingosDeFolga:()=>2,ehLiderancaDomingo:()=>false,cicloDe:()=>3,formatarDataDomingo:d=>String(d),
+  domingosTrabalhadosNoMes:()=>0,domingosDeFolga:()=>2,ehLiderancaDomingo:()=>false,cicloDe:()=>3,formatarDataDomingo:d=>String(d),
   chaveFuncaoDistribuicao:()=> 'operador',metasFuncoesGlobal:{operador:{porDomingo:[{total:meta,abertura:3,fechamento:3}]}},
   window:{v267HorFuncao:{slots:()=>config}},horariosGeradosDomingo:gerados,
   atribuirHorariosAutomaticosDomingo:(d,ids)=>{gerados[d]={};[...ids].sort((a,b)=>horaMinutos(equipe[a].horario)-horaMinutos(equipe[b].horario)||a-b)
