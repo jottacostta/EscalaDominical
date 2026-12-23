@@ -49,27 +49,32 @@ async function verificar(browser){
       api.salvarOnlineFPRE=async (item,atual)=>{if(!atual())return 'nao-confirmado';fila.push(item);return 'fila';};
       window.__filaTesteDivisao=fila;
       gerarSetoresCore();
-      const plano=motor5x2.plano(), lista=d.slice(0,4).map(dia=>{
+      const plano=motor5x2.plano(), lista=d.map(dia=>{
         const z=trabalhoDomingo[dia]||[], filtro=c=>z.filter(j=>equipe[j].cargo===c);
         const ps=filtro('PADEIRO');
         return {p:ps.filter(j=>turnoDivisao(j)==='ABERTURA').length,f:ps.filter(j=>turnoDivisao(j)==='FECHAMENTO').length,
           ids:[...z],conde:filtro('CONFEITEIRO'),balc:filtro('BALCONISTA')};
       });
-      return {lista,escalouNoite:d.some(k=>trabalhoDomingo[k]?.includes(i)),descansos:plano?.pessoas[i]?.semanas,
+      return {lista:lista.slice(0,4),mesCompleto:lista,escalouNoite:d.some(k=>trabalhoDomingo[k]?.includes(i)),descansos:plano?.pessoas[i]?.semanas,
         status:$('validacao').textContent,ok:plano?.auditoria?.ok,
         segunda:equipe[i].folgaFixaExtra};
     });
     assert.equal(d.ok,true,d.status);
     assert.equal(d.segunda,0,'domingo é um valor real, não campo vazio');
     assert.equal(d.escalouNoite,false);
-    assert.deepEqual(d.lista.map(x=>[x.p,x.f]),[[2,1],[2,1],[1,1],[2,1]]);
+    // V430: priorizar quem fez menos domingos pode evitar a redução do
+    // terceiro domingo, mantendo as três vagas e a cobertura dos dois turnos.
+    assert.ok(d.mesCompleto.every(x=>x.p>=1&&x.p<=2&&x.f===1&&x.p+x.f<=3));
+    const carga=ids=>ids.map(i=>d.mesCompleto.filter(x=>x.ids.includes(i)).length);
+    assert.ok(Math.max(...carga([0,1,2]))-Math.min(...carga([0,1,2]))<=1,'abertura de padeiros equilibrada');
+    assert.ok(Math.max(...carga([3,4]))-Math.min(...carga([3,4]))<=1,'fechamento de padeiros equilibrado');
     assert.deepEqual(d.lista.map(x=>x.conde.length),[1,1,1,1]);
     // V425: quando os dois têm o mesmo horário, alternam a cada domingo.
     assert.notDeepEqual(d.lista[0].conde,d.lista[1].conde);
     assert.deepEqual(d.lista[0].conde,d.lista[2].conde);
     assert.deepEqual(d.lista[1].conde,d.lista[3].conde);
     assert.deepEqual(d.lista.map(x=>x.balc.length),[3,3,3,3]);
-    for(let j=2;j<d.lista.length;j++)assert.ok(!d.lista[j].ids.some(i=>d.lista[j-1].ids.includes(i)&&d.lista[j-2].ids.includes(i)));
+    for(let j=2;j<d.mesCompleto.length;j++)assert.ok(!d.mesCompleto[j].ids.some(i=>d.mesCompleto[j-1].ids.includes(i)&&d.mesCompleto[j-2].ids.includes(i)));
     assert.ok(d.descansos.filter(w=>w.domingoFolga).every(w=>w.folgas.some(k=>new Date(k+'T12:00:00').getDay()===6)));
     await p.evaluate(()=>window.exportarProjetoSet());
     const salvo=await p.evaluate(()=>{
