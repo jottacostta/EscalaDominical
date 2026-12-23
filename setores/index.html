@@ -15250,13 +15250,16 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       const a=atual.filter(i=>turnoDivisao(i)==='ABERTURA').length;
       const f=atual.filter(i=>turnoDivisao(i)==='FECHAMENTO').length;
       const contrapartida=modo!=='mista'||a===f?null:a>f?'FECHAMENTO':'ABERTURA';
-      const melhora=x=>falta([...atual,x.i])<f0;
-      const par=x=>turnoDivisao(x.i)===contrapartida;
+      const par=x=>contrapartida!==null&&turnoDivisao(x.i)===contrapartida;
       const find=criterio=>restantes.findIndex(x=>criterio(x)&&auditoriaCandidato(x.i,d,antes).ok);
-      // No Misto, preencher cargos que faltam antes do par. No Manual,
-      // manter a ordem anterior; em ambos, preservar as escolhas do gestor.
-      let k=f0>0&&contrapartida?find(x=>par(x)&&melhora(x)):-1;
-      if(k<0&&f0>0)k=find(melhora);
+      // V430: comparar a melhora real, não apenas se houve alguma melhora.
+      // A falta por cargo vale 100: uma vaga definida pelo gestor vem antes
+      // de uma sugestão extra de cobertura. Empates alternam os turnos no
+      // Misto e mantêm a prioridade de menor carga nos dois modos.
+      const melhorias=f0>0?restantes.map((x,k)=>({k,ganho:f0-falta([...atual,x.i]),par:par(x)}))
+        .filter(x=>x.ganho>0).sort((a,b)=>b.ganho-a.ganho||Number(b.par)-Number(a.par)||a.k-b.k):[];
+      let k=-1;
+      for(const x of melhorias){if(auditoriaCandidato(restantes[x.k].i,d,antes).ok){k=x.k;break;}}
       if(k<0&&apenasCobertura)break;
       if(k<0&&contrapartida)k=find(par);
       if(k<0){k=find(()=>true);if(k<0)break;}
