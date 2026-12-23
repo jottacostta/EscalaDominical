@@ -272,3 +272,66 @@ test('V429: conflito de cobertura com feriado e balanço nunca deixa liderança 
   assert.ok(!r.erros.some(e=>e.includes('não encontrei duas')||e.includes('ficou com 0 folga')));
  }finally{await b.close();}
 });
+
+test('V430: duas pessoas de horários diferentes preservam as folgas cumpridas na virada e as vagas do domingo',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='motor';$('modoCobertura').value='funcao';
+   const horas=['06:00','06:15','06:30','07:00','12:00','12:15','12:30','13:00'];
+   equipe=horas.map((horario,i)=>({nome:'Pessoa fictícia '+i,matricula:'904'+i,cargo:'Repositor',setor:'Mercearia',situacao:'A',turno:i<4?'ABERTURA':'FECHAMENTO',horario,folgaPendente:true}));
+   carregarCfgFuncao(true);coberturaFuncao.base={repositor:4};
+   HORARIOS_OFICIAIS_DOMINGO=[['06:00','14:20'],['07:00','15:20'],['12:00','20:20']];
+   datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};selecaoManualDomingo={};horariosManuaisDomingo={};
+   previsoesDomingo={};sugestaoAnteriorFuncao={};estadoFinalMes={};ultimaEscala=null;
+   const alvos=[1,6],hist={pessoas:Object.fromEntries(alvos.map(i=>[i,{chave:'m:'+equipe[i].matricula,semanas:[{regime:'5x2',inicio:'2026-12-28',fim:'2027-01-03',folgas:['2026-12-29','2026-12-31']}]}]))};
+   const key='escalaSetores.motor5x2.planos';localStorage.setItem(key,JSON.stringify({'2026-12':hist}));
+   gerarSetoresCore();
+   const depois=trabalhoDomingo[3].slice(),plano=motor5x2.plano(),hs=depois.map(i=>horarioDomingoSelecionado(3,i));
+   return {alvos,depois,hs,validou:plano?.auditoria.ok,msg:$('validacao').textContent,
+     preservou:JSON.stringify(JSON.parse(localStorage.getItem(key))['2026-12'])===JSON.stringify(hist)};
+  });
+  assert.ok(r.alvos.every(i=>r.depois.includes(i)),JSON.stringify(r));
+  assert.equal(r.depois.length,4);assert.equal(r.validou,true,r.msg);
+  assert.ok(r.hs.some(h=>['06:00','07:00'].includes(String(h).split('-')[0])));
+  assert.ok(r.hs.some(h=>String(h).startsWith('12:00')));assert.equal(r.preservou,true);
+ }finally{await b.close();}
+});
+
+test('V430: replanejamento conjunto recupera liderança na segunda sem sacrificar as duas folgas',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';
+   equipe=['Encarregado','Subencarregado','Balconista','Balconista'].map((cargo,i)=>({nome:'Pessoa fictícia '+i,matricula:'906'+i,cargo,setor:'Perfumaria',situacao:'A',turno:i%2?'FECHAMENTO':'ABERTURA',horario:i%2?'12:00':'06:00',folgaPendente:true}));
+   datasBalanco=[{a:2027,m:0,d:24}];trabalhoDomingo={3:[0,2],10:[1,3],17:[0,2],24:[0,1,2,3],31:[1,3]};trabalhoFeriado={20:[0,1,2,3]};folgasCompensatorias={};descansosDomingo={};
+   const q=motor5x2.construir(),inicio='2027-01-18',semana=i=>q.pessoas[i].semanas.find(w=>w.inicio===inicio);
+   // Representa o impasse de uma distribuição pessoa a pessoa: os dois
+   // líderes acabaram com DSR na segunda. Mantém duas folgas por pessoa.
+   const ajustar=(i,ds)=>{
+    const w=semana(i),t=i?'FECHAMENTO':'ABERTURA';
+    for(const k of w.folgas){
+      q.designadas[k]=q.designadas[k].filter(j=>j!==i);if(!q.designadas[k].length)delete q.designadas[k];
+      q.equilibrioTurnos[k].folgas[t]--;q.equilibrioTurnos[k].duplasLider.perfumaria.folgas--;
+    }
+    w.folgas=ds;w.designadas=ds.slice();q.pessoas[i].folgas=q.pessoas[i].semanas.flatMap(w=>w.folgas);
+    for(const k of ds){(q.designadas[k]||=[]).push(i);q.equilibrioTurnos[k].folgas[t]++;q.equilibrioTurnos[k].duplasLider.perfumaria.folgas++;}
+   };
+   ajustar(0,['2027-01-18','2027-01-21']);ajustar(1,['2027-01-18','2027-01-22']);
+   q.adicionadas=JSON.parse(JSON.stringify(q.designadas));q.auditoria=motor5x2.auditar(q);
+   const antes=JSON.stringify([trabalhoDomingo,trabalhoFeriado,folgasCompensatorias]);
+   const corrigido=motor5x2.repararLiderancaSemanal?.(q)||q;
+   const folgas=[0,1].map(i=>corrigido.pessoas[i].semanas.find(w=>w.inicio===inicio).folgas);
+   const travado=motor5x2.repararLiderancaSemanal?.(q,{0:true,1:true})||q;
+   return {antes:q.auditoria,novo:corrigido.auditoria,folgas,travado:travado.auditoria.ok,
+    preservou:antes===JSON.stringify([trabalhoDomingo,trabalhoFeriado,folgasCompensatorias])};
+  });
+  assert.ok(r.antes.erros.some(e=>e.includes('sem cobertura em 2027-01-18')),JSON.stringify(r));
+  assert.equal(r.novo.ok,true,JSON.stringify(r));assert.deepEqual(r.folgas.map(x=>x.length),[2,2]);
+  assert.ok(!r.folgas[0].some(k=>r.folgas[1].includes(k)));assert.equal(r.travado,false);assert.equal(r.preservou,true);
+ }finally{await b.close();}
+});

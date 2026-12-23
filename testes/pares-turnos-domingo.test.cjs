@@ -52,7 +52,7 @@ test('Setores: Dividir sugere equipe dominical com abertura e fechamento sem ter
      msg:$('validacao').textContent};
   });
   assert.deepEqual(r.sugestao,['FECHAMENTO']);
-  assert.deepEqual(r.sugestaoManual,['ABERTURA']);
+  assert.deepEqual(r.sugestaoManual,['FECHAMENTO']);
   assert.deepEqual(r.protegidos,[0]);
   assert.deepEqual(r.amostra,['ABERTURA','FECHAMENTO','ABERTURA'],r.msg);
   const datas=Object.keys(r.dom).map(Number).sort((a,b)=>a-b);
@@ -551,5 +551,72 @@ test('V428 Por cargo: combina abertura e fechamento nas vagas existentes nos cin
     if(!mista)assert.match(r.msg,/Folgas do 5×2 conferidas/);assert.deepEqual(erros,[]);
    }finally{await p.close();}
   }
+ }finally{await b.close();}
+});
+
+test('V430: campo vazio permite domingo, domingo fixo tem uma folga de segunda a sábado, sugestões manuais protegem cobertura',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='manual';$('modoCobertura').value='dividir';
+   equipe=['06:00','06:00','12:00','12:00','12:00','06:00'].map((horario,i)=>({nome:'Fictícia '+i,matricula:'908'+i,cargo:'Balconista',setor:'Laticínios',situacao:'A',horario,turno:i>=2&&i<=4?'FECHAMENTO':'ABERTURA',
+     folgaFixa:i===4?0:i===2?null:2,folgaPendente:i!==4}));
+   datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   HORARIOS_OFICIAIS_DOMINGO=[['06:00','14:20'],['12:00','20:20']];
+   montarHistoricoManual();$('hist_ult_3').checked=true;
+   selecaoManualDomingo={3:[0,1,5]};horariosManuaisDomingo={3:{0:'06:00',1:'06:00',5:'06:00'}};
+   const antes=JSON.stringify(selecaoManualDomingo),manual=window.v234Sugestoes.candidatosDoDia(3,1).map(x=>x.i),vagas=window.v234Sugestoes.vagasDoDia(3);
+   const semMudanca=antes===JSON.stringify(selecaoManualDomingo);
+   $('modoGeracao').value='mista';const misto=window.v234Sugestoes.candidatosDoDia(3,1).map(x=>x.i);
+   trabalhoDomingo={3:[0,2],10:[1,3],17:[0,5],24:[2,3],31:[0,1]};trabalhoFeriado={};
+   const plano=motor5x2.construir(),folgas=plano.pessoas[4].semanas.map(w=>[w.folgas.length,w.domingoFolga]);
+   return {manual,misto,vagas,semMudanca,folgas,apto:!foraDom(equipe[2]),fixo:foraDom(equipe[4])};
+  });
+  assert.equal(r.apto,true);assert.equal(r.fixo,true);
+  assert.deepEqual(r.manual,[2],JSON.stringify(r));assert.deepEqual(r.misto,[2],JSON.stringify(r));
+  assert.ok(r.vagas>0);assert.equal(r.semMudanca,true);
+  assert.ok(r.folgas.every(([n,d])=>n===1&&d),JSON.stringify(r.folgas));
+ }finally{await b.close();}
+});
+
+test('V430: Dividir contabiliza domingos já trabalhados e equilibra o total por turno',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='motor';$('modoCobertura').value='dividir';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Fictícia '+i,matricula:'909'+i,cargo:'Repositor',setor:'Mercearia',situacao:'A',turno:i<4?'ABERTURA':'FECHAMENTO',horario:i<4?'06:00':'12:00',folgaPendente:i!==7,folgaFixa:i===7?0:null}));
+   datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};selecaoManualDomingo={};horariosManuaisDomingo={};HORARIOS_OFICIAIS_DOMINGO=[['06:00','14:20'],['12:00','20:20']];
+   gerarSetoresCore();const ds=Object.values(trabalhoDomingo),cont=equipe.map((_,i)=>ds.filter(s=>s.includes(i)).length);
+   return {ds,cont,ok:motor5x2.plano()?.auditoria.ok,folgas:motor5x2.plano()?.pessoas[7].semanas.map(s=>s.folgas.length)};
+  });
+  assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.cont[7],0);
+  for(const sel of r.ds){assert.ok(sel.some(i=>i<4)&&sel.some(i=>i>=4&&i<7));}
+  for(const g of [r.cont.slice(0,4),r.cont.slice(4,7)])assert.ok(Math.max(...g)-Math.min(...g)<=1,JSON.stringify(r.cont));
+  assert.ok(r.folgas.every(n=>n===1));
+ }finally{await b.close();}
+});
+
+test('V430: auditor não confunde quantidade atingida com cobertura do horário e mostra pendência no Manual',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';$('modoGeracao').value='manual';$('modoCobertura').value='dividir';
+   equipe=Array.from({length:6},(_,i)=>({nome:'Fictícia '+i,matricula:'910'+i,cargo:'Repositor',setor:'Mercearia',situacao:'A',turno:i<3?'ABERTURA':'FECHAMENTO',horario:i<3?'06:00':'12:00',folgaPendente:true,folgaFixa:2}));
+   datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};HORARIOS_OFICIAIS_DOMINGO=[['06:00','14:20'],['12:00','20:20']];
+   selecaoManualDomingo={3:[0,1,2],10:[3,4,5],17:[0,1,2],24:[3,4,5],31:[0,1,2]};
+   horariosManuaisDomingo=Object.fromEntries(Object.entries(selecaoManualDomingo).map(([d,ids])=>[d,Object.fromEntries(ids.map(i=>[i,i<3?'06:00':'12:00']))]));
+   const antes=JSON.stringify(selecaoManualDomingo);gerarSetoresCore();
+   const cobertura=motor5x2.estado().auditoria?.coberturaDomingo,conformidade=conformidadeMesSet(0,2027,null).itens.find(x=>x.t==='Cobertura mínima por cargo e horário');
+   return {cobertura,conformidade,badge:$('statusBadge').textContent,visivel:$('tabelaCard').style.display,
+     preservou:antes===JSON.stringify(selecaoManualDomingo),sug:window.v234Sugestoes.candidatosDoDia(3,1).map(x=>turnoDivisao(x.i))};
+  });
+  assert.equal(r.cobertura?.ok,false,JSON.stringify(r));
+  assert.ok(r.cobertura.falhas.some(s=>s.includes('03/01/2027')&&s.includes('fechamento')));
+  assert.ok(r.cobertura.falhas.some(s=>s.includes('10/01/2027')&&s.includes('abertura')));
+  assert.equal(r.conformidade.st,'bad');assert.match(r.badge,/revisar/i);assert.equal(r.visivel,'block');
+  assert.ok(r.preservou);assert.deepEqual(r.sug,['FECHAMENTO']);
  }finally{await b.close();}
 });
