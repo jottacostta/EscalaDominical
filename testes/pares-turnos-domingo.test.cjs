@@ -516,3 +516,40 @@ test('V427: abertura das 07h no Setores quando a pessoa das 06h está de férias
   }
  }finally{await b.close();}
 });
+
+test('V428 Por cargo: combina abertura e fechamento nas vagas existentes nos cinco domingos',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  for(const [ordem,mista] of [[[0,1,2,3,4,5],false],[[0,5,3,1,4,2],false],[[5,2,0,4,3,1],false],[[0,1,2,3,4,5],true]]){
+   const p=await b.newPage();const erros=[];p.on('pageerror',e=>erros.push(e.message));
+   try{
+    await p.route('https://**',r=>r.abort());await p.goto(pathToFileURL(html).href);
+    const r=await p.evaluate(({ordem,mista})=>{
+     $('mes').value='0';$('ano').value='2027';$('modoGeracao').value=mista?'mista':'motor';$('modoCobertura').value='funcao';
+     const quadro=['06:00','12:00','12:00','07:00','07:00','07:45'].map((horario,i)=>({
+      nome:'Pessoa fictícia '+i,matricula:'900'+i,cargo:i<3?'Auxiliar de loja':'Repositor',setor:'Mercearia',
+      situacao:'A',turno:i===1||i===2?'FECHAMENTO':'ABERTURA',horario,folgaPendente:true
+     }));
+     equipe=ordem.map(i=>quadro[i]);carregarCfgFuncao(true);
+     coberturaFuncao.base={'auxiliar de loja':1,repositor:1};
+     HORARIOS_OFICIAIS_DOMINGO=[['06:00','14:20'],['07:00','15:20'],['07:45','16:05'],['12:00','20:20']];
+     datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};selecaoManualDomingo=mista?{3:[0,5]}:{};horariosManuaisDomingo={};
+     window.gerarSetoresCore();
+     return {dias:Object.entries(trabalhoDomingo).map(([d,ids])=>({d,ids:ids.map(i=>equipe[i].matricula),
+      cargos:ids.map(i=>equipe[i].cargo).sort(),horarios:ids.map(i=>horarioDomingoSelecionado(+d,i))})),
+      msg:$('validacao').textContent};
+    },{ordem,mista});
+    assert.equal(r.dias.length,5,r.msg);
+    for(const dia of r.dias){
+     assert.deepEqual(dia.cargos,['Auxiliar de loja','Repositor']);
+     assert.ok(dia.horarios.some(h=>/^(06:00|07:00)/.test(h)),JSON.stringify(dia));
+     if(mista&&dia.d==='3')assert.deepEqual(dia.ids.slice().sort(),['9000','9005']);
+     else assert.ok(dia.horarios.some(h=>/20:20$/.test(h)),JSON.stringify(dia));
+    }
+    for(let j=2;j<r.dias.length;j++)for(const id of r.dias[j].ids)
+     assert.ok(!r.dias[j-1].ids.includes(id)||!r.dias[j-2].ids.includes(id),'Não pode trabalhar três domingos seguidos');
+    if(!mista)assert.match(r.msg,/Folgas do 5×2 conferidas/);assert.deepEqual(erros,[]);
+   }finally{await p.close();}
+  }
+ }finally{await b.close();}
+});
