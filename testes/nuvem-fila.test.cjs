@@ -136,3 +136,111 @@ test('Setores: janeiro válido com fila indisponível: envio direto e confirmaç
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
+
+test('V431: gerações e otimização salvam somente após autorização da filial, com fila offline',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage(),erros=[];
+  p.on('pageerror',e=>erros.push(e.message));p.setDefaultTimeout(9000);
+  await p.route('https://**',r=>r.abort());
+  await p.addInitScript(()=>{
+   const usuario={id:'usuario-ficticio',is_anonymous:true};
+   window.envios=[];window.rpcAuto=[];window.avisosAuto=[];window.offlineTeste=false;
+   Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>!window.offlineTeste});
+   addEventListener('DOMContentLoaded',()=>{window.showToast=m=>window.avisosAuto.push(String(m));});
+   window.supabase={createClient:()=>({
+    auth:{getUser:async()=>({data:{user:usuario}}),getSession:async()=>({data:{session:{user:usuario}}})},
+    rpc:async(nome,parametros)=>{
+     rpcAuto.push(nome);
+     if(nome==='estado_fpre815_setores')return {data:{status:'base-existente'}};
+     if(nome==='validar_fpre815_setores')return {data:{status:'valido',loja_id:'loja-teste'}};
+     if(nome==='salvar_escala_setores'){envios.push(JSON.parse(JSON.stringify(parametros)));return {data:{id:parametros.p_id,status:'atualizado'}};}
+     return {error:{message:'RPC não prevista'}};
+    }
+   })};
+   const append=HTMLHeadElement.prototype.appendChild;
+   HTMLHeadElement.prototype.appendChild=function(no){
+    if(no.tagName==='SCRIPT'&&no.src.includes('/supabase-js@')){queueMicrotask(()=>no.onload?.());return no;}
+    return append.call(this,no);
+   };
+  });
+  await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+  await p.locator('#comeceFechar:visible').click({timeout:2000}).catch(()=>{});
+  await p.locator('[data-home-setor="Padaria"]').evaluate(el=>el.click());
+  await p.locator('.is-abrir:visible').first().evaluate(el=>el.click());
+  const ids=Array.from({length:14},(_,i)=>String(601+i));
+  const cab='Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação;StatusERP;SituaçãoDetalhe;DataAdmissão;AptidaoDomingo;SetorEmprestimo;SegundaFolgaFixa';
+  const texto=[cab,...ids.map((id,i)=>[id,'Fictício '+i,i%2?'06:00-14:20':'14:00-22:20','Padeiro',i%2?'Abertura':'Fechamento','Padaria','',i===0?'TER':'','A','','','','1','',''].join(';'))].join('\n');
+  await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Padaria.txt',mimeType:'text/plain',buffer:Buffer.from(texto)});
+  await p.waitForFunction(()=>equipe.length===14);
+  await p.evaluate(ids=>{
+   escalaSync.registrarImportacaoFPRE('05',ids);
+   $('mes').value='0';$('ano').value='2027';gerarSetoresCore();v266Horarios.confirmar();
+  },ids);
+  await p.waitForTimeout(250);
+  assert.equal(await p.evaluate(()=>rpcAuto.length),0,'sem primeiro salvamento não consulta nem grava');
+  await p.locator('#btnHistorico').evaluate(el=>el.click());
+  await p.waitForFunction(()=>envios.length===1&&escalaSync.filaCount()===0);
+  assert.equal(await p.evaluate(()=>envios[0].p_payload.config.filialFPRE),'05');
+  // Nova geração aguarda a confirmação de horários, mas não outro botão Salvar.
+  await p.evaluate(()=>{
+   $('mes').value='1';$('mes').dispatchEvent(new Event('change',{bubbles:true}));gerarSetoresCore();
+  });
+  await p.waitForTimeout(250);
+  assert.equal(await p.evaluate(()=>envios.length),1);
+  await p.evaluate(()=>v266Horarios.confirmar());
+  await p.waitForFunction(()=>envios.length===2&&escalaSync.filaCount()===0);
+  assert.equal(await p.evaluate(()=>envios[1].p_mes),2);
+  // Geração sem internet, na filial já autorizada: fila, nunca falso recibo.
+  await p.evaluate(()=>{
+   offlineTeste=true;$('mes').value='2';$('mes').dispatchEvent(new Event('change',{bubbles:true}));gerarSetoresCore();v266Horarios.confirmar();
+  });
+  await p.waitForFunction(()=>escalaSync.filaCount()===1);
+  assert.equal(await p.evaluate(()=>envios.length),2);
+  await p.evaluate(()=>{offlineTeste=false;dispatchEvent(new Event('online'));});
+  await p.waitForFunction(()=>envios.length===3&&escalaSync.filaCount()===0);
+  assert.equal(await p.evaluate(()=>envios[2].p_mes),3);
+  // Mesmo setor, dezembro e ajuste real de folgas: a versão otimizada vai
+  // automaticamente; a previsão do mês seguinte não é gravada.
+  await p.evaluate(()=>{
+   $('mes').value='11';$('ano').value='2026';$('mes').dispatchEvent(new Event('change',{bubbles:true}));
+   $('modoGeracao').value='mista';$('modoGeracao').dispatchEvent(new Event('change',{bubbles:true}));
+   v387GuardarDomingos([13],false);selecaoManualDomingo={13:[0,1,2]};
+   gerarSetoresCore();v266Horarios.confirmar();
+  });
+  await p.waitForFunction(()=>envios.length===4&&escalaSync.filaCount()===0);
+  assert.equal(await p.evaluate(()=>envios[3].p_mes),12);
+  await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
+  await p.waitForFunction(()=>!$('btnOtimizarFolgas').disabled);
+  assert.match(await p.locator('#otimizarFolgasAviso').textContent(),/redistribuídas/);
+  await p.waitForFunction(()=>envios.length===5&&escalaSync.filaCount()===0);
+  const ot=await p.evaluate(()=>({antes:envios[3].p_payload.resultado.motor5x2.designadas,depois:envios[4].p_payload.resultado.motor5x2.designadas,atual:motor5x2.plano().designadas}));
+  assert.notDeepEqual(ot.antes,ot.depois);assert.deepEqual(ot.depois,ot.atual);
+  await p.evaluate(ids=>{
+   escalaSync.registrarImportacaoFPRE('01',ids);
+   $('mes').value='0';$('ano').value='2027';$('mes').dispatchEvent(new Event('change',{bubbles:true}));gerarSetoresCore();v266Horarios.confirmar();
+  },ids);
+  await p.waitForTimeout(250);
+  assert.equal(await p.evaluate(()=>envios.length),5,'outra filial não herda o consentimento');
+  // Reimportar a filial autorizada exige revalidar. Depois, a fila persistida
+  // deve retomar mesmo com uma aba recarregada, usando o mesmo usuário.
+  await p.evaluate(ids=>{
+   escalaSync.registrarImportacaoFPRE('05',ids);
+   $('modoGeracao').value='motor';$('modoGeracao').dispatchEvent(new Event('change',{bubbles:true}));
+   selecaoManualDomingo={};
+   $('mes').value='3';$('ano').value='2027';$('mes').dispatchEvent(new Event('change',{bubbles:true}));gerarSetoresCore();v266Horarios.confirmar();
+  },ids);
+  await p.waitForFunction(()=>envios.length===6&&escalaSync.filaCount()===0);
+  await p.evaluate(()=>{
+   offlineTeste=true;window.v431SalvarAutomatico();
+  });
+  await p.waitForFunction(()=>escalaSync.filaCount()===1);
+  await p.reload();
+  await p.waitForFunction(()=>envios.length===1&&escalaSync.filaCount()===0);
+  assert.equal(await p.evaluate(()=>envios[0].p_mes),4,'fila retomada depois de recarregar');
+  assert.equal(await p.evaluate(()=>envios[0].p_payload.config.filialFPRE),'05');
+  await p.evaluate(()=>escalaSync.desligarAutomaticoFPRE());
+  assert.equal(await p.evaluate(()=>escalaSync.autoAutorizadoFPRE(escalaSync.importacaoFPRE())),false);
+  assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});
