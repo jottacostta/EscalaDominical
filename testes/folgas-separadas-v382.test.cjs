@@ -191,7 +191,7 @@ require('./folgas-gabriel-grafico-v382.test.cjs');
 require('./gabriel-ensinar-v383.test.cjs');
 
 
-test('V419: tabela mensal exclui AF e EP sem remover ativos ou recalcular folgas',()=>{
+test('V433: tabela mensal exibe AF e férias, EP só no destino e totais só de folgas',()=>{
   const fs=require('node:fs'),vm=require('node:vm');
   const html=fs.readFileSync(path.join(__dirname,'../setores/index.html'),'utf8');
   const regra=html.match(/^const naoAptoDomingoFeriado=.*$/m)[0];
@@ -209,7 +209,9 @@ test('V419: tabela mensal exclui AF e EP sem remover ativos ou recalcular folgas
     ultimaEscala:null,renderPainelMes:()=>{},queueMicrotask:()=>{}};
   vm.runInNewContext(regra+'\n'+render+'\nrenderTabela(0,2027,0); this.totais=folgasDaTabelaMensal.porDia;',ctx);
   const tabela=els.tabelaEscala.innerHTML;
-  assert.doesNotMatch(tabela,/AFASTADO TESTE|EMPRESTADO ORIGEM/);
+  assert.doesNotMatch(tabela,/EMPRESTADO ORIGEM/);
+  const linhaAf=tabela.match(/<tr><td><b>AFASTADO TESTE<\/b><\/td>[\s\S]*?<\/tr>/)?.[0]||'';
+  assert.equal((linhaAf.match(/>AF<\/td>/g)||[]).length,31,'afastamento aparece em todos os dias, inclusive domingos');
   assert.match(tabela,/ANA DESTINO[\s\S]*BRUNO FERIAS[\s\S]*FÉRIAS[\s\S]*ZELIA ATIVA/);
   assert.equal(ctx.totais[3],2,'domingo conta só os descansos das linhas visíveis');
   assert.equal(ctx.totais[4],1,'a folga mantém o índice original da pessoa');

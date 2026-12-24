@@ -36,6 +36,7 @@ async function verificar(browser){
     await extra.selectOption('0');
     assert.equal(await p.evaluate(()=>salvarEquipeEditor()),true);
     const d=await p.evaluate(()=>{
+      window.v341Regime?.definir('2x1',0); // Regime anterior: meta de três para cinco padeiros.
       $('ano').value=2026;$('mes').value=10;$('mes').dispatchEvent(new Event('change',{bubbles:true}));
       $('modoCobertura').value='dividir';$('modoCobertura').dispatchEvent(new Event('change',{bubbles:true}));
       const i=equipe.findIndex(x=>String(x.matricula)==='6');
@@ -100,6 +101,7 @@ async function verificarTrio(browser){
     await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Padaria.txt',mimeType:'text/plain',buffer:Buffer.from(txt)});
     await p.waitForFunction(()=>equipe.length===3);
     const resultado=await p.evaluate(()=>{
+      window.v341Regime?.definir('2x1',0); // Duplas de dois em três, explicitamente.
       $('modoCobertura').value='dividir';$('modoCobertura').dispatchEvent(new Event('change',{bubbles:true}));
       const gerarMes=(m,anteriores)=>{
         $('ano').value=2026;$('mes').value=m;$('mes').dispatchEvent(new Event('change',{bubbles:true}));

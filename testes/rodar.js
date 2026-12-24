@@ -1757,7 +1757,7 @@ async function testarRodizio2x1Automatico(browser, app, nome, abrir){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 306) return;
   console.log('\n▶ ' + nome + ' — 🤖 automático no rodízio 2×1 dos domingos');
   const { p, erros } = await novaPagina(browser);
-  await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(400);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: cenário legado explícito. */ await abrir(p); await p.waitForTimeout(400);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   // mês passado: 1/3 trabalhou os 2 últimos domingos, 1/3 só o último, 1/3 nenhum
   const grupos = await p.evaluate(integrada => {
@@ -1905,7 +1905,7 @@ async function testarAcougueSemFixo(browser, app, nome){
       return { ops: doms.map(q), pedido, alvo: alvoCoberturaAtual(), metadeOps: Math.max(1, Math.round(equipe.filter(f => !foraDom(f) && (integrada || !ehLiderancaDomingo(f))).length / 2)), bloqueado: /bloqueada/i.test($('validacao').innerText), texto: $('validacao').innerText.replace(/\s+/g, ' ').slice(0, 200) }; }, +app.match(/V(\d+)\.html$/)[1]>=402);
   };
   const { p, erros } = await novaPagina(browser);
-  await p.goto('file://' + app); await p.waitForTimeout(1200); await abrirAco(p); await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: o cenário pede 2/3 da equipe. */ await abrirAco(p); await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   const cargo = await gerar(p, 'funcao', true);
   ok(cargo.pedido > 11 && !cargo.bloqueado && cargo.ops.every(n => n === cargo.pedido), nome + ': no Por cargo, cada domingo do Açougue tem o número pedido (' + cargo.ops.join(', ') + ' pessoas; pedido ' + cargo.pedido + ', acima dos antigos 11) — ' + cargo.texto.slice(0, 80));
   const metade = await gerar(p, '50', false);
@@ -1966,7 +1966,7 @@ async function testarDuplaPorCargo(browser, app, nome, { semente = 42, faltaAvis
   console.log('\n▶ ' + nome + ' — 🔁 2×1 no Por cargo: quem começa a dupla trabalha o domingo seguinte');
   const { p, erros, ctx } = await novaPagina(browser);
   await p.addInitScript(n => { Math.random = () => (n - 0.5) / 1e9; }, semente);
-  await p.goto('file://' + app); await p.waitForTimeout(1200);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: cenário legado explícito. */
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
   await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
@@ -2050,7 +2050,7 @@ async function testarAvisoTetoPorCargo(browser, app, nome){   // V317: o Por car
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 317) return;
   console.log('\n▶ ' + nome + ' — 🟡 Por cargo avisa quando o 2×1 de todos não cabe');
   const { p, erros } = await novaPagina(browser);
-  await p.goto('file://' + app); await p.waitForTimeout(1200);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: cenário legado explícito. */
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
   await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
   const r = await p.evaluate(() => { const c = $('modoCobertura'); c.value = 'funcao'; c.dispatchEvent(new Event('change', { bubbles: true }));
@@ -2068,7 +2068,7 @@ async function testarConcordoCenarioLimpar(browser, app, nome){   // V318: conco
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 318) return;
   console.log('\n▶ ' + nome + ' — ✅ Concordo, 🎲 cenário novo, ✅ Aceitar cenário e 🧹 Limpar escala');
   const { p, erros } = await novaPagina(browser);
-  await p.goto('file://' + app); await p.waitForTimeout(1200);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: cenário legado explícito. */
   await p.evaluate(() => { window.__v318Manual = true; });
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
   await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
@@ -2116,7 +2116,7 @@ async function testarDomingosEquilibrados2x1(browser, app, nome){   // V320: no 
   console.log('\n▶ ' + nome + ' — ⚖️ 2×1: domingos equilibrados e folgas alternadas entre cargos de 1 pessoa');
   const medir = async (modo, mes) => {
     const { p, erros } = await novaPagina(browser);
-    await p.goto('file://' + app); await p.waitForTimeout(1200);
+    await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: cenário legado explícito. */
     await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Padaria"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
     await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_padaria_singletons_27.txt')); await p.waitForTimeout(2500);
     await mudarMes(p, mes, 2026); await p.waitForTimeout(600);
@@ -4617,7 +4617,7 @@ async function testarAviso6x1Cct(browser){
 async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribuição de folgas automática (venda forte 28→07 + sazonalidade); só com a flag ligada
   console.log('\n▶ ' + nome + ' — ⚗️ distribuição de folgas automática (venda forte)');
   const { p, erros } = await novaPagina(browser);
-  await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(300);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: comparação da flag histórica com a escala original. */ await abrir(p); await p.waitForTimeout(300);
   await mudarMes(p, 0, 2027);   // jan/2027: 5×2, com semanas que misturam venda forte (28–07) e fraca (08–27)
   await p.waitForTimeout(300);
   await p.evaluate(() => window.gerarSetores && window.gerarSetores()); await p.waitForTimeout(2500);
@@ -4756,7 +4756,7 @@ async function testarSync(browser, app, nome, versaoMin){   // V364/V237: camada
 async function testarSetoresAlternada(browser){   // V269: escala Manual FORA do par 2×1 — o Assistente pergunta “ciente e se responsabiliza?”
   console.log('\n▶ Setores — ✋ escala manual fora do 2×1 (ciente e se responsabiliza)');
   const { p, erros } = await novaPagina(browser);
-  await p.goto('file://' + APP_SETORES); await p.waitForTimeout(1200); await abrirSetoresFL(p); await p.waitForTimeout(800);
+  await p.goto('file://' + APP_SETORES); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: cenário legado explícito. */ await abrirSetoresFL(p); await p.waitForTimeout(800);
   await p.evaluate(() => { window.v206IrParaManual(); selecaoManualDomingo = {}; const m = $('modoGeracao'); m.value = 'manual'; m.dispatchEvent(new Event('change', { bubbles: true })); renderSelecaoDomingosGeracao(); }); await p.waitForTimeout(900);
   const info = await p.evaluate(liderNaEquipe => {
     if(liderNaEquipe){

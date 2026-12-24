@@ -66,3 +66,44 @@ test('Setores: imprimir tabela limpa e totais de folgas em folha separada', asyn
     await browser.close();
   }
 });
+
+test('V433: AF aparece como ausência no mês/PDF e empréstimo só aparece no setor de destino', async()=>{
+  const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  try{
+    const page=await browser.newPage();
+    const erros=[]; page.on('pageerror', e=>erros.push(e.message));
+    await page.route('https://**', r=>r.abort());
+    await page.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+    const r=await page.evaluate(()=>{
+      const mk=(nome,matricula,setor,situacao,extra={})=>({nome,matricula,setor,situacao,cargo:'Balconista',horario:'06:00-14:20',turno:'ABERTURA',folgaFixa:2,aptoDomingo:situacao==='A',...extra});
+      todasEquipes=[mk('Pessoa AF Teste','9001','Açougue','AF'),mk('Pessoa EP Teste','9002','Açougue','EP',{setorEmprestimo:'Padaria'}),mk('Pessoa Ativa','9003','Açougue','A'),mk('Pessoa Ferias','9004','Padaria','A')];
+      trabalhoDomingo={};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+      ultimaEscala=null;
+      window.estaDeFeriasNaData=i=>equipe[i]?.matricula==='9004';
+      const mostra=setor=>{
+        $('setorSelecionado').value=setor;$('mes').value='1';$('ano').value='2027';equipe=equipeDoSetor(setor);
+        renderTabela(1,2027,0);
+        const linhas=[...$('tabelaEscala').querySelectorAll('tbody tr')].map(tr=>({nome:tr.cells[0].textContent,estados:[...tr.cells].slice(3).map(td=>td.textContent)}));
+        return {linhas,totais:[...folgasDaTabelaMensal.porDia],equipe:equipe.map(f=>({matricula:f.matricula,situacao:f.situacao}))};
+      };
+      const origem=mostra('Açougue'), destino=mostra('Padaria');
+      mostra('Açougue');
+      return {origem,destino,unico:todasEquipes.filter(f=>f.matricula==='9002').length,legenda:document.querySelector('.v384-legenda-pdf').textContent};
+    });
+    const af=r.origem.linhas.find(x=>x.nome==='PESSOA AF TESTE');
+    assert.deepEqual(af.estados,Array(28).fill('AF'));
+    assert.ok(!r.origem.linhas.some(x=>x.nome==='PESSOA EP TESTE'));
+    assert.equal(r.destino.linhas.filter(x=>x.nome==='PESSOA EP TESTE').length,1);
+    assert.equal(r.destino.equipe.find(x=>x.matricula==='9002').situacao,'A');
+    assert.deepEqual(r.destino.linhas.find(x=>x.nome==='PESSOA FERIAS').estados,Array(28).fill('FÉRIAS'));
+    assert.equal(r.origem.totais[7],1,'AF não conta como folga normal');
+    assert.equal(r.unico,1,'cadastro não duplica nem apaga o emprestado');
+    assert.match(r.legenda,/AF: afastado/);
+    await page.evaluate(()=>window.v45GotoStep?.(5,false));
+    await page.emulateMedia({media:'print'});
+    const linha=page.locator('#tabelaEscala tbody tr').filter({hasText:'PESSOA AF TESTE'});
+    assert.equal(await linha.locator('td.ferias').count(),28);
+    assert.equal(await linha.locator('td.ferias').first().textContent(),'AF');
+    assert.deepEqual(erros,[]);
+  }finally{await browser.close();}
+});
