@@ -52,6 +52,11 @@ test('Setores: janeiro válido com fila indisponível: envio direto e confirmaç
    await responder(pg,'estado_fpre815_setores',{status:'base-existente'});
    await responder(pg,'validar_fpre815_setores',status);
   };
+  const painel=p.locator('#statusConferenciaFPRE');
+  const etapa=async n=>{
+    await p.waitForFunction(n=>document.querySelector('#statusConferenciaFPRE [data-etapa]')?.textContent==='Etapa '+n+' de 4',n);
+    assert.equal(await painel.locator('progress').evaluate(el=>el.value),n===4?4:n-1);
+  };
   const fila='escalaSync.fila.setores';
   const modo=async()=>p.evaluate(()=>{
     const set=Storage.prototype.setItem;
@@ -64,8 +69,12 @@ test('Setores: janeiro válido com fila indisponível: envio direto e confirmaç
   await modo();
   const status={status:'valido',loja_id:'loja-ficticia-05'};
   await clicar();
-  await validar(p,status);
+  await etapa(1);
+  await responder(p,'estado_fpre815_setores',{status:'base-existente'});
+  await etapa(2);
+  await responder(p,'validar_fpre815_setores',status);
   await p.waitForFunction(()=>pedidosTeste[0]?.nome==='salvar_escala_setores');
+  await etapa(3);
   const primeiro=await p.evaluate(()=>pedidosTeste[0].parametros);
   assert.equal(primeiro.p_loja_id,'loja-ficticia-05');
   assert.equal(primeiro.p_ano,2027);
@@ -75,6 +84,7 @@ test('Setores: janeiro válido com fila indisponível: envio direto e confirmaç
   assert.equal(await p.evaluate(()=>avisosTeste.some(t=>t.includes('confirmado na nuvem'))),false);
   await responder(p,'salvar_escala_setores',{id:primeiro.p_id,status:'criado'},null);
   await p.waitForFunction(()=>avisosTeste.some(t=>t.includes('Histórico confirmado na nuvem')));
+  await etapa(4);
   assert.equal(await p.evaluate(()=>avisosTeste.some(t=>t.includes('todos os funcionários'))),false);
   await clicar();
   await validar(p,status);
@@ -82,6 +92,34 @@ test('Setores: janeiro válido com fila indisponível: envio direto e confirmaç
   await responder(p,'salvar_escala_setores',null,{message:'falha simulada'});
   await p.waitForFunction(()=>avisosTeste.some(t=>t.includes('A nuvem não confirmou')));
   assert.equal(await p.evaluate(()=>avisosTeste.filter(t=>t.includes('Histórico confirmado na nuvem')).length),1);
+  await etapa(3);
+  // O painel acompanha a fila normal e só conclui com recibo real da versão atual.
+  await p.evaluate(()=>window.storageCheio=false);
+  await clicar();
+  await validar(p,status);
+  await p.waitForFunction(()=>pedidosTeste[0]?.nome==='salvar_escala_setores');
+  await etapa(3);
+  await responder(p,'salvar_escala_setores',{id:'recibo-errado',status:'atualizado'},null);
+  await p.waitForFunction(()=>document.querySelector('#statusConferenciaFPRE [data-msg]')?.textContent.includes('ainda não confirmou'));
+  assert.equal(await p.evaluate(()=>escalaSync.filaCount()),1);
+  await etapa(3);
+  await p.evaluate(()=>{window.flushTeste=escalaSync.flush({silencioso:true});});
+  await p.waitForFunction(()=>pedidosTeste[0]?.nome==='salvar_escala_setores');
+  await p.evaluate(()=>{window.horariosAntesTeste=JSON.stringify(horariosManuaisDomingo);horariosManuaisDomingo['10']={'0':'09:00-17:20'};});
+  await responder(p,'salvar_escala_setores',{id:primeiro.p_id,status:'atualizado'},null);
+  assert.equal((await p.evaluate(()=>window.flushTeste)).enviados,1);
+  await etapa(3);
+  assert.match(await painel.locator('[data-msg]').innerText(),/escala mudou/i);
+  await p.evaluate(()=>{horariosManuaisDomingo=JSON.parse(window.horariosAntesTeste);});
+  // Novo envio, sem alteração concorrente, conclui as quatro etapas.
+  await clicar();
+  await validar(p,status);
+  await p.waitForFunction(()=>pedidosTeste[0]?.nome==='salvar_escala_setores');
+  await etapa(3);
+  await painel.getByRole('button',{name:'✕ Fechar'}).click();
+  await responder(p,'salvar_escala_setores',{id:primeiro.p_id,status:'atualizado'},null);
+  await etapa(4);
+  assert.equal(await painel.isVisible(),false);
   // A tentativa direta não ultrapassa uma versão anterior ainda presente na fila.
   await p.evaluate(({fila,id})=>{
     window.storageCheio=false;
