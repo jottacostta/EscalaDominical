@@ -16,7 +16,7 @@ function simular({escalados=[0,1,2,3,4,5,6],config=[],fixados=[],meta=7,modo='fu
  const horaMinutos=s=>{const m=/^(\d\d):(\d\d)/.exec(s||'');return m?+m[1]*60+ +m[2]:null;};
  const gerados={};const avisos=[];
  const ctx={equipe,ativos:equipe.map((_,i)=>i),esc:[...escalados],ehBalanco:false,semComplemento:false,prevOp:false,
-  modoGeracaoAtual:'motor',modo,idx:0,d:10,doms:[10],bal:null,fixosPorIdx:[[]],fixados,
+  modoGeracaoAtual:'motor',modo,alternado:false,idx:0,d:10,doms:[10],bal:null,fixosPorIdx:[[]],fixados,
   gruposEssenciais:new Map(),alvoDia:meta,comEdicao:false,pendencias:[],avisos,
   normalizeStr:s=>s.toLowerCase(),$:()=>({value:setor}),feriasNoDomingo:()=>false,
   candidatoPodeDomingo5x2:i=>!bloqueados.includes(i),candidatoRespeitaDescanso:()=>true,descansosDoCandidato:()=>[],

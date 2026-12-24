@@ -16,6 +16,7 @@ async function testarFolgasLider5x2(browser, app){
     await p.locator('#arquivoTxt').setInputFiles(path.join(__dirname,'dados','setores_frente_de_loja_50.txt'));
     await p.waitForFunction(()=>window.equipe?.length===50);
     await p.evaluate(()=>{
+      window.v341Regime?.definir('2x1',0); // Cenário legado com encarregado específico no segundo domingo.
       $('ano').value='2027';$('mes').value='9';
       v45GotoStep(3,false);
       definirLiderTurno(false);definirLiderVarias(false);definirLiderancaUnica(true);
