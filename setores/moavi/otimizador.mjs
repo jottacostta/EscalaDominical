@@ -1,0 +1,227 @@
+// Otimizador de importações Moavi. Somente propostas locais; não escreve na escala original.
+const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+const mat=s=>String(s??'').trim().replace(/^0+(?=\d)/,'');
+const minutos=s=>{const m=String(s).match(/^(\d{1,2}):([0-5]\d)$/);return m&&+m[1]<24?+m[1]*60+ +m[2]:null;};
+const dia=s=>new Date(s+'T12:00:00Z').getUTCDay();
+const hora=s=>String(s??'').match(/\b\d{1,2}:\d{2}\b/g)||[];
+const pad=s=>String(s).padStart(2,'0');
+const ativo=p=>!p.bloqueado;
+const descanso=c=>c.tipo==='FOLGA';
+const trabalho=c=>c.tipo==='TRABALHA';
+const mesma=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const q=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false;};
+const agrupar=(xs,k)=>{const m=new Map();for(const x of xs){const s=k(x);if(!m.has(s))m.set(s,[]);m.get(s).push(x);}return m;};
+const isLider=c=>/ENCARREGADO|SUBENCARREGADO|\bENC\.?\b|\bSUB\.?\b|LIDER/.test(norm(c));
+const isCPD=c=>/\bCPD\b/.test(norm(c));
+const fixadas=f=>new Set([f?.folgaPendente?null:f?.folgaFixa,f?.folgaFixaExtra].filter(x=>x!==null&&x!==undefined&&x!==''&&Number.isInteger(+x)&&+x>=0&&+x<=6).map(Number));
+function normalHora(a,b){
+ if(a==null||b==null)return null;
+ return {inicio:pad(a.split(':')[0])+':'+a.split(':')[1],fim:pad(b.split(':')[0])+':'+b.split(':')[1]};
+}
+export function matricularMoavi(importacao,quadro){
+ const m=new Map(),conflitos=[];
+ for(const f of quadro||[]){const k=mat(f.matricula);if(!k)continue;if(m.has(k))conflitos.push(k);else m.set(k,f);}
+ const problemas=[...importacao.problemas],recebidas=new Set(importacao.pessoas.map(p=>mat(p.matricula)));
+ for(const f of quadro||[]){const k=mat(f.matricula);if(k&&!recebidas.has(k)&&norm(f.situacao||'A')==='A')problemas.push({matricula:k,motivo:'Funcionário ativo do setor ausente dos PDFs. Importe as páginas restantes ou confira a equipe.'});}
+ const pessoas=importacao.pessoas.map(p=>{
+  const f=m.get(p.matricula),sit=norm(f?.situacao||'A'),h=hora(f?.horario),habitual=h.length>=2?normalHora(h[0],h[1]):null;
+  const bloqueado=p.celulas.every(c=>['FERIAS','AF'].includes(c.tipo))||sit==='AF'||sit==='EP';
+  if(!f||conflitos.includes(p.matricula)||!f.cargo||!habitual)problemas.push({matricula:p.matricula,motivo:'Matrícula, cargo ou horário habitual não conferido na equipe.'});
+  if(f?.domingoInapto&&p.celulas.some(c=>dia(c.data)===0&&trabalho(c)))problemas.push({matricula:p.matricula,motivo:'PDF tem domingo trabalhado para pessoa não apta no cadastro. Confira antes de otimizar.'});
+  if((sit==='AF'||sit==='EP')&&p.celulas.some(trabalho))problemas.push({matricula:p.matricula,motivo:'PDF indica trabalho para matrícula afastada ou emprestada na origem.'});
+  return {...structuredClone(p),nome:f?.nome||p.nome,cargo:f?.cargo||'',habitual,turno:norm(f?.turno||''),fixas:[...fixadas(f)],domingoInapto:!!f?.domingoInapto,bloqueado,lider:isLider(f?.cargo),cpd:isCPD(f?.cargo)};
+ });
+ return {...importacao,pessoas,problemas};
+}
+function semanas(datas){
+ const arr=[];let w=[];
+ for(let i=0;i<datas.length;i++){if(dia(datas[i])===1&&w.length){arr.push(w);w=[];}w.push(i);if(dia(datas[i])===0){arr.push(w);w=[];}}if(w.length)arr.push(w);return arr;
+}
+function horarioDom(p,i,ctx){
+ const data=ctx.datas[i];
+ const doGrupo=ctx.original.filter(x=>x.cargo===p.cargo&&x.habitual?.inicio===p.habitual?.inicio&&trabalho(x.celulas[i])).map(x=>x.celulas[i]);
+ const lista=doGrupo.length?doGrupo:(ctx.horariosDomingo||[]).map(h=>Array.isArray(h)?{inicio:h[0],fim:h[1]}:h);
+ const h=lista.filter(x=>minutos(x.inicio)!=null&&minutos(x.fim)!=null).sort((a,b)=>Math.abs(minutos(a.inicio)-minutos(p.habitual.inicio))-Math.abs(minutos(b.inicio)-minutos(p.habitual.inicio)))[0];
+ return h?{data,tipo:'TRABALHA',inicio:h.inicio,fim:h.fim,sugerido:true}:null;
+}
+function aTrabalho(p,i,ctx){return dia(ctx.datas[i])===0?horarioDom(p,i,ctx):p.habitual?{data:ctx.datas[i],tipo:'TRABALHA',...p.habitual,sugerido:true}:null;}
+function aFolga(p,i){return {data:p.celulas[i].data,tipo:'FOLGA'};}
+function podeMover(p,i,ctx){
+ const c=p.celulas[i];return ativo(p)&&['FOLGA','TRABALHA'].includes(c.tipo)&&!ctx.travadas.has(c.data)&&!p.fixas.includes(dia(c.data))&&ctx.semanaCompleta.has(i)&&!(dia(c.data)===0&&p.domingoInapto);
+}
+function violacoes(p,ctx){
+ let faltas=0,seguidos=0,pico=0,intervalos=0,fixas=0;
+ for(const w of ctx.semanas){
+  if(w.length!==7||!ativo(p)||w.some(i=>['AF','FERIAS','INDEFINIDA'].includes(p.celulas[i].tipo)))continue;
+  const n=w.filter(i=>descanso(p.celulas[i])).length;faltas+=Math.abs(2-n);
+  for(const i of w){if(p.fixas.includes(dia(ctx.datas[i]))&&trabalho(p.celulas[i]))fixas++;}
+ }
+ let seq=0;for(let i=0;i<p.celulas.length;i++){
+  const c=p.celulas[i];if(trabalho(c)){seq++;pico=Math.max(pico,seq);if(seq>=7)seguidos++;if(seq===6&&dia(c.data)!==0&&dia(c.data)!==1){/* seis na virada é conferido abaixo */}}
+  else seq=0;
+  if(i>0&&trabalho(c)&&trabalho(p.celulas[i-1])){
+   const ant=p.celulas[i-1],ini=minutos(c.inicio),fim=minutos(ant.fim),iniAnt=minutos(ant.inicio);
+   if(ini!=null&&fim!=null&&iniAnt!=null){const repouso=1440+(ini-fim)-(fim<=iniAnt?1440:0);if(repouso<660)intervalos++;}
+  }
+ }
+ let domingos=0,tresDom=0;for(const c of p.celulas)if(dia(c.data)===0){domingos=trabalho(c)?domingos+1:0;if(domingos>=3)tresDom++;}
+ return [fixas,faltas,seguidos,intervalos,pico,tresDom];
+}
+function cobertura(pessoas,i,ctx){
+ const aptas=pessoas.filter(p=>ativo(p)&&!['FERIAS','AF','INDEFINIDA'].includes(p.celulas[i].tipo)), trabalhando=aptas.filter(p=>trabalho(p.celulas[i]));
+ const normais=dia(ctx.datas[i])===0;
+ const sumar=(xs,k)=>Object.fromEntries([...agrupar(xs,k)].map(([s,l])=>[s,l.length]));
+ const cargos=sumar(trabalhando,p=>norm(p.cargo)), horarios=sumar(trabalhando,p=>minutos(p.celulas[i].inicio)+'|'+norm(p.cargo));
+ const abertura=trabalhando.filter(p=>minutos(p.celulas[i].inicio)<=ctx.abertura).length;
+ const fimDia=normais?ctx.fechamentoDomingo:ctx.fechamento;
+ const fechamento=trabalhando.filter(p=>{let f=minutos(p.celulas[i].fim);return f!=null&&f>=fimDia;}).length;
+ const orig=ctx.original.filter(p=>ativo(p)&&!['AF','FERIAS','INDEFINIDA'].includes(p.celulas[i].tipo));
+ const todosA=orig.filter(p=>minutos(p.habitual?.inicio)<=ctx.abertura).length;
+ const todosF=orig.filter(p=>minutos(p.habitual?.fim)>=fimDia).length;
+ const falta=(todosA>0&&!abertura?1:0)+(todosF>0&&!fechamento?1:0);
+ const lider=trabalhando.filter(p=>p.lider).length;
+ let vazio=falta+(aptas.filter(p=>p.lider).length>=2&&!lider?1:0),faltaHora=0;
+ for(const [cargo,g] of agrupar(aptas,p=>norm(p.cargo))){
+  if(g.length>=2&&!cargos[cargo])vazio++;
+ }
+ // Pares ou equipes do mesmo posto e início: mantenha gente quando possível.
+ for(const [chave,g] of agrupar(aptas,p=>norm(p.cargo)+'|'+p.habitual?.inicio)){
+  if(g.length>=2&&!g.some(p=>trabalho(p.celulas[i])))faltaHora++;
+ }
+ const folgas=aptas.filter(p=>descanso(p.celulas[i])).length;
+ return {data:ctx.datas[i],total:trabalhando.length,abertura,fechamento,lider,cargos,horarios,folgas,vazio,faltaHora,normal:normais};
+}
+const ZERO=()=>[0,0,0,0,0,0,0,0,0];
+function custoPessoa(p,ctx){
+ const r=ZERO();if(!ativo(p))return r;
+ const v=violacoes(p,ctx);r[0]=v[0]*100+v[1]*10+v[2]+v[5]*10;r[1]=v[3];
+ let ant=null;for(let i=0;i<ctx.datas.length;i++){
+  if(i&&descanso(p.celulas[i])&&descanso(p.celulas[i-1]))r[7]++;
+  if(dia(ctx.datas[i])===0&&['TRABALHA','FOLGA'].includes(p.celulas[i].tipo)){
+   const n=trabalho(p.celulas[i]);if(ant!==null&&n===ant&&!p.fixas.includes(0)&&!ctx.balancos.has(ctx.datas[i]))r[5]++;ant=n;
+  }
+  if(!mesma(ctx.originalMap.get(p.matricula).celulas[i],p.celulas[i]))r[8]++;
+ }
+ return r;
+}
+function custoDia(pessoas,i,ctx){
+ const r=ZERO(),d=cobertura(pessoas,i,ctx);
+ if(ctx.travadas.has(d.data))return r;
+ r[2]=d.vazio;r[3]=d.faltaHora;
+ if(d.normal){
+  const aptas=pessoas.filter(p=>ativo(p)&&!p.domingoInapto&&!p.fixas.includes(0)&&['TRABALHA','FOLGA'].includes(p.celulas[i].tipo));
+  const dist=(n,total)=>Math.max(0,Math.floor(total/2)-n,n-Math.ceil(total/2));
+  r[4]=dist(aptas.filter(p=>trabalho(p.celulas[i])).length,aptas.length);
+  for(const g of agrupar(aptas,p=>norm(p.cargo)+'|'+p.habitual.inicio).values())if(g.length>=2)
+   r[4]+=dist(g.filter(p=>trabalho(p.celulas[i])).length,g.length);
+ }else{
+  r[6]=(dia(d.data)===5||dia(d.data)===6?3:1)*d.folgas*d.folgas;
+  const ontem=i>0?ctx.datas[i-1]:null;if(ontem&&ctx.balancos.has(ontem))r[2]+=pessoas.filter(p=>(p.lider||p.cpd)&&descanso(p.celulas[i])).length;
+ }
+ return r;
+}
+const restricoes=p=>[p[0],p[1],p[2],p[3],p[5]];
+function construirCusto(pessoas,ctx){
+ const mv=new Map(pessoas.map(p=>[p.matricula,restricoes(violacoes(p,ctx))]));
+ const mp=new Map(pessoas.map(p=>[p.matricula,custoPessoa(p,ctx)])),md=new Map(ctx.datas.map((_,i)=>[i,custoDia(pessoas,i,ctx)]));
+ let total=ZERO();
+ for(const v of [...mp.values(),...md.values()])total=total.map((n,j)=>n+v[j]);
+ function avaliar(ps,ds,guardar=false){
+  let r=total.slice();
+  for(const p of new Set(ps)){
+   const v=restricoes(violacoes(p,ctx));if(!guardar&&v.some((x,j)=>x>mv.get(p.matricula)[j]))return [...total.slice(0,1).map(x=>x+1000000),...total.slice(1)];
+   if(guardar)mv.set(p.matricula,v);
+   const old=mp.get(p.matricula),n=custoPessoa(p,ctx);r=r.map((x,j)=>x-old[j]+n[j]);if(guardar)mp.set(p.matricula,n);
+  }
+  for(const i of new Set(ds)){
+   const old=md.get(i),n=custoDia(pessoas,i,ctx);r=r.map((x,j)=>x-old[j]+n[j]);if(guardar)md.set(i,n);
+  }
+  if(guardar)total=r;
+  return r;
+ }
+ return {atual:()=>total.slice(),avaliar,guardar:(ps,ds)=>avaliar(ps,ds,true)};
+}
+function movimento(p,i,j,ctx){
+ if(!podeMover(p,i,ctx)||!podeMover(p,j,ctx)||!descanso(p.celulas[i])||!trabalho(p.celulas[j]))return null;
+ const tr=aTrabalho(p,i,ctx);if(!tr)return null;
+ const orig=[p.celulas[i],p.celulas[j]];
+ p.celulas[i]=tr;p.celulas[j]=aFolga(p,j);
+ return ()=>{p.celulas[i]=orig[0];p.celulas[j]=orig[1];};
+}
+function trocasDomingo(pessoas,ctx,nota,avaliador){
+ // Troca domingo trabalhado por folga entre duas pessoas da mesma função/horário,
+ // alterando uma folga útil na mesma semana para cada uma. Balanço e feriado são âncoras.
+ const grupos=agrupar(pessoas.filter(ativo),p=>norm(p.cargo));
+ for(const [i,data] of ctx.datas.entries()){
+  if(dia(data)!==0||ctx.travadas.has(data)||!ctx.semanaCompleta.has(i))continue;
+  const w=ctx.semanas.find(s=>s.includes(i));if(!w||w.length!==7)continue;
+  for(const g of grupos.values()){
+   const work=g.filter(p=>trabalho(p.celulas[i])&&podeMover(p,i,ctx));
+   const off=g.filter(p=>descanso(p.celulas[i])&&podeMover(p,i,ctx));
+   for(const sai of work)for(const entra of off){
+    if(!trabalho(sai.celulas[i])||!descanso(entra.celulas[i]))continue;
+    let melhor=null;
+    for(const a of w.filter(j=>j!==i&&descanso(sai.celulas[j])))for(const b of w.filter(j=>j!==i&&trabalho(entra.celulas[j]))){
+     const turnoDom={...sai.celulas[i]};
+     const desfazA=movimento(sai,a,i,ctx);if(!desfazA)continue;
+     const desfazB=movimento(entra,i,b,ctx);if(!desfazB){desfazA();continue;}
+     // Preserva o horário dominical efetivamente disponível da vaga trocada.
+     if(sai.habitual.inicio===entra.habitual.inicio)entra.celulas[i]={...turnoDom,sugerido:true};
+     const n=avaliador.avaliar([sai,entra],[a,b,i]);if(q(n,nota)&&(!melhor||q(n,melhor.n)))melhor={a,b,n,celA:[sai.celulas[a],sai.celulas[i]],celB:[entra.celulas[i],entra.celulas[b]]};
+     desfazB();desfazA();
+    }
+    if(melhor){sai.celulas[melhor.a]=melhor.celA[0];sai.celulas[i]=melhor.celA[1];entra.celulas[i]=melhor.celB[0];entra.celulas[melhor.b]=melhor.celB[1];nota=avaliador.guardar([sai,entra],[melhor.a,melhor.b,i]);}
+   }
+  }
+  // Quando o PDF não tem metade da equipe, altere uma vaga individual só se a cobertura e as regras melhorarem.
+  for(const p of pessoas){
+   if(!podeMover(p,i,ctx))continue;let melhor=null;
+   for(const j of w.filter(j=>j!==i&&descanso(p.celulas[j])!==descanso(p.celulas[i]))){
+    const [a,b]=descanso(p.celulas[i])?[i,j]:[j,i],desfazer=movimento(p,a,b,ctx);if(!desfazer)continue;
+    const n=avaliador.avaliar([p],[a,b]);if(q(n,nota)&&(!melhor||q(n,melhor.n)))melhor={a,b,n,c1:p.celulas[a],c2:p.celulas[b]};desfazer();
+   }
+   if(melhor){p.celulas[melhor.a]=melhor.c1;p.celulas[melhor.b]=melhor.c2;nota=avaliador.guardar([p],[melhor.a,melhor.b]);}
+  }
+ }
+ return nota;
+}
+export function otimizarMoavi(dados,opcoes={}){
+ if(dados.problemas.length)throw Error('Confira as matrículas e dias divergentes antes de otimizar.');
+ const pessoas=structuredClone(dados.pessoas),original=structuredClone(dados.pessoas), datas=dados.datas;
+ const bs=new Set(opcoes.balancos||[]),hs=new Set(opcoes.feriados||[]);
+ const sem=semanas(datas),ctx={datas,original,originalMap:new Map(original.map(p=>[p.matricula,p])),balancos:bs,travadas:new Set([...bs,...hs]),semanas:sem,semanaCompleta:new Set(sem.filter(w=>w.length===7&&dia(datas[w[0]])===1&&dia(datas[w.at(-1)])===0).flat()),abertura:minutos(opcoes.abertura||'07:00'),fechamento:minutos(opcoes.fechamento||'22:00'),fechamentoDomingo:minutos(opcoes.fechamentoDomingo||'20:20'),horariosDomingo:opcoes.horariosDomingo||[]};
+ const avaliador=construirCusto(pessoas,ctx);
+ const antes=avaliador.atual(),coberturaAntes=datas.map((_,i)=>cobertura(pessoas,i,ctx));
+ let nota=antes;
+ for(let rodada=0;rodada<3;rodada++){
+  const inicial=nota;
+  nota=trocasDomingo(pessoas,ctx,nota,avaliador);
+  for(const p of pessoas){
+   for(const w of sem){
+    if(w.length!==7||!ativo(p))continue;
+    let melhor=null;
+    for(const i of w.filter(i=>dia(datas[i])!==0&&descanso(p.celulas[i])))for(const j of w.filter(i=>dia(datas[i])!==0&&trabalho(p.celulas[i]))){
+     const desfazer=movimento(p,i,j,ctx);if(!desfazer)continue;
+     const n=avaliador.avaliar([p],[i,j]);
+     if(q(n,nota)&&(!melhor||q(n,melhor.n)))melhor={i,j,n,a:p.celulas[i],b:p.celulas[j]};
+     desfazer();
+    }
+    if(melhor){p.celulas[melhor.i]=melhor.a;p.celulas[melhor.j]=melhor.b;nota=avaliador.guardar([p],[melhor.i,melhor.j]);}
+   }
+  }
+  if(!q(nota,inicial))break;
+ }
+ const alteracoes=[];
+ for(const p of pessoas)for(const [i,c] of p.celulas.entries()){
+  const a=ctx.originalMap.get(p.matricula).celulas[i];if(!mesma(a,c))alteracoes.push({matricula:p.matricula,nome:p.nome,cargo:p.cargo,data:c.data,antes:a,depois:c});
+ }
+ const depois=datas.map((_,i)=>cobertura(pessoas,i,ctx));
+ const avisos=[];
+ if(nota[0]>0)avisos.push('Ainda há semanas, folgas fixas ou jornadas consecutivas para conferir.');
+ if(pessoas.some(p=>violacoes(p,ctx)[4]===6))avisos.push('Há seis dias consecutivos na virada de semanas; confira a jornada.');
+ if(nota[1]>0)avisos.push('Ainda há intervalos entre horários para conferir com o RH.');
+ if(nota[2]>0||nota[3]>0)avisos.push('Ainda há postos sem cobertura suficiente. Revise antes de replicar.');
+ if(nota[4]>0||nota[5]>0)avisos.push('O rodízio 1×1 tem exceções por quadro, cobertura ou dias travados; confira.');
+ if(sem.some(w=>w.length!==7)||dia(datas[0])===1)avisos.push('Confira o domingo anterior e a semana seguinte fora do PDF; esta proposta não inventa dias ausentes.');
+ return {pessoas,alteracoes,coberturaAntes,coberturaDepois:depois,notaAntes:antes,notaDepois:nota,avisos,melhorou:q(nota,antes)};
+}
