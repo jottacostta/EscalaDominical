@@ -1905,7 +1905,7 @@ async function testarAcougueSemFixo(browser, app, nome){
       return { ops: doms.map(q), pedido, alvo: alvoCoberturaAtual(), metadeOps: Math.max(1, Math.round(equipe.filter(f => !foraDom(f) && (integrada || !ehLiderancaDomingo(f))).length / 2)), bloqueado: /bloqueada/i.test($('validacao').innerText), texto: $('validacao').innerText.replace(/\s+/g, ' ').slice(0, 200) }; }, +app.match(/V(\d+)\.html$/)[1]>=402);
   };
   const { p, erros } = await novaPagina(browser);
-  await p.goto('file://' + app); await p.waitForTimeout(1200); await abrirAco(p); await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: o cenário pede 2/3 da equipe. */ await abrirAco(p); await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
   const cargo = await gerar(p, 'funcao', true);
   ok(cargo.pedido > 11 && !cargo.bloqueado && cargo.ops.every(n => n === cargo.pedido), nome + ': no Por cargo, cada domingo do Açougue tem o número pedido (' + cargo.ops.join(', ') + ' pessoas; pedido ' + cargo.pedido + ', acima dos antigos 11) — ' + cargo.texto.slice(0, 80));
   const metade = await gerar(p, '50', false);
@@ -4617,7 +4617,7 @@ async function testarAviso6x1Cct(browser){
 async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribuição de folgas automática (venda forte 28→07 + sazonalidade); só com a flag ligada
   console.log('\n▶ ' + nome + ' — ⚗️ distribuição de folgas automática (venda forte)');
   const { p, erros } = await novaPagina(browser);
-  await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(300);
+  await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: comparação da flag histórica com a escala original. */ await abrir(p); await p.waitForTimeout(300);
   await mudarMes(p, 0, 2027);   // jan/2027: 5×2, com semanas que misturam venda forte (28–07) e fraca (08–27)
   await p.waitForTimeout(300);
   await p.evaluate(() => window.gerarSetores && window.gerarSetores()); await p.waitForTimeout(2500);
