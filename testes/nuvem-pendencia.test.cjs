@@ -57,10 +57,14 @@ test('Setores: janeiro com matrículas novas, confirmação e reabertura em outr
   await validar(p,{status:'revisao-necessaria'});
   await p.waitForFunction(()=>avisosTeste.some(t=>t.includes('Nada foi enviado')));
   assert.equal(await p.evaluate(()=>pedidosTeste.length),0);
+  const painel=p.locator('#statusConferenciaFPRE');
+  assert.match(await painel.locator('[data-msg]').innerText(),/Nada foi enviado/);
+  assert.equal(await painel.locator('progress').evaluate(el=>el.value),1);
   p.once('dialog',d=>d.accept());
   await clicar();
   await validar(p,{status:'revisao-necessaria'});
   await p.waitForFunction(()=>pedidosTeste[0]?.nome==='salvar_pendencia_setores');
+  assert.equal(await painel.locator('progress').evaluate(el=>el.value),2);
   const envio=await p.evaluate(()=>pedidosTeste[0].parametros);
   assert.equal(envio.p_payload.config.filialFPRE,'05');
   assert.equal(String(envio.p_payload.config.ano),'2027');
@@ -69,6 +73,8 @@ test('Setores: janeiro com matrículas novas, confirmação e reabertura em outr
   assert.equal(await p.evaluate(()=>avisosTeste.some(t=>t.includes('Salvo na nuvem com pendência'))),false);
   await responder(p,'salvar_pendencia_setores',{status:'pendente',id:'recibo-teste'});
   await p.waitForFunction(()=>avisosTeste.some(t=>t.includes('Salvo na nuvem com pendência')));
+  assert.equal(await painel.locator('progress').evaluate(el=>el.value),4);
+  assert.match(await painel.locator('[data-msg]').innerText(),/Pendente de conferência/);
   const outro=await b.newPage();
   const preparar=async p=>{
   await p.route('https://**',r=>r.abort());
