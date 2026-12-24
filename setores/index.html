@@ -9415,7 +9415,8 @@ function gerarSetoresCore(){
         fixosNaData:dia=>dia===bal?ativos.filter(i=>vaiTrabalharNoBalanco(i)):modoGeracaoAtual==='mista'?(selecaoManualDomingo[String(dia)]||[]).map(Number):[]
       });
       esc=r.escolhidos;aptosParaPares=r.aptos;
-      if(alternado)alvoDia=alvosPorDomingo[d]=Math.max(1,esc.length);
+      // V433: escolha manual acima da meta continua livre, mas a meta permanece independente.
+      if(alternado&&modoGeracaoAtual!=='mista')alvoDia=alvosPorDomingo[d]=Math.max(1,esc.length);
       if(modoGeracaoAtual==='mista'){
         const ausentes=fixados.filter(i=>!esc.includes(i));
         if(ausentes.length)avisos.push(`${formatarDataDomingo(d)}: não deu para manter a escolha manual de ${ausentes.map(i=>equipe[i].nome).join(', ')}. Confira o histórico e as férias.`);
