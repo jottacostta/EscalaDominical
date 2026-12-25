@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V436</title>
+<title>Escala de Setores — V437</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V437 [ChatGPT] — HISTÓRICO EDITÁVEL MOAVI: importa o documento para a tabela mensal, permite editar e otimizar a escala antes de salvar.
 V436 [ChatGPT] — QUADRO MOAVI: o PDF prevalece sobre a FPRE815; matrículas ausentes do PDF são AF na proposta, sem alterar a equipe ou nuvem, e dados complementares faltantes podem ser informados.
 V435 [ChatGPT] — AUDITORIA MOAVI: confere abertura, intermediário e fechamento, cargos e horários; tenta completar folgas 5×2 sem retirar cobertura e lista as pendências por data e funcionário.
 V434 [ChatGPT] — IMPORTAR ESCALA MOAVI: lê vários PDFs da mesma filial e período no navegador, confere matrículas e cargos com a equipe FPRE815, propõe distribuição 1×1 e 5×2 priorizando cobertura. Preserva feriados, balanço, férias, AF e folgas fixas; compara e imprime sem sobrescrever escala vigente ou enviar dados à nuvem.
@@ -3266,7 +3267,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <button type="button" role="menuitem" data-action="settings"><span class="mi">⚙️</span> Configurações da escala</button>
   <button type="button" role="menuitem" data-action="generate"><span class="mi">🚀</span> Gerar escala</button>
   <button type="button" role="menuitem" data-v206="manual"><span class="mi">✋</span> Fazer a escala à mão</button>
-  <button type="button" role="menuitem" id="menuOtimizarMoavi"><span class="mi">📄</span> Melhorar escala Moavi (PDF)</button>
+  <button type="button" role="menuitem" id="menuOtimizarMoavi"><span class="mi">📄</span> Importar escala Moavi (PDF)</button>
   <button type="button" role="menuitem" data-action="excel"><span class="mi">📊</span> Baixar planilha (Excel)</button>
   <button type="button" role="menuitem" data-action="whats"><span class="mi">📱</span> Copiar texto para WhatsApp</button>
   <hr>
@@ -3277,7 +3278,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V436 · Quadro Moavi</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V437 · Histórico editável Moavi</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -5855,6 +5856,7 @@ $('btnAddBloqueio')?.addEventListener('click',adicionarBloqueioFolga);
 /* ----- prévia das folgas no modelo da tabela mensal ----- */
 let previaAssinatura='';
 function renderPreviaFolgasFeriado(force){
+  if(window.v437RenderPrevia?.())return;
   const box=$('previaFolgasConteudo'), card=$('feriadosCard');
   if(!box||!card||card.style.display==='none'||!equipe.length) return;
   const mes=+$('mes').value, ano=+$('ano').value;
@@ -7426,6 +7428,7 @@ function renderPainelMes(mes,ano,bal){
 
 let folgasDaTabelaMensal=null;
 function renderTabela(mes,ano,bal){
+  if(window.v437RenderMoavi?.(mes,ano))return;
   $('tabelaCard').style.display='block';
   const f=feriados(ano,mes),dias=new Date(ano,mes+1,0).getDate();
   const porDia=Array(dias+1).fill(0);
@@ -7495,6 +7498,7 @@ function _quebrarHorarioXlsx(t){
   return m?`${m[1]}-\n${m[2]}`:t;
 }
 function _excelStatus(i,dt,mes,ano){
+  const importado=window.v437ExcelMoavi?.(i,dt);if(importado!=null)return importado;
   const d=dt.getDate(), m=dt.getMonth(), y=dt.getFullYear();
   if(m!==mes || y!==ano)return '';
   if(typeof estaDeFeriasNaData==='function' && estaDeFeriasNaData(i,dt)) return 'FÉRIAS';   // V347: férias programadas
@@ -11516,6 +11520,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   const geracaoAtual=gerada=>!!gerada&&String(gerada.mes)===String($('mes')?.value)&&
     String(gerada.ano)===String($('ano')?.value)&&gerada.setor===($('setorSelecionado')?.value||'');
   function autoValido(){
+    if(window.v437HistoricoMoavi?.())return !!window.v437AutoMoavi?.(); // após o primeiro recibo, continua automaticamente
     const m=window.motor5x2,st=m?.estado?.();
     return geracaoAtual(ultimaEscala)&&!window.__simulandoProximoMes&&
       (!m?.mesTem5x2?.()||!!st?.plano&&st.auditoria?.ok&&!st.geracaoPendente&&st.auditoria?.coberturaDomingo?.ok!==false)&&
@@ -11590,10 +11595,12 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     }
     if(!confirmado){pedido.informar(3,'A nuvem ainda não confirmou. A escala continua na fila.');return;}
     pedido.informar(4,'✅ Histórico confirmado na nuvem.');
+    window.v437AutorizarAutoMoavi?.();
     v432Pendente=null;
   };
   async function exportarProjeto(){
     if(salvandoNuvem)return;
+    if(window.v437HistoricoMoavi?.()&&!confirm('Salvar esta escala importada no histórico da filial? Ela pode ter pendências de cobertura ou folgas.'))return;
     v432Pendente=null;
     const informar=v432Painel();
     let etapa=1;
@@ -11602,7 +11609,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const sync=window.escalaSync;
     const antes=montarProjeto(), origem=sync?.importacaoFPRE?.(), gerada=ultimaEscala;
     // V371: só vale a geração atual, não um plano antigo que ainda esteja no histórico.
-    const planoValido=()=>!window.motor5x2?.mesTem5x2?.()||!!window.motor5x2.estado()?.auditoria?.ok;
+    const planoValido=()=>!!window.v437HistoricoMoavi?.()||!window.motor5x2?.mesTem5x2?.()||!!window.motor5x2.estado()?.auditoria?.ok;
     if(!planoValido()){parar('Gere uma escala 5×2 válida antes de guardar.');window.showToast?.('Gere uma escala 5×2 válida antes de guardar.','warn',true);return;}
     if(!origem){parar('Importe a FPRE815 da filial antes de salvar na nuvem.');window.showToast?.('Importe a FPRE815 da filial antes de salvar na nuvem.','warn',true);return;}
     if(!navigator.onLine){parar('Sem conexão. Mantenha esta aba aberta e tente salvar quando a internet voltar. Nada foi enviado à nuvem.');window.showToast?.('Sem conexão. Mantenha esta aba aberta e tente salvar quando a internet voltar. Nada foi enviado à nuvem.','warn',true);return;}
@@ -11614,7 +11621,11 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       let revisao=false;
       const liberado=await sync.liberarSalvamentoFPRE(origem,true,()=>{revisao=true;},progresso);
       if(!atual()){parar('A escala mudou durante a conferência. Salve novamente.');window.showToast?.('A escala mudou durante a conferência. Salve novamente.','warn',true);return;}
-      if(!liberado){
+      const moavi=window.v437HistoricoMoavi?.();
+      const permitidas=new Set(origem.matriculas.map(x=>String(x).trim().replace(/^0+(?=\d)/,'')));
+      const pdfDivergente=!!moavi&&moavi.pessoas.some(x=>!permitidas.has(String(x.matricula).trim().replace(/^0+(?=\d)/,'')));
+      if(!liberado||pdfDivergente){
+        if(liberado&&pdfDivergente)revisao=true;
         sync.desligarAutomaticoFPRE?.();
         sync.usarFilialLocalFPRE(origem.filial);
         if(revisao)parar('Há matrículas novas ou divergentes. Confirme se quer enviar como pendente.');
@@ -13203,10 +13214,10 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function snapshotAtual(setor){
     setor=String(setor||$('setorSelecionado')?.value||'').trim();
     if(!setor||!temEscalaGeradaAtual(setor)) return null;
-    try{ const u=window.ultimaEscala; if(!u.doms.some(d=>((typeof trabalhoDomingo!=='undefined'?trabalhoDomingo:{})[d]||[]).length)) return null; }catch(e){ return null; }   // V204: tela limpa (troca de mês) nunca apaga a escala guardada
+    try{ const u=window.ultimaEscala; if(!window.v437HistoricoMoavi?.()&&!u.doms.some(d=>((typeof trabalhoDomingo!=='undefined'?trabalhoDomingo:{})[d]||[]).length)) return null; }catch(e){ return null; }   // V204: tela limpa (troca de mês) nunca apaga a escala guardada
     const p=window.v147MontarProjeto?.(); if(!p) return null;
     delete p.savedAt;
-    if(p.equipe){ delete p.equipe.todas; delete p.equipe.atual; delete p.equipe.naoAptosDomingo; }   // quadro vivo: não é duplicado aqui
+    if(p.equipe&&!p.resultado?.estadoFinalMes?.moavi){ delete p.equipe.todas; delete p.equipe.atual; delete p.equipe.naoAptosDomingo; }   // quadro vivo: não é duplicado aqui
     p.config=p.config||{}; p.config.setor=setor;
     return { version:VERSAO, ts:Date.now(), generated:true, setor, mes:mesAtual(), ano:anoAtual(), passo:Number(window.V45?.step||0), sig:assinaturaEquipe(setor), proj:p, extra:window.v184ColetarExtra?.()||null };
   }
@@ -13220,7 +13231,8 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function obterSnapshot(setor,mes=mesAtual(),ano=anoAtual()){
     const s=lerMapa()[chave(setor,mes,ano)];
     if(!(s&&s.generated&&s.proj&&Number(s.version)>=VERSAO)) return null;      // rascunhos da V183 podem estar misturados com outro setor: descartados
-    if(s.sig!==assinaturaEquipe(setor)) return null;                              // a equipe do setor mudou desde a geração
+    if(s.proj?.resultado?.estadoFinalMes?.moavi&&String(s.proj.resultado.estadoFinalMes.moavi.filial).replace(/^0+/,'')!==String(window.escalaSync?.importacaoFPRE?.()?.filial||'').replace(/^0+/,''))return null;
+    if(!s.proj?.resultado?.estadoFinalMes?.moavi&&s.sig!==assinaturaEquipe(setor)) return null;                              // a equipe do setor mudou desde a geração
     return s;
   }
   const temSnapshotAtual=setor=>!!obterSnapshot(setor||$('setorSelecionado')?.value||'');
@@ -13231,12 +13243,12 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     try{
       window.showToast=()=>null;
       const proj=clone(snap.proj);
-      proj.equipe={ todas:clone(window.todasEquipes)||[], atual:clone(equipeDoSetor(snap.setor)), naoAptosDomingo:[...(window.naoAptosDomingo||naoAptosDomingo)] };
+      if(!proj.resultado?.estadoFinalMes?.moavi)proj.equipe={ todas:clone(window.todasEquipes)||[], atual:clone(equipeDoSetor(snap.setor)), naoAptosDomingo:[...(window.naoAptosDomingo||naoAptosDomingo)] };
       proj.config=proj.config||{}; proj.config.setor=snap.setor;
       window.v147RestaurarProjeto(proj);
       if($('setorSelecionado')) $('setorSelecionado').value=snap.setor;
       window.v184AplicarExtra?.(snap.extra);                                        // horas dos domingos, datas recusadas, pausas e “mês passado”
-      try{ aplicarFiltroSetor?.(); }catch(e){}
+      try{ if(!proj.resultado?.estadoFinalMes?.moavi)aplicarFiltroSetor?.(); }catch(e){}
       try{ renderEquipe?.(); }catch(e){}
       try{ montarHistoricoManual?.(); }catch(e){}
       window.v184AplicarExtra?.(snap.extra);
@@ -13273,7 +13285,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   window.v183GravarSnapshotProjeto=function(p){   // V204: guarda a escala de um arquivo aberto como histórico
     try{
       const c=p?.config||{}, setor=String(c.setor||''); if(!setor||!p.resultado?.ultimaEscala) return false;
-      const proj=clone(p); delete proj.savedAt; if(proj.equipe){ delete proj.equipe.todas; delete proj.equipe.atual; delete proj.equipe.naoAptosDomingo; }
+      const proj=clone(p); delete proj.savedAt; if(proj.equipe&&!proj.resultado?.estadoFinalMes?.moavi){ delete proj.equipe.todas; delete proj.equipe.atual; delete proj.equipe.naoAptosDomingo; }
       proj.config=proj.config||{}; proj.config.setor=setor;
       if(proj.resultado.ultimaEscala && !proj.resultado.ultimaEscala.setor) proj.resultado.ultimaEscala.setor=setor;
       const snap={version:VERSAO,ts:Date.now(),generated:true,setor,mes:Number(c.mes),ano:Number(c.ano),passo:5,sig:assinaturaEquipe(setor),proj,
@@ -14067,7 +14079,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(String(A.value)!==String(ano)){ A.value=String(ano); A.dispatchEvent(new Event('change',{bubbles:true})); }
     if(String(M.value)!==String(mes)){ M.value=String(mes); M.dispatchEvent(new Event('change',{bubbles:true})); }
   }
-  const temFimDoMes=p=>{ const f=p?.resultado?.estadoFinalMes; return !!(f&&(Array.isArray(f.funcionarios)||Array.isArray(f.funciStatus))); };
+  const temFimDoMes=p=>{ const f=p?.resultado?.estadoFinalMes; return !!(f&&!f.moavi?.historicoParcial&&(Array.isArray(f.funcionarios)||Array.isArray(f.funciStatus))); };
 
   const equipeDoSetor=setor=>(Array.isArray(todasEquipes)?todasEquipes:[]).filter(f=>{ try{ return pertenceAoGrupo(f,setor); }catch(e){ return false; } });
   const chaveP=f=>`${String(f.matricula||'')}|${norm(f.nome||'')}`;
@@ -21615,7 +21627,8 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(!origem||origem!==ST.importacao||!navigator.onLine)return null;
     const c=await carregarSupa();
     if(origem!==ST.importacao)return null;
-    const {data,error}=await c.rpc('salvar_pendencia_setores',{p_filial:origem.filial,p_matriculas:origem.matriculas,p_payload:payload,p_confirmado:true});
+    const moavi=payload?.resultado?.estadoFinalMes?.moavi;
+    const {data,error}=await c.rpc(moavi?'salvar_pendencia_moavi_setores':'salvar_pendencia_setores',{p_filial:origem.filial,p_matriculas:origem.matriculas,p_payload:payload,p_confirmado:true});
     return !error&&data?.status==='pendente'&&data.id ? data.id : null;
   }
   async function lerPendenciasFPRE(origem,id=null){
@@ -22858,10 +22871,151 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
        quadro:equipe.map(f=>({...JSON.parse(JSON.stringify(f)),domingoInapto:domingoFixo(f)||estaNaoAptoDomingo(f)})),
        abertura:'07:00',fechamento:'22:00',fechamentoDomingo:finais.at(-1)||'20:20',
        horariosDomingo:horarios,feriados:fer,balancos:bal};
-   });
+   },(dados,opcoes,proposta)=>window.v437AbrirMoavi(dados,opcoes,proposta,origem,setorAntes));
   }catch(e){console.warn('[Moavi PDF]',e);window.showToast?.('Não consegui abrir a leitura de PDF. Abra a versão instalada ou conecte-se uma vez para carregar o leitor local.','warn',true);}
   finally{btn.disabled=false;}
  });
+})();
+</script>
+<script>
+/* V437: a importação Moavi é um histórico editável, dentro do projeto do setor. */
+(function(){
+ const mat=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
+ const cp=x=>JSON.parse(JSON.stringify(x));
+ const caminho=()=>/\/setores\/(?:index\.html)?$/.test(location.pathname)?'./moavi/':'./setores/moavi/';
+ const api=()=>import(caminho()+'historico.mjs');
+ const ativo=(mes=+$('mes').value,ano=+$('ano').value)=>{
+   const h=estadoFinalMes?.moavi;
+   return h?.schema===1&&(!window.escalaSync?.importacaoFPRE?.()||mat(h.filial)===mat(window.escalaSync.importacaoFPRE().filial))&&h.mes===ano+'-'+String(mes+1).padStart(2,'0')&&h.setor===$('setorSelecionado').value?h:null;
+ };
+ window.v437HistoricoMoavi=ativo;
+ const autorizadas=new WeakSet();
+ window.v437AutorizarAutoMoavi=()=>{const h=ativo();if(h)autorizadas.add(h);};
+ window.v437AutoMoavi=()=>{const h=ativo();return !!h&&autorizadas.has(h)&&h.auditoria?.pronta===true;};
+ function cel(h,i,dt){const p=h.pessoas.find(p=>mat(p.matricula)===mat(equipe[i]?.matricula));return p?.celulas.find(c=>c.data===chaveDataLocal(dt));}
+ const tipo=(h,i,dt)=>!h.datas.includes(chaveDataLocal(dt))?'INDEFINIDA':String(equipe[i]?.situacao||'').toUpperCase()==='AF'?'AF':cel(h,i,dt)?.tipo||'INDEFINIDA';
+ function refletir(h){
+   const mes=+$('mes').value,ano=+$('ano').value,bal=h.opcoes.balancos.find(d=>d.startsWith(h.mes));
+   trabalhoDomingo={};trabalhoFeriado={};horariosManuaisDomingo={};horariosManuaisFeriado={};descansosDomingo={};folgasCompensatorias={};sugestoesFolgasFeriado={};
+   const doms=h.datas.filter(d=>new Date(d+'T12:00:00').getDay()===0).map(d=>+d.slice(8));
+   for(const [i,f] of equipe.entries()){
+     const p=h.pessoas.find(x=>mat(x.matricula)===mat(f.matricula));if(!p)continue;
+     for(const c of p.celulas){
+       const d=+c.data.slice(8),dt=new Date(c.data+'T12:00:00');
+       if(c.tipo!=='TRABALHA')continue;
+       if(dt.getDay()===0){(trabalhoDomingo[d]||=[]).push(i);(horariosManuaisDomingo[d]||={})[i]=c.inicio+'-'+c.fim;}
+       if(h.opcoes.feriados.includes(c.data)){(trabalhoFeriado[d]||=[]).push(i);(horariosManuaisFeriado[d]||={})[i]=c.inicio+'-'+c.fim;}
+     }
+   }
+   selecaoManualDomingo=cp(trabalhoDomingo);
+   alvosPorDomingo=Object.fromEntries(doms.map(d=>[d,(trabalhoDomingo[d]||[]).length]));
+   ultimaEscala={mes,ano,bal:bal?+bal.slice(8):null,doms,setor:h.setor,metaIncluiLideranca:true,alvosPorDomingo:cp(alvosPorDomingo),importadaMoavi:true};
+   const [pen,last]=domingosDoMes(ano,mes).slice(-2);
+   h.historicoParcial=![pen,last].every(d=>doms.includes(d));
+   estadoFinalMes={moavi:h,tipoEscala:'setores',mesGerado:mes+1,anoGerado:ano,setor:h.setor,
+     funcionarios:equipe.map((f,i)=>({matricula:f.matricula,nome:f.nome,cargo:f.cargo,setor:f.setor,penultimo:(trabalhoDomingo[pen]||[]).includes(i),ultimo:(trabalhoDomingo[last]||[]).includes(i)})),
+     funciStatus:equipe.map((f,i)=>({penultimo:(trabalhoDomingo[pen]||[]).includes(i),ultimo:(trabalhoDomingo[last]||[]).includes(i)}))};
+ }
+ const statusAntes=window.statusDiaSet;
+ window.statusDiaSet=function(i,dt,...args){const h=ativo(dt.getMonth(),dt.getFullYear());if(!h)return statusAntes.call(this,i,dt,...args);const t=tipo(h,i,dt);return t==='TRABALHA'?(dt.getDay()===0?'dom':h.opcoes.feriados.includes(chaveDataLocal(dt))?'ftrab':'trab'):t==='FOLGA'?(dt.getDay()===0?'fdom':'dsr'):t==='FERIADO'?'ffol':t==='FERIAS'?'ferias':t==='AF'?'af':'sem_dado';};
+ const descansoAntes=window.ehDescansoAssociado;
+ window.ehDescansoAssociado=function(i,dt,...args){const h=ativo(dt.getMonth(),dt.getFullYear());return h?tipo(h,i,dt)==='FOLGA'&&dt.getDay()!==0:descansoAntes.call(this,i,dt,...args);};
+ const gerarAntes=window.gerarSetoresCore;
+ if(typeof gerarAntes==='function')window.gerarSetoresCore=function(...args){if(ativo()){if(!confirm('Gerar outra escala substitui as marcações importadas da tela. Continuar?'))return;delete estadoFinalMes.moavi;}return gerarAntes.apply(this,args);};
+ function persistir(){window.v45Persist?.(true);window.v183SalvarSetorAtual?.();}
+ function resumo(h){
+   const a=h.auditoria;
+   $('validacao').className='alert warn';
+   $('validacao').textContent='Escala importada da Moavi · '+h.inicio.split('-').reverse().join('/')+' a '+h.fim.split('-').reverse().join('/')+
+     '. '+(a?'Conferência: '+a.cobertura.length+' dia(s) com cobertura a revisar; '+a.folgas.length+' semana(s) com folgas a conferir.':'Ainda não conferida pelo Gabriel.')+' Dias não importados ficam em branco.';
+   $('statusBadge').textContent='Histórico Moavi editável';
+ }
+ let serial=0;
+ async function conferir(h){const s=++serial;try{const m=await api();const r=m.conferirHistorico(h);if(s!==serial||ativo()!==h)return;h.auditoria=r.auditoria;resumo(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();}catch(e){console.warn('[V437]',e);}}
+ function render(h){
+   const mes=+$('mes').value,ano=+$('ano').value,dias=new Date(ano,mes+1,0).getDate(),porDia=Array(dias+1).fill(0);
+   $('tabelaCard').style.display='block';$('domingosCard').style.display='none';$('painelMes').style.display='none';$('v45SummaryCard')?.remove();
+   const cmp=new Intl.Collator('pt-BR',{sensitivity:'base'}).compare;
+   let html='<thead><tr><th>FUNCIONÁRIO</th><th>CARGO</th><th>SETOR</th>';
+   for(let d=1;d<=dias;d++){const dt=new Date(ano,mes,d);html+='<th>'+d+'<br>'+dt.toLocaleDateString('pt-BR',{weekday:'short'}).slice(0,3)+'</th>';}
+   html+='</tr></thead><tbody>';
+   for(const {f,i} of equipe.map((f,i)=>({f,i})).sort((a,b)=>cmp(a.f.cargo,b.f.cargo)||cmp(a.f.nome,b.f.nome))){
+     html+='<tr><td><b>'+htmlEsc(f.nome)+'</b></td><td>'+htmlEsc(f.cargo)+'</td><td>'+htmlEsc(f.setor)+'</td>';
+     for(let d=1;d<=dias;d++){
+       const dt=new Date(ano,mes,d),data=chaveDataLocal(dt),c=cel(h,i,dt),t=tipo(h,i,dt);
+       let texto=t==='TRABALHA'?c.inicio+'-'+c.fim:t==='FOLGA'?(dt.getDay()===0?'FOLGA DOM':'DSR'):t==='FERIADO'?'FOLGA FER.':t==='FERIAS'?'FÉRIAS':t==='AF'?'AF':'—';
+       let cl=t==='FOLGA'?'f':t==='FERIADO'?'folgafer':t==='FERIAS'||t==='AF'?'ferias':t==='TRABALHA'&&dt.getDay()===0?'dom':'t';
+       if(t==='FOLGA')porDia[d]++;
+       const edit=c&&!['AF','FERIAS'].includes(t)&&!h.opcoes.balancos.includes(data);
+       html+='<td class="'+cl+'"'+(edit?' data-moavi-mat="'+htmlEsc(mat(f.matricula))+'" data-moavi-data="'+data+'" tabindex="0" role="button" title="Toque para editar"':'')+'>'+htmlEsc(texto)+'</td>';
+     }
+     html+='</tr>';
+   }
+   $('tabelaEscala').innerHTML=html+'</tbody>';if($('previaFolgasConteudo'))$('previaFolgasConteudo').innerHTML='<div class="table-wrap pv-wrap"><table id="previaTabelaFolgas">'+html+'</tbody></table></div>';folgasDaTabelaMensal={mes,ano,porDia};resumo(h);
+   let botao=$('v437VerAlteracoes');if(!botao){botao=document.createElement('button');botao.type='button';botao.id='v437VerAlteracoes';botao.className='btn secondary so-tela';botao.textContent='Ver alterações para Moavi';$('otimizarFolgasArea').append(botao);botao.onclick=()=>{const atual=ativo();if(atual)comparar(atual);};}botao.hidden=false;
+   $('otimizarFolgasAviso').textContent='Toque nos dias para ajustar. Gabriel pode redistribuir as folgas preservando férias, balanço, feriados e suas alterações manuais.';
+   return true;
+ }
+ window.v437RenderMoavi=(mes,ano)=>{const h=ativo(mes,ano);if(!h){if($('v437VerAlteracoes'))$('v437VerAlteracoes').hidden=true;return false;}return render(h);};
+ window.v437RenderPrevia=()=>{const h=ativo();if(!h)return false;render(h);return true;};
+ window.v437ExcelMoavi=(i,dt)=>{const h=ativo(dt.getMonth(),dt.getFullYear());if(!h)return null;const c=cel(h,i,dt),t=tipo(h,i,dt);return t==='TRABALHA'?c.inicio+'-'+c.fim:t==='FOLGA'?'DSR':t==='FERIADO'?'F FER':t==='FERIAS'?'FÉRIAS':t==='AF'?'AF':'—';};
+ window.v437AbrirMoavi=async function(dados,opcoes,proposta,origem,setor){
+   const m=await api();
+   if(origem!==window.escalaSync?.importacaoFPRE?.()||setor!==$('setorSelecionado').value)throw Error('A filial ou o setor mudou. Importe de novo.');
+   const h=m.criarHistorico(dados,opcoes,setor);
+   if(proposta)h.pessoas=cp(proposta);
+   if(!confirm('Abrir a escala da Moavi de '+h.mes+' em '+setor+'? Isso troca a escala da tela. O histórico na nuvem não muda até você salvar.'))return false;
+   window.v183SalvarSetorAtual?.();
+   window.escalaSync?.desligarAutomaticoFPRE?.();
+   const quadro=new Map(equipe.map(f=>[mat(f.matricula),f])),pessoas=h.pessoas.map(p=>{
+     const ant=quadro.get(mat(p.matricula))||{},hora=p.habitual,ini=hora?.inicio;
+     return {...cp(ant),matricula:ant.matricula||p.matricula,nome:p.nome,cargo:p.cargo||ant.cargo||'',setor:ant.setor||setor,situacao:p.celulas.every(c=>c.tipo==='AF')?'AF':'A',
+       horario:hora?hora.inicio+'-'+hora.fim:ant.horario||'',turno:ini==='10:00'?'INTERMEDIÁRIO':ini&&ini>='12:00'?'FECHAMENTO':ant.turno||'ABERTURA',
+       aptoDomingo:!p.domingoInapto,folgaFixa:p.fixas[0]??null,folgaFixaExtra:p.fixas[1]??null,folgaPendente:!p.fixas.length};
+   });
+   for(const p of h.ausentes){const ant=quadro.get(mat(p.matricula));if(ant)pessoas.push({...cp(ant),situacao:'AF'});}
+   const ids=new Set(pessoas.map(f=>mat(f.matricula)));
+   // Only the selected sector changes; remove borrowed duplicates by matrícula.
+   todasEquipes=[...todasEquipes.filter(f=>!pertenceAoGrupo(f,setor)&&!ids.has(mat(f.matricula))),...pessoas];equipe=pessoas;
+   $('ano').value=h.mes.slice(0,4);$('mes').value=String(+h.mes.slice(5)-1);$('modoGeracao').value='manual';
+   window.motor5x2?.configurar?.({});refletir(h);
+   renderEquipe();atualizarTituloEscala();window.v45GotoStep?.(5,false);render(h);persistir();conferir(h);
+   return true;
+ };
+ function comparar(h){
+   const renderC=c=>c.tipo==='TRABALHA'?c.inicio+'-'+c.fim:c.tipo==='FOLGA'?'DSR / Folga':c.tipo==='FERIADO'?'Folga de feriado':c.tipo;
+   const linhas=[];
+   for(const p of h.pessoas){const o=h.original.find(x=>mat(x.matricula)===mat(p.matricula));if(!o)continue;for(const c of p.celulas){const a=o.celulas.find(x=>x.data===c.data);if(a&&renderC(a)!==renderC(c))linhas.push([p.nome,c.data.split('-').reverse().join('/'),renderC(a),renderC(c)]);}}
+   const d=document.createElement('dialog');d.className='moavi-edit-dialog';d.style.width='min(95vw,720px)';
+   d.innerHTML='<h3>Alterações para replicar na Moavi</h3><p>'+linhas.length+' alteração(ões)</p><div class="table-wrap"><table><thead><tr><th>Funcionário</th><th>Data</th><th>Original</th><th>Atual</th></tr></thead><tbody>'+linhas.map(l=>'<tr>'+l.map(v=>'<td>'+htmlEsc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><button class="btn secondary" type="button">Fechar</button>';
+   d.querySelector('button').onclick=()=>{d.close();d.remove();};d.addEventListener('cancel',()=>d.remove());document.body.append(d);d.showModal();
+ }
+ // Editar na própria tabela, por matrícula e data, sem regenerar a escala.
+ function editar(td){
+   const h=ativo();if(!h||!td)return;
+   const p=h.pessoas.find(x=>mat(x.matricula)===td.dataset.moaviMat),data=td.dataset.moaviData,c=p?.celulas.find(x=>x.data===data);if(!c)return;
+   const d=document.createElement('dialog');d.className='moavi-edit-dialog';
+   d.innerHTML='<h3>Editar dia</h3><p></p><label>Situação <select><option value="TRABALHA">Trabalhar</option><option value="FOLGA">DSR / Folga</option>'+(h.opcoes.feriados.includes(data)?'<option value="FERIADO">Folga de feriado</option>':'')+'</select></label><label>Entrada <input type="time"></label><label>Saída <input type="time"></label><p role="status"></p><button type="button" class="btn primary">Salvar alteração</button> <button type="button" class="btn secondary">Cancelar</button> <button type="button" class="btn secondary">Restaurar dia do PDF</button>';
+   d.querySelector('p').textContent=p.nome+' · '+data.split('-').reverse().join('/');
+   const sel=d.querySelector('select'),[ini,fim]=d.querySelectorAll('input'),[save,cancel,restore]=d.querySelectorAll('button');
+   sel.value=c.tipo;ini.value=c.inicio||p.habitual?.inicio||'';fim.value=c.fim||p.habitual?.fim||'';
+   const fechar=()=>{d.close();d.remove();};cancel.onclick=fechar;d.addEventListener('cancel',e=>{e.preventDefault();fechar();});
+   restore.onclick=()=>{if(ativo()!==h)return;const original=h.original.find(x=>mat(x.matricula)===mat(p.matricula))?.celulas.find(x=>x.data===data);if(!original)return;p.celulas[h.datas.indexOf(data)]=cp(original);delete h.auditoria;refletir(h);render(h);persistir();fechar();conferir(h);};
+   save.onclick=async()=>{try{if(ativo()!==h)throw Error('A escala mudou.');const m=await api();m.editarCelula(h,p.matricula,data,sel.value,{inicio:ini.value,fim:fim.value});delete h.auditoria;refletir(h);render(h);persistir();fechar();conferir(h);}catch(e){d.querySelector('[role=status]').textContent=e.message;}};
+   document.body.append(d);d.showModal();
+ }
+ document.addEventListener('click',e=>{const td=e.target.closest?.('[data-moavi-mat]');if(td&&ativo())editar(td);});
+ document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-moavi-mat]')){e.preventDefault();editar(e.target);}});
+ document.addEventListener('click',async e=>{
+   if(e.target.id!=='btnOtimizarFolgas'||!ativo())return;
+   e.stopImmediatePropagation();const h=ativo(),btn=e.target,antes=JSON.stringify(h.pessoas);btn.disabled=true;$('otimizarFolgasAviso').textContent='Gabriel está otimizando a escala importada…';
+   try{const m=await api();const r=await new Promise((resolve,reject)=>{const w=new Worker(caminho()+'worker.mjs',{type:'module'});w.onmessage=e=>{w.terminate();e.data.ok?resolve(e.data.resultado):reject(Error(e.data.erro));};w.onerror=()=>{w.terminate();reject(Error('Falha no cálculo.'));};w.postMessage({dados:m.dadosHistorico(h),opcoes:h.opcoes});});if(ativo()!==h)return;if(JSON.stringify(h.pessoas)!==antes){$('otimizarFolgasAviso').textContent='A escala mudou; clique em Otimizar novamente.';return;}h.pessoas=r.pessoas;h.auditoria=r.auditoria;refletir(h);render(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();$('otimizarFolgasAviso').textContent=r.alteracoes.length+' ajustes aplicados; confira a tabela.';}catch(e){$('otimizarFolgasAviso').textContent=e.message;}finally{btn.disabled=false;}
+ },true);
+ for(const nome of ['v147RestaurarProjeto','v290RestaurarProjeto']){
+   const orig=window[nome];if(typeof orig!=='function')continue;
+   window[nome]=function(p,...args){const r=orig.call(this,p,...args),h=ativo();if(h){refletir(h);render(h);window.v45GotoStep?.(5,false);}return r;};
+ }
+ const style=document.createElement('style');style.textContent='.moavi-edit-dialog{border:1px solid #abc;border-radius:12px;padding:18px;width:min(90vw,380px);color:var(--ink);background:var(--surface,#fff)}.moavi-edit-dialog label{display:block;margin:10px 0}.moavi-edit-dialog input,.moavi-edit-dialog select{display:block;width:100%;min-height:40px}td[data-moavi-mat]{cursor:pointer;text-decoration:underline dotted}';document.head.append(style);
 })();
 </script>
 </body>

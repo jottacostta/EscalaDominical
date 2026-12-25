@@ -15,7 +15,7 @@ function tabela(p,headers,rows){
  const wrap=add(p,'div');wrap.className='moavi-table-wrap';const t=add(wrap,'table'),head=add(t,'thead'),hr=add(head,'tr');headers.forEach(x=>add(hr,'th',x));const b=add(t,'tbody');for(const r of rows){const tr=add(b,'tr');r.forEach(x=>add(tr,'td',x));}return t;
 }
 let painel=null;
-export function abrirMoavi(getContext){
+export function abrirMoavi(getContext,abrirHistorico){
  if(painel){painel.focus();return;}
  const d=e('dialog');painel=d;d.className='moavi-dialog';
  const css=e('style',`
@@ -30,7 +30,7 @@ export function abrirMoavi(getContext){
  `);
  d.append(css);
  const head=add(d,'h2','📄 Melhorar escala Moavi');
- add(d,'p','Importe todos os PDFs do setor: a Moavi define a equipe atual. A FPRE815 complementa o cadastro. Gabriel cria uma proposta de trabalho 1×1 nos domingos e folgas 5×2. A escala original, o histórico da nuvem e a Moavi não são alterados.');
+ add(d,'p','Importe todos os PDFs do setor: a Moavi define a equipe atual. A FPRE815 complementa o cadastro. Abra a escala original na Tabela mensal do Gabriel para editar e guardar no histórico. Nada é enviado à nuvem sem sua confirmação.');
  const controls=add(d,'div');controls.className='moavi-controls moavi-no-print';
  const input=add(controls,'input');input.type='file';input.accept='application/pdf,.pdf';input.multiple=true;input.setAttribute('aria-label','Selecionar PDFs da Moavi');
  const ler=add(controls,'button','📥 Ler PDFs');ler.dataset.primary='1';
@@ -40,7 +40,7 @@ export function abrirMoavi(getContext){
  const status=add(d,'div','Aguardando os arquivos.');status.className='moavi-msg';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const pre=add(d,'section');const resultado=add(d,'section');
  document.body.append(d);d.showModal();
- let arquivos=[],dados=null,ctx=null,ativo=null,geracao=0;
+ let arquivos=[],dados=null,ctx=null,ativo=null,geracao=0,ultimaOpcoes=null;
  function cancelWorker(){if(ativo){ativo.terminate();ativo=null;}}
  function mostrar(m){status.textContent=m;}
  function limparTudo(){geracao++;cancelWorker();arquivos=[];dados=null;ctx=null;input.value='';lista.textContent='Nenhum PDF selecionado.';pre.replaceChildren();resultado.replaceChildren();mostrar('Aguardando os arquivos.');ler.disabled=false;}
@@ -84,15 +84,19 @@ export function abrirMoavi(getContext){
    const hbox=add(pre,'div');hbox.className='moavi-datas moavi-no-print';
    const hinput=(titulo,valor)=>{const l=add(hbox,'label');add(l,'span',titulo);const x=add(l,'input');x.type='time';x.value=valor;x.required=true;return x;};
    const abertura=hinput('Abertura',ctx.abertura||'07:00'),fim=hinput('Fechamento dias úteis',ctx.fechamento||'22:00'),fimDom=hinput('Fechamento domingos',ctx.fechamentoDomingo||'20:20');
+   const importar=add(pre,'button','📥 Abrir na tabela mensal');importar.dataset.primary='1';
    const opt=add(pre,'button','🤖 Gerar proposta 1×1');opt.className='moavi-no-print';opt.dataset.primary='1';
-   opt.onclick=()=>{
+   function preparar(){
     const complementos=Object.fromEntries([...campos].map(([k,c])=>[k,Object.fromEntries(Object.entries(c).map(([n,x])=>[n,x.value.trim()]))]));
     dados=matricularMoavi(importacao,ctx.quadro,complementos);
     if(dados.pessoas.some(p=>p.cargoPendente||p.horarioPendente)){mostrar('Informe o cargo e horário que faltam antes de gerar.');return;}
     if(!abertura.value||!fim.value||!fimDom.value){mostrar('Informe os horários de cobertura da loja.');return;}
-    const local=++geracao;cancelWorker();opt.disabled=true;resultado.replaceChildren();mostrar('Gabriel está comparando a cobertura por cargo, horário e folgas…');
     const opcoes={abertura:abertura.value,fechamento:fim.value,fechamentoDomingo:fimDom.value,horariosDomingo:ctx.horariosDomingo,balancos:controles.filter(x=>x.x.value==='balanco').map(x=>x.data),feriados:controles.filter(x=>x.x.value==='feriado').map(x=>x.data)};
-    delete opcoes.quadro;
+    return opcoes;
+   }
+   importar.onclick=async()=>{try{const opcoes=preparar();if(!opcoes)return;if(await abrirHistorico?.(dados,opcoes))close();}catch(err){mostrar(err.message);}};
+   opt.onclick=()=>{const opcoes=preparar();if(!opcoes)return;
+    ultimaOpcoes=opcoes;const local=++geracao;cancelWorker();opt.disabled=true;resultado.replaceChildren();mostrar('Gabriel está comparando a cobertura por cargo, horário e folgas…');
     function concluir(out){if(local!==geracao)return;opt.disabled=false;if(!out.ok){mostrar(out.erro);return;}const r=out.resultado;mostrar(!r.auditoria.pronta?'Proposta calculada com pendências: '+r.alteracoes.length+' alterações. Confira os postos e folgas abaixo antes de replicar.':r.melhorou?'Proposta calculada: '+r.alteracoes.length+' células sugeridas. Confira antes de replicar.':'A escala importada não apresentou melhora com as regras atuais.');renderResultado(r);}
     try{ativo=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'});ativo.onmessage=ev=>{cancelWorker();concluir(ev.data);};ativo.onerror=()=>{cancelWorker();concluir({ok:false,erro:'Não foi possível calcular a proposta. Tente novamente.'});};ativo.postMessage({dados,opcoes});}catch(err){concluir({ok:false,erro:'Não foi possível iniciar o otimizador local.'});}
    };
@@ -121,6 +125,7 @@ export function abrirMoavi(getContext){
   add(resultado,'h3','Tabela proposta completa');
   tabela(resultado,['Funcionário','Cargo',...dados.datas.map(br)],r.pessoas.map(p=>[p.nome,p.cargo,...p.celulas.map(fmt)]));
   const a=add(resultado,'div');a.className='moavi-controls moavi-no-print';
+  const abrir=add(a,'button','📥 Abrir proposta na tabela mensal');abrir.onclick=async()=>{try{if(await abrirHistorico?.(dados,ultimaOpcoes,r.pessoas))close();}catch(err){mostrar(err.message);}};
   const exp=add(a,'button','⬇️ Baixar lista de alterações CSV');exp.onclick=()=>{const href=URL.createObjectURL(new Blob([csv([cab,...rows])],{type:'text/csv;charset=utf-8'}));const link=e('a');link.href=href;link.download='proposta_moavi_'+dados.inicio+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(href),250);};
   const imp=add(a,'button','🖨️ Imprimir proposta');imp.onclick=()=>{document.body.classList.add('moavi-imprimir');try{window.print();}finally{document.body.classList.remove('moavi-imprimir');}};
   resultado.scrollIntoView({block:'start'});

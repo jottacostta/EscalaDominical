@@ -81,6 +81,20 @@ test('Postgres: pendência exige autorização e confirmação sem dar acesso ao
     (select count(*)::int from private.escala_fpre815_base) as matriculas,
     (select count(*)::int from private.escala_codigo_sessao where fpre_validada_loja is not null) as validacoes`);
   assert.deepEqual(estado,{pendencias:1,historicos:0,matriculas:2,validacoes:0});
+  // V437: PDF-only new matrícula can be saved as pending against the original FPRE hash.
+  const moaviPayload=(ids)=>({...payload('05',ids),resultado:{estadoFinalMes:{moavi:{schema:1,filial:'05',setor:'Padaria',mes:'2026-12',pessoas:ids.map(matricula=>({matricula})),original:ids.map(matricula=>({matricula}))}}}});
+  const salvarMoavi=async(ids,confirmado=true,filial='05',p=moaviPayload(ids))=>(await db.query('select public.salvar_pendencia_moavi_setores($1,$2,$3,$4) as r',[filial,['500'],p,confirmado])).rows[0].r;
+  await role(uid);
+  assert.equal((await salvarMoavi(['500','100'])).status,'nao-enviada','PDF com matrícula exclusiva de outra filial não pode ser enviado');
+  assert.equal((await salvarMoavi(['500','502'],false)).status,'nao-enviada');
+  const moavi=await salvarMoavi(['500','502']);
+  assert.equal(moavi.status,'pendente');
+  assert.equal((await abrir('05',['500'],moavi.id)).payload.resultado.estadoFinalMes.moavi.pessoas[1].matricula,'502');
+  assert.equal((await abrir('05',['500','502'],moavi.id)).payload,null,'o hash continua sendo o da FPRE original');
+  await role('00000000-0000-0000-0000-000000000009');
+  assert.equal((await salvarMoavi(['500','502'])).status,'nao-enviada');
+  await db.exec('reset role');
+  assert.equal((await db.query('select count(*)::int as n from private.escala_fpre815_base')).rows[0].n,2);
   await db.exec("update private.escala_codigo set ativo=false");
   await role(uid);
   assert.equal((await call()).status,'nao-enviada');
