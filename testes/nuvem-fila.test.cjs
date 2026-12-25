@@ -184,6 +184,12 @@ test('V431: gerações e otimização salvam somente após autorização da fili
   await p.addInitScript(()=>{
    const usuario={id:'usuario-ficticio',is_anonymous:true};
    window.envios=[];window.rpcAuto=[];window.avisosAuto=[];window.offlineTeste=false;
+   // Simula uma inicialização lenta: a recuperação de rascunho chega depois de editar.
+   const timerOriginal=window.setTimeout;
+   window.setTimeout=function(fn,ms,...args){
+    if(ms===1700&&fn?.name==='inicializar'){window.inicializarSetorTeste=()=>fn(...args);return 0;}
+    return timerOriginal.call(this,fn,ms,...args);
+   };
    Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>!window.offlineTeste});
    addEventListener('DOMContentLoaded',()=>{window.showToast=m=>window.avisosAuto.push(String(m));});
    window.supabase={createClient:()=>({
@@ -248,10 +254,12 @@ test('V431: gerações e otimização salvam somente após autorização da fili
   });
   await p.waitForFunction(()=>envios.length===4&&escalaSync.filaCount()===0);
   assert.equal(await p.evaluate(()=>envios[3].p_mes),12);
+  assert.equal(await p.evaluate(()=>window.v183SalvarSetorAtual()),true,'rascunho anterior à otimização');
   await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
   await p.waitForFunction(()=>!$('btnOtimizarFolgas').disabled);
   assert.match(await p.locator('#otimizarFolgasAviso').textContent(),/redistribuídas/);
   await p.waitForFunction(()=>envios.length===5&&escalaSync.filaCount()===0);
+  await p.evaluate(()=>{if(typeof inicializarSetorTeste!=='function')throw Error('Inicialização atrasada não capturada');inicializarSetorTeste();});
   const ot=await p.evaluate(()=>({antes:envios[3].p_payload.resultado.motor5x2.designadas,depois:envios[4].p_payload.resultado.motor5x2.designadas,atual:motor5x2.plano().designadas}));
   assert.notDeepEqual(ot.antes,ot.depois);assert.deepEqual(ot.depois,ot.atual);
   await p.evaluate(ids=>{

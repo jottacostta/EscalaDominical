@@ -13343,6 +13343,9 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
 
   function inicializar(){
     setorAtivo=String($('setorSelecionado')?.value||'');
+    // V438: a recuperação tardia da abertura não pode substituir uma escala
+    // já gerada/otimizada pelo gestor, mesmo que exista um rascunho anterior.
+    if(temEscalaGeradaAtual(setorAtivo))return;
     const ultimo=lerUltimoSetor(), snap=ultimo?obterSnapshot(ultimo):null;
     if(snap){ setorAtivo=ultimo; if($('setorSelecionado')) $('setorSelecionado').value=ultimo; restaurarSnapshot(snap); }
     else{ try{ renderHomeSetores?.(); }catch(e){} }
@@ -23080,7 +23083,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    const orig=window[nome];if(typeof orig!=='function')continue;
    window[nome]=function(p,...args){const r=orig.call(this,p,...args),h=ativo();if(h){refletir(h);render(h);window.v45GotoStep?.(5,false);}return r;};
  }
- const style=document.createElement('style');style.textContent='.moavi-edit-dialog{border:1px solid #abc;border-radius:12px;padding:18px;width:min(90vw,380px);color:var(--ink);background:var(--surface,#fff)}.moavi-edit-dialog label{display:block;margin:10px 0}.moavi-edit-dialog input,.moavi-edit-dialog select{display:block;width:100%;min-height:40px}td[data-moavi-mat]{cursor:pointer;text-decoration:underline dotted}.v438-moavi #v438FeriasEdicao,.v438-moavi #bloqueioFolgaFeriado,.v438-moavi #aceitarTodasFeriadoBar,.v438-moavi #geracaoManualArea>.alert,.v438-moavi #modoGeracao,.v438-moavi #geracaoResumo,.v438-moavi #configFuncao,.v438-moavi #configGrupos{display:none!important}.v438-pessoa{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--border,#b7d2df);padding:6px 0}.v438-pessoa small{display:block}.v438-pessoa button{min-height:44px}.v438-fora{background:#fee2e2;color:#991b1b}.v438-moavi details[data-moavi-card] summary{padding:10px;cursor:pointer;font-weight:700}.v438-moavi details[data-moavi-card]{margin:8px 0}';document.head.append(style);
+ const style=document.createElement('style');style.textContent='.moavi-edit-dialog{border:1px solid #abc;border-radius:12px;padding:18px;width:min(90vw,380px);color:var(--ink);background:var(--surface,#fff)}.moavi-edit-dialog label{display:block;margin:10px 0}.moavi-edit-dialog input,.moavi-edit-dialog select{display:block;width:100%;min-height:40px}td[data-moavi-mat]{cursor:pointer;text-decoration:underline dotted}.v438-moavi #v438FeriasEdicao,.v438-moavi #bloqueioFolgaFeriado,.v438-moavi #aceitarTodasFeriadoBar,.v438-moavi #geracaoManualArea>.alert,.v438-moavi #modoGeracao,.v438-moavi #geracaoResumo,.v438-moavi #configFuncao,.v438-moavi #configGrupos{display:none!important}.v438-pessoa{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--border,#b7d2df);padding:6px 0}.v438-pessoa small{display:block}.v438-pessoa button{min-height:44px}.v438-fora{background:#fee2e2;color:#991b1b}.v438-moavi details[data-moavi-card] summary{padding:10px;cursor:pointer;font-weight:700}.v438-moavi details[data-moavi-card]{margin:8px 0}/* V438: os cards importados precisam permanecer acessíveis no celular. */body.v438-moavi #v270Balao{display:none!important}@media(max-width:899px){html:has(body.v438-moavi){scroll-padding-top:calc(var(--header-h,60px) + 16px);scroll-padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))}.v438-moavi [data-moavi-card] :is(summary,button){scroll-margin-block:16px}}';document.head.append(style);
 })();
 </script>
 </body>
