@@ -29,7 +29,7 @@ function pdfFixture(ids,filial='0005',duplicarConflito=false){
  pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n';return Buffer.from(pdf);
 }
 const testeTXT=['Matricula;Nome;Horario;Cargo;Turno;Setor;Subsetor;Folga;Situação',
- ...Array.from({length:9},(_,i)=>[1000+i,'PESSOA FICTICIA '+i,Math.floor(i/2)%2?'14:00-22:20':'06:00-14:20','Repositor',Math.floor(i/2)%2?'Fechamento':'Abertura','Mercearia','','','A'].join(';'))].join('\n');
+ ...Array.from({length:10},(_,i)=>[1000+i,'PESSOA FICTICIA '+i,Math.floor(i/2)%2?'14:00-22:20':'06:00-14:20','Repositor',Math.floor(i/2)%2?'Fechamento':'Abertura','Mercearia','','','A'].join(';'))].join('\n');
 function servir(){return new Promise(resolve=>{
  const s=http.createServer((req,res)=>{const f=path.resolve(raiz,'.'+new URL(req.url,'http://local').pathname);
  if(!f.startsWith(raiz+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);res.end();return;}
@@ -46,7 +46,7 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await p.locator('[data-home-setor="Mercearia"]').evaluate(el=>el.click());
   await p.locator('.is-abrir:visible').first().evaluate(el=>el.click());
   await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Mercearia.txt',mimeType:'text/plain',buffer:Buffer.from(testeTXT)});
-  await p.waitForFunction(()=>equipe.length===9);
+  await p.waitForFunction(()=>equipe.length===10);
   await p.evaluate(()=>{escalaSync.registrarImportacaoFPRE('05',equipe.map(f=>f.matricula));$('ano').value='2027';$('mes').value='0';datasBalanco=[{a:2027,m:0,d:24}];window.antesMoavi=JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado]);});
   externo.length=0;
   await p.locator('#btnMenu').evaluate(el=>el.click());await p.locator('#menuOtimizarMoavi').click();
@@ -56,6 +56,8 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await dlg.getByRole('button',{name:/Ler PDFs/}).click();
   await dlg.getByText(/9 matrículas ·/).waitFor({timeout:25000});
   assert.match(await dlg.locator('.moavi-msg').innerText(),/1 pessoa protegida/);
+  assert.ok(await dlg.getByText('AF · fora da operação',{exact:true}).isVisible());
+  assert.ok(await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).isVisible());
   assert.equal(await dlg.getByLabel('Proteção de 20/01').inputValue(),'feriado');
   assert.equal(await dlg.getByLabel('Proteção de 24/01').inputValue(),'balanco');
   await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).click();
@@ -80,6 +82,14 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await input.setInputFiles([pdf('a.pdf',pdfFixture([0,1,2,3,4])),pdf('b.pdf',pdfFixture([4,5,6,7,8],'0005',true))]);
   await dlg.getByRole('button',{name:/Ler PDFs/}).click();await dlg.getByText(/Matrícula repetida com informações divergentes/).waitFor({timeout:20000});
   assert.equal(await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).count(),0);
+  await dlg.getByRole('button',{name:/Limpar arquivos/}).click();
+  await input.setInputFiles([pdf('novo.pdf',pdfFixture([0,1,2,3,4,5,6,7,8,10]))]);
+  await dlg.getByRole('button',{name:/Ler PDFs/}).click();
+  await dlg.getByLabel('Cargo 1010').fill('Repositor');
+  await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).click();
+  await dlg.getByText('Tabela proposta completa',{exact:true}).waitFor({timeout:30000});
+  assert.ok(await dlg.getByRole('heading',{name:'Afastados (AF): somente na FPRE815'}).isVisible());
+  assert.equal(await p.evaluate(()=>JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado])===window.antesMoavi),true);
   assert.deepEqual(erros,[]);
  }finally{await b.close();await new Promise(r=>server.close(r));}
 });
@@ -131,4 +141,25 @@ test('V435: divide duplas do mesmo cargo e horário, incluindo intermediário',a
  assert.ok(r.coberturaDepois.every(d=>d.abertura>=1&&d.intermediario>=1&&d.fechamento>=1));
  assert.equal(r.auditoria.folgas.length,0);
  assert.ok(r.coberturaDepois.every(d=>d.postos.length===0));
+});
+
+test('V436: PDF define o quadro, inclusive exclusões e novas matrículas',async()=>{
+ const {matricularMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const imp=fixtureAuditoria([['06:00','14:20',j=>j%7===1||j%7===6],['10:00','18:20',j=>j%7===2||j%7===6]]);
+ const quadro=[{matricula:'1',nome:'Nome antigo',cargo:'Repositor',horario:'14:00-22:20',situacao:'AF'},{matricula:'3',nome:'Só no ERP',cargo:'Repositor',horario:'06:00-14:20',situacao:'A'}];
+ const original=JSON.stringify([imp,quadro]);
+ const r=matricularMoavi(imp,quadro);
+ assert.deepEqual(r.pessoas.map(x=>x.matricula),['1','2']);
+ assert.equal(r.pessoas[0].nome,imp.pessoas[0].nome);
+ assert.equal(r.pessoas[0].habitual.inicio,'06:00');
+ assert.equal(r.pessoas[0].bloqueado,false);
+ assert.equal(r.problemas.length,0);
+ assert.equal(r.pessoas[1].habitual.inicio,'10:00');
+ assert.ok(r.pessoas[1].cargoPendente);
+ assert.ok(r.divergencias.some(x=>x.matricula==='3'));
+ assert.deepEqual(r.ausentes.map(x=>[x.matricula,x.situacao]),[['3','AF']]);
+ const completo=matricularMoavi(imp,quadro,{'2':{cargo:'Repositor'}});
+ assert.equal(completo.pessoas[1].cargo,'Repositor');
+ assert.equal(completo.pessoas[1].cargoPendente,false);
+ assert.equal(JSON.stringify([imp,quadro]),original);
 });

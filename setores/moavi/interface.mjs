@@ -30,7 +30,7 @@ export function abrirMoavi(getContext){
  `);
  d.append(css);
  const head=add(d,'h2','📄 Melhorar escala Moavi');
- add(d,'p','Importe um ou mais PDFs do mesmo setor. Gabriel cria uma proposta de trabalho 1×1 nos domingos e folgas 5×2. A escala original, o histórico da nuvem e a Moavi não são alterados.');
+ add(d,'p','Importe todos os PDFs do setor: a Moavi define a equipe atual. A FPRE815 complementa o cadastro. Gabriel cria uma proposta de trabalho 1×1 nos domingos e folgas 5×2. A escala original, o histórico da nuvem e a Moavi não são alterados.');
  const controls=add(d,'div');controls.className='moavi-controls moavi-no-print';
  const input=add(controls,'input');input.type='file';input.accept='application/pdf,.pdf';input.multiple=true;input.setAttribute('aria-label','Selecionar PDFs da Moavi');
  const ler=add(controls,'button','📥 Ler PDFs');ler.dataset.primary='1';
@@ -59,7 +59,24 @@ export function abrirMoavi(getContext){
    const protegidos=dados.pessoas.filter(p=>p.bloqueado).length;mostrar(dados.pessoas.length+' matrículas · '+br(dados.inicio)+' a '+br(dados.fim)+' · filial '+dados.filial+' · '+protegidos+(protegidos===1?' pessoa protegida':' pessoas protegidas')+' (férias/AF).');
    add(pre,'h3','1. Conferir a equipe');
    if(dados.problemas.length){const w=add(pre,'p','Confira os registros abaixo. Corrija a equipe ou importe os PDFs certos antes de otimizar.');w.className='moavi-warn';tabela(pre,['Matrícula','Data','Motivo'],dados.problemas.map(x=>[x.matricula||'—',x.data?br(x.data):'—',x.motivo]));return;}
-   tabela(pre,['Matrícula','Nome','Cargo','Horário'],dados.pessoas.map(p=>[p.matricula,p.nome,p.cargo,p.habitual?.inicio+'–'+p.habitual?.fim]));
+   if(dados.divergencias.length){
+    const aviso=add(pre,'p','O PDF prevalece. Quem aparece apenas na FPRE815 fica AF nesta proposta. Confira se importou todas as páginas do setor.');aviso.className='moavi-warn';
+    const dif=add(pre,'details');add(dif,'summary','Conferir '+dados.divergencias.length+' diferenças com a FPRE815');
+    tabela(dif,['Matrícula','Diferença'],dados.divergencias.map(x=>[x.matricula,x.motivo]));
+   }
+   if(dados.ausentes.length)tabela(pre,['Matrícula','Funcionário','Situação nesta proposta'],dados.ausentes.map(p=>[p.matricula,p.nome,'AF · fora da operação']));
+   const campos=new Map();
+   tabela(pre,['Matrícula','Nome','Cargo','Horário'],dados.pessoas.map(p=>[p.matricula,p.nome,p.cargo||'Não informado',p.habitual?p.habitual.inicio+'–'+p.habitual.fim:'Não informado']));
+   for(const p of dados.pessoas.filter(x=>x.cargoPendente||x.horarioPendente)){
+    const box=add(pre,'div');box.className='moavi-datas moavi-no-print';add(box,'strong',p.nome+' · '+p.matricula);
+    const c={};
+    const inputCampo=(txt,tipo)=>{const l=add(box,'label');add(l,'span',txt);const x=add(l,'input');x.type=tipo;x.required=true;x.setAttribute('aria-label',txt+' '+p.matricula);return x;};
+    if(p.cargoPendente)c.cargo=inputCampo('Cargo','text');
+    if(p.horarioPendente){c.inicio=inputCampo('Entrada','time');c.fim=inputCampo('Saída','time');}
+    campos.set(p.matricula,c);
+   }
+   if(campos.size)add(pre,'p','Preencha somente os cargos ou horários que os documentos não informam. Vale apenas para esta proposta.');
+
    add(pre,'h3','2. Confirmar dias protegidos');add(pre,'p','Marque feriados e balanços: Gabriel não muda quem trabalha nem os horários nessas datas.');
    const area=add(pre,'div');area.className='moavi-datas moavi-no-print';
    const controles=dados.datas.map(data=>{const l=add(area,'label');add(l,'span',br(data));const x=add(l,'select');x.setAttribute('aria-label','Proteção de '+br(data));for(const [v,t] of [['','Livre'],['feriado','Feriado'],['balanco','Balanço']]){const opt=add(x,'option',t);opt.value=v;}x.value=(ctx.balancos||[]).includes(data)?'balanco':(ctx.feriados||[]).includes(data)?'feriado':'';return {data,x};});
@@ -69,6 +86,9 @@ export function abrirMoavi(getContext){
    const abertura=hinput('Abertura',ctx.abertura||'07:00'),fim=hinput('Fechamento dias úteis',ctx.fechamento||'22:00'),fimDom=hinput('Fechamento domingos',ctx.fechamentoDomingo||'20:20');
    const opt=add(pre,'button','🤖 Gerar proposta 1×1');opt.className='moavi-no-print';opt.dataset.primary='1';
    opt.onclick=()=>{
+    const complementos=Object.fromEntries([...campos].map(([k,c])=>[k,Object.fromEntries(Object.entries(c).map(([n,x])=>[n,x.value.trim()]))]));
+    dados=matricularMoavi(importacao,ctx.quadro,complementos);
+    if(dados.pessoas.some(p=>p.cargoPendente||p.horarioPendente)){mostrar('Informe o cargo e horário que faltam antes de gerar.');return;}
     if(!abertura.value||!fim.value||!fimDom.value){mostrar('Informe os horários de cobertura da loja.');return;}
     const local=++geracao;cancelWorker();opt.disabled=true;resultado.replaceChildren();mostrar('Gabriel está comparando a cobertura por cargo, horário e folgas…');
     const opcoes={abertura:abertura.value,fechamento:fim.value,fechamentoDomingo:fimDom.value,horariosDomingo:ctx.horariosDomingo,balancos:controles.filter(x=>x.x.value==='balanco').map(x=>x.data),feriados:controles.filter(x=>x.x.value==='feriado').map(x=>x.data)};
@@ -97,6 +117,7 @@ export function abrirMoavi(getContext){
   const cab=['Matrícula','Funcionário','Cargo','Data','Escala atual','Sugestão'];
   const rows=r.alteracoes.map(x=>[x.matricula,x.nome,x.cargo,br(x.data),fmt(x.antes),fmt(x.depois)]);
   tabela(resultado,cab,rows);
+  if(dados.ausentes.length){add(resultado,'h3','Afastados (AF): somente na FPRE815');tabela(resultado,['Funcionário','Cargo','Situação'],dados.ausentes.map(p=>[p.nome,p.cargo,'AF · fora da operação']));}
   add(resultado,'h3','Tabela proposta completa');
   tabela(resultado,['Funcionário','Cargo',...dados.datas.map(br)],r.pessoas.map(p=>[p.nome,p.cargo,...p.celulas.map(fmt)]));
   const a=add(resultado,'div');a.className='moavi-controls moavi-no-print';
