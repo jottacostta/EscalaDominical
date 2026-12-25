@@ -90,6 +90,54 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await dlg.getByText('Tabela proposta completa',{exact:true}).waitFor({timeout:30000});
   assert.ok(await dlg.getByRole('heading',{name:'Afastados (AF): somente na FPRE815'}).isVisible());
   assert.equal(await p.evaluate(()=>JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado])===window.antesMoavi),true);
+  // V437: carrega o PDF original no projeto do setor e edita a própria tabela, sem regenerar.
+  await dlg.getByRole('button',{name:/Limpar arquivos/}).click();
+  await input.setInputFiles([pdf('historico.pdf',pdfFixture([0,1,2,3,4,5,6,7,8]))]);
+  await dlg.getByRole('button',{name:/Ler PDFs/}).click();
+  await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).waitFor();
+  p.once('dialog',d=>d.accept());
+  await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).click();
+  await p.waitForFunction(()=>!!window.v437HistoricoMoavi?.());
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2027-01-01"]').count(),0);
+  const cell=p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]');
+  assert.equal(await cell.innerText(),'DSR');
+  await cell.click();
+  const edit=p.locator('.moavi-edit-dialog');await edit.locator('select').selectOption('TRABALHA');
+  await edit.locator('input').nth(0).fill('06:00');await edit.locator('input').nth(1).fill('14:20');
+  await edit.getByRole('button',{name:'Salvar alteração'}).click();
+  await p.waitForFunction(()=>estadoFinalMes.moavi.pessoas[0].celulas[1].manual===true);
+  assert.equal(await cell.innerText(),'06:00-14:20');
+  const snapshot=await p.evaluate(()=>window.v147MontarProjeto());
+  assert.equal(snapshot.resultado.estadoFinalMes.moavi.original[0].celulas[1].tipo,'FOLGA');
+  assert.equal(snapshot.resultado.estadoFinalMes.moavi.pessoas[0].celulas[1].tipo,'TRABALHA');
+  await p.evaluate(s=>window.escalaSyncAdapter.restaurar(s),snapshot);
+  assert.equal(await cell.innerText(),'06:00-14:20');
+  assert.equal(await p.locator('#tabelaEscala').getByText('AF',{exact:true}).count(),28);
+  assert.equal(await p.locator('#tabelaEscala').getByText('FÉRIAS',{exact:true}).count(),28);
+  // Native preview and the main table have the identical edited cell.
+  assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]').innerText(),'06:00-14:20');
+  await p.waitForFunction(()=>!!estadoFinalMes.moavi.auditoria);
+  // Optimize, retaining manual cells and locked balance.
+  await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
+  await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
+  assert.equal(await cell.innerText(),'06:00-14:20');
+  assert.deepEqual(await p.evaluate(()=>estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-24')),snapshot.resultado.estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-24'));
+  // Use the existing branch-authorized save; capture the project instead of contacting production.
+  await p.evaluate(()=>{
+    escalaSync.liberarSalvamentoFPRE=async()=>true;
+    escalaSync.filialFPRE=()=> '05';
+    escalaSync.salvarOnlineFPRE=async(item,atual)=>{window.envioMoaviTeste=item;return atual()?'confirmado':'nao-confirmado';};
+    window.v392ReciboCorresponde=()=>true;
+  });
+  p.once('dialog',d=>d.accept());
+  await p.locator('#btnHistorico').evaluate(el=>el.click());
+  await p.waitForFunction(()=>!!window.envioMoaviTeste);
+  const envio=await p.evaluate(()=>window.envioMoaviTeste);
+  assert.equal(envio.payload.config.filialFPRE,'05');
+  assert.equal(envio.payload.resultado.estadoFinalMes.moavi.pessoas[0].celulas[1].tipo,'TRABALHA');
+  assert.equal(envio.payload.resultado.estadoFinalMes.moavi.original[0].celulas[1].tipo,'FOLGA');
+  assert.equal(envio.mes,1);
+
   assert.deepEqual(erros,[]);
  }finally{await b.close();await new Promise(r=>server.close(r));}
 });

@@ -63,7 +63,7 @@ function horarioDom(p,i,ctx){
 function aTrabalho(p,i,ctx){return dia(ctx.datas[i])===0?horarioDom(p,i,ctx):p.habitual?{data:ctx.datas[i],tipo:'TRABALHA',...p.habitual,sugerido:true}:null;}
 function aFolga(p,i){return {data:p.celulas[i].data,tipo:'FOLGA'};}
 function podeMover(p,i,ctx){
- const c=p.celulas[i];return ativo(p)&&['FOLGA','TRABALHA'].includes(c.tipo)&&!ctx.travadas.has(c.data)&&!p.fixas.includes(dia(c.data))&&ctx.semanaCompleta.has(i)&&!(dia(c.data)===0&&p.domingoInapto);
+ const c=p.celulas[i];return ativo(p)&&!c.manual&&['FOLGA','TRABALHA'].includes(c.tipo)&&!ctx.travadas.has(c.data)&&!p.fixas.includes(dia(c.data))&&ctx.semanaCompleta.has(i)&&!(dia(c.data)===0&&p.domingoInapto);
 }
 function violacoes(p,ctx){
  let faltas=0,seguidos=0,pico=0,intervalos=0,fixas=0;
@@ -242,7 +242,7 @@ function trocasDomingo(pessoas,ctx,nota,avaliador){
  }
  return nota;
 }
-export function otimizarMoavi(dados,opcoes={}){
+export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  if(dados.problemas.length)throw Error('Confira as matrículas e dias divergentes antes de otimizar.');
  if(dados.pessoas.some(p=>p.cargoPendente||p.horarioPendente))throw Error('Complete o cargo e horário que não constam nos documentos.');
  const pessoas=structuredClone(dados.pessoas),original=structuredClone(dados.pessoas), datas=dados.datas;
@@ -251,7 +251,7 @@ export function otimizarMoavi(dados,opcoes={}){
  const avaliador=construirCusto(pessoas,ctx);
  const antes=avaliador.atual(),coberturaAntes=datas.map((_,i)=>cobertura(pessoas,i,ctx));
  let nota=antes;
- for(let rodada=0;rodada<3;rodada++){
+ for(let rodada=0;!somenteAuditar&&rodada<3;rodada++){
   const inicial=nota;
   nota=trocasDomingo(pessoas,ctx,nota,avaliador);
   for(const p of pessoas){
@@ -286,3 +286,5 @@ export function otimizarMoavi(dados,opcoes={}){
  if(sem.some(w=>w.length!==7)||dia(datas[0])===1)avisos.push('Confira o domingo anterior e a semana seguinte fora do PDF; esta proposta não inventa dias ausentes.');
  return {pessoas,alteracoes,coberturaAntes,coberturaDepois:depois,notaAntes:antes,notaDepois:nota,avisos,auditoria,melhorou:q(nota,antes)};
 }
+
+export function auditarMoavi(dados,opcoes={}){return otimizarMoavi(dados,opcoes,true);}
