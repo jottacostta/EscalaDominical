@@ -60,7 +60,10 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(await dlg.getByLabel('Proteção de 24/01').inputValue(),'balanco');
   await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).click();
   await dlg.getByText('Tabela proposta completa',{exact:true}).waitFor({timeout:30000});
-  assert.match(await dlg.locator('.moavi-msg').innerText(),/Proposta calculada/);
+  assert.match(await dlg.locator('.moavi-msg').innerText(),/Proposta calculada com pendências/);
+  assert.ok(await dlg.getByRole('columnheader',{name:'Intermediário proposta'}).isVisible());
+  assert.ok(await dlg.getByRole('heading',{name:'Pendências da auditoria'}).isVisible());
+  assert.ok((await dlg.locator('section').allInnerTexts().then(xs=>xs.some(x=>x.includes('Intermediário')))));
   const dias=await dlg.getByRole('heading',{name:'4. Alterações para replicar na Moavi'}).locator('xpath=following-sibling::div[1]').locator('tbody tr td:nth-child(4)').allTextContents();
   assert.ok(dias.length>0&&!dias.includes('20/01')&&!dias.includes('24/01'));
   assert.equal(await p.evaluate(()=>JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado])===window.antesMoavi),true);
@@ -79,4 +82,53 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).count(),0);
   assert.deepEqual(erros,[]);
  }finally{await b.close();await new Promise(r=>server.close(r));}
+});
+
+function fixtureAuditoria(quadros, inicio='2027-01-04', dias=28){
+ const datas=Array.from({length:dias},(_,i)=>new Date(Date.parse(inicio+'T12:00:00Z')+i*86400000).toISOString().slice(0,10));
+ return {datas,problemas:[],pessoas:quadros.map(([ini,fim,folgas],i)=>({
+  matricula:String(i+1),nome:'Fictício '+(i+1),cargo:'Repositor',habitual:{inicio:ini,fim},fixas:[],bloqueado:false,
+  celulas:datas.map((data,j)=>folgas(j)?{data,tipo:'FOLGA'}:{data,tipo:'TRABALHA',inicio:ini,fim})
+ }))};
+}
+test('V435: auditoria identifica abertura e intermediário ausentes mesmo sem candidato',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria([['14:00','22:20',j=>j%7===1||j%7===6],['14:00','22:20',j=>j%7===2||j%7===3]]);
+ const r=otimizarMoavi(dados);
+ assert.equal(r.auditoria.pronta,false);
+ assert.ok(r.auditoria.cobertura.some(x=>x.data==='2027-01-04'&&x.faltas.includes('Abertura')&&x.faltas.includes('Intermediário')));
+ assert.equal(r.coberturaDepois[0].intermediario,0);
+});
+test('V435: recupera segunda folga semanal sem retirar a cobertura dos três horários',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria(Array.from({length:6},(_,i)=>{
+  const h=[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']][Math.floor(i/2)];
+  return [...h,j=>i===0?j%7===1:((j%7===i%5)||(j%7===(i+2)%5))];
+ }));
+ const copia=JSON.stringify(dados);
+ const r=otimizarMoavi(dados);
+ assert.equal(JSON.stringify(dados),copia);
+ assert.equal(r.auditoria.folgas.length,0);
+ for(const p of r.pessoas)for(let w=0;w<4;w++)assert.equal(p.celulas.slice(w*7,w*7+7).filter(c=>c.tipo==='FOLGA').length,2);
+ assert.ok(r.coberturaDepois.every(d=>d.abertura>0&&d.intermediario>0&&d.fechamento>0));
+});
+test('V435: permanece pendência específica quando segunda folga deixaria posto descoberto',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria([['06:00','14:20',j=>j%7===1],['10:00','18:20',j=>j%7===2||j%7===6],['14:00','22:20',j=>j%7===3||j%7===5]]);
+ const r=otimizarMoavi(dados,{balancos:['2027-01-24'],feriados:['2027-01-20']});
+ assert.ok(r.auditoria.folgas.some(x=>x.matricula==='1'&&x.inicio==='2027-01-04'&&x.total===1));
+ assert.equal(r.auditoria.pronta,false);
+ assert.ok(r.alteracoes.every(x=>!['2027-01-20','2027-01-24'].includes(x.data)));
+});
+test('V435: divide duplas do mesmo cargo e horário, incluindo intermediário',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria(Array.from({length:6},(_,i)=>{
+  const h=[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']][Math.floor(i/2)];
+  return [...h,j=>j%7===1||(j%7===6&&Math.floor(j/7)%2===i%2)||(j%7===3&&Math.floor(j/7)%2!==i%2)];
+ }));
+ const r=otimizarMoavi(dados);
+ assert.ok(r.coberturaAntes.some(d=>d.abertura===0&&d.intermediario===0&&d.fechamento===0));
+ assert.ok(r.coberturaDepois.every(d=>d.abertura>=1&&d.intermediario>=1&&d.fechamento>=1));
+ assert.equal(r.auditoria.folgas.length,0);
+ assert.ok(r.coberturaDepois.every(d=>d.postos.length===0));
 });

@@ -72,24 +72,30 @@ function cobertura(pessoas,i,ctx){
  const normais=dia(ctx.datas[i])===0;
  const sumar=(xs,k)=>Object.fromEntries([...agrupar(xs,k)].map(([s,l])=>[s,l.length]));
  const cargos=sumar(trabalhando,p=>norm(p.cargo)), horarios=sumar(trabalhando,p=>minutos(p.celulas[i].inicio)+'|'+norm(p.cargo));
- const abertura=trabalhando.filter(p=>minutos(p.celulas[i].inicio)<=ctx.abertura).length;
+ const abertura=trabalhando.filter(p=>{const n=minutos(p.celulas[i].inicio);return n!=null&&n<=ctx.abertura;}).length;
+ // Intermediário é o horário real de entrada às 10h, não apenas o rótulo cadastrado.
+ const intermediario=trabalhando.filter(p=>minutos(p.celulas[i].inicio)===600).length;
  const fimDia=normais?ctx.fechamentoDomingo:ctx.fechamento;
  const fechamento=trabalhando.filter(p=>{let f=minutos(p.celulas[i].fim);return f!=null&&f>=fimDia;}).length;
- const orig=ctx.original.filter(p=>ativo(p)&&!['AF','FERIAS','INDEFINIDA'].includes(p.celulas[i].tipo));
- const todosA=orig.filter(p=>minutos(p.habitual?.inicio)<=ctx.abertura).length;
- const todosF=orig.filter(p=>minutos(p.habitual?.fim)>=fimDia).length;
- const falta=(todosA>0&&!abertura?1:0)+(todosF>0&&!fechamento?1:0);
  const lider=trabalhando.filter(p=>p.lider).length;
- let vazio=falta+(aptas.filter(p=>p.lider).length>=2&&!lider?1:0),faltaHora=0;
+ // V435: o posto ausente é uma pendência mesmo quando não há candidato disponível.
+ const faltas=[];
+ if(!abertura)faltas.push('Abertura');
+ if(!intermediario)faltas.push('Intermediário');
+ if(!fechamento)faltas.push('Fechamento');
+ if(!trabalhando.length)faltas.push('Equipe mínima');
+ if(aptas.filter(p=>p.lider).length>=2&&!lider)faltas.push('Liderança');
  for(const [cargo,g] of agrupar(aptas,p=>norm(p.cargo))){
-  if(g.length>=2&&!cargos[cargo])vazio++;
+  if(g.length>=2&&!cargos[cargo])faltas.push('Cargo: '+cargo);
  }
- // Pares ou equipes do mesmo posto e início: mantenha gente quando possível.
+ const vazio=faltas.length, postos=[];
+ // Pares ou equipes do mesmo cargo e início: não deixar todos de folga juntos.
  for(const [chave,g] of agrupar(aptas,p=>norm(p.cargo)+'|'+p.habitual?.inicio)){
-  if(g.length>=2&&!g.some(p=>trabalho(p.celulas[i])))faltaHora++;
+  if(g.length>=2&&!g.some(p=>trabalho(p.celulas[i])))postos.push(chave.replace('|',' · '));
  }
+ const faltaHora=postos.length;
  const folgas=aptas.filter(p=>descanso(p.celulas[i])).length;
- return {data:ctx.datas[i],total:trabalhando.length,abertura,fechamento,lider,cargos,horarios,folgas,vazio,faltaHora,normal:normais};
+ return {data:ctx.datas[i],total:trabalhando.length,abertura,intermediario,fechamento,lider,cargos,horarios,folgas,vazio,faltaHora,faltas,postos,normal:normais};
 }
 const ZERO=()=>[0,0,0,0,0,0,0,0,0];
 function custoPessoa(p,ctx){
@@ -147,6 +153,41 @@ function movimento(p,i,j,ctx){
  const orig=[p.celulas[i],p.celulas[j]];
  p.celulas[i]=tr;p.celulas[j]=aFolga(p,j);
  return ()=>{p.celulas[i]=orig[0];p.celulas[j]=orig[1];};
+}
+// V435: se o PDF trouxe menos de duas folgas, tenta completar a semana
+// sem trocar feriado/balanço, criar lacuna nova nem mudar a seleção de domingo.
+function completarFolgas(pessoas,ctx,nota,avaliador){
+ for(const p of pessoas)for(const w of ctx.semanas){
+  if(!ativo(p)||w.length!==7||w.some(i=>['AF','FERIAS','INDEFINIDA'].includes(p.celulas[i].tipo)))continue;
+  while(w.filter(i=>descanso(p.celulas[i])).length<2){
+   let melhor=null;
+   for(const i of w){
+    if(dia(ctx.datas[i])===0||!trabalho(p.celulas[i])||!podeMover(p,i,ctx))continue;
+    if((p.lider||p.cpd)&&i>0&&ctx.balancos.has(ctx.datas[i-1]))continue;
+    const antigo=p.celulas[i],antes=cobertura(pessoas,i,ctx);
+    p.celulas[i]=aFolga(p,i);
+    const depois=cobertura(pessoas,i,ctx);
+    const seguro=depois.faltas.every(x=>antes.faltas.includes(x))&&depois.postos.every(x=>antes.postos.includes(x));
+    const n=seguro?avaliador.avaliar([p],[i]):null;
+    if(n&&q(n,nota)&&(!melhor||q(n,melhor.n)))melhor={i,n,c:p.celulas[i]};
+    p.celulas[i]=antigo;
+   }
+   if(!melhor)break;
+   p.celulas[melhor.i]=melhor.c;nota=avaliador.guardar([p],[melhor.i]);
+  }
+ }
+ return nota;
+}
+function auditarProposta(pessoas,ctx,depois){
+ const cobertura=depois.flatMap(d=>d.faltas.length||d.postos.length?[{data:d.data,protegido:ctx.travadas.has(d.data),faltas:[...d.faltas,...d.postos.map(x=>'Cargo / horário: '+x)]}]:[]);
+ const folgas=[];
+ for(const p of pessoas)for(const w of ctx.semanas){
+  if(!ativo(p)||w.length!==7||w.some(i=>['AF','FERIAS','INDEFINIDA'].includes(p.celulas[i].tipo)))continue;
+  const total=w.filter(i=>descanso(p.celulas[i])).length;
+  if(total!==2)folgas.push({matricula:p.matricula,nome:p.nome,inicio:ctx.datas[w[0]],fim:ctx.datas[w.at(-1)],antes:w.filter(i=>descanso(ctx.originalMap.get(p.matricula).celulas[i])).length,total});
+ }
+ const irregular=pessoas.some(p=>{const v=violacoes(p,ctx);return v[0]||v[2]||v[3]||v[5];});
+ return {cobertura,folgas,pronta:!cobertura.length&&!folgas.length&&!irregular};
 }
 function trocasDomingo(pessoas,ctx,nota,avaliador){
  // Troca domingo trabalhado por folga entre duas pessoas da mesma função/horário,
@@ -209,6 +250,7 @@ export function otimizarMoavi(dados,opcoes={}){
     if(melhor){p.celulas[melhor.i]=melhor.a;p.celulas[melhor.j]=melhor.b;nota=avaliador.guardar([p],[melhor.i,melhor.j]);}
    }
   }
+  nota=completarFolgas(pessoas,ctx,nota,avaliador);
   if(!q(nota,inicial))break;
  }
  const alteracoes=[];
@@ -216,12 +258,14 @@ export function otimizarMoavi(dados,opcoes={}){
   const a=ctx.originalMap.get(p.matricula).celulas[i];if(!mesma(a,c))alteracoes.push({matricula:p.matricula,nome:p.nome,cargo:p.cargo,data:c.data,antes:a,depois:c});
  }
  const depois=datas.map((_,i)=>cobertura(pessoas,i,ctx));
+ const auditoria=auditarProposta(pessoas,ctx,depois);
  const avisos=[];
  if(nota[0]>0)avisos.push('Ainda há semanas, folgas fixas ou jornadas consecutivas para conferir.');
  if(pessoas.some(p=>violacoes(p,ctx)[4]===6))avisos.push('Há seis dias consecutivos na virada de semanas; confira a jornada.');
  if(nota[1]>0)avisos.push('Ainda há intervalos entre horários para conferir com o RH.');
- if(nota[2]>0||nota[3]>0)avisos.push('Ainda há postos sem cobertura suficiente. Revise antes de replicar.');
+ if(auditoria.cobertura.length)avisos.push('Há datas sem cobertura de turno, cargo ou horário. Veja a lista abaixo.');
+ if(auditoria.folgas.length)avisos.push('Há semanas com quantidade de folgas diferente de duas. Veja os funcionários abaixo.');
  if(nota[4]>0||nota[5]>0)avisos.push('O rodízio 1×1 tem exceções por quadro, cobertura ou dias travados; confira.');
  if(sem.some(w=>w.length!==7)||dia(datas[0])===1)avisos.push('Confira o domingo anterior e a semana seguinte fora do PDF; esta proposta não inventa dias ausentes.');
- return {pessoas,alteracoes,coberturaAntes,coberturaDepois:depois,notaAntes:antes,notaDepois:nota,avisos,melhorou:q(nota,antes)};
+ return {pessoas,alteracoes,coberturaAntes,coberturaDepois:depois,notaAntes:antes,notaDepois:nota,avisos,auditoria,melhorou:q(nota,antes)};
 }

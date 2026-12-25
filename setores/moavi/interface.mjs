@@ -73,7 +73,7 @@ export function abrirMoavi(getContext){
     const local=++geracao;cancelWorker();opt.disabled=true;resultado.replaceChildren();mostrar('Gabriel está comparando a cobertura por cargo, horário e folgas…');
     const opcoes={abertura:abertura.value,fechamento:fim.value,fechamentoDomingo:fimDom.value,horariosDomingo:ctx.horariosDomingo,balancos:controles.filter(x=>x.x.value==='balanco').map(x=>x.data),feriados:controles.filter(x=>x.x.value==='feriado').map(x=>x.data)};
     delete opcoes.quadro;
-    function concluir(out){if(local!==geracao)return;opt.disabled=false;if(!out.ok){mostrar(out.erro);return;}const r=out.resultado;mostrar(r.melhorou?'Proposta calculada: '+r.alteracoes.length+' células sugeridas. Confira antes de replicar.':'A escala importada não apresentou melhora com as regras atuais.');renderResultado(r);}
+    function concluir(out){if(local!==geracao)return;opt.disabled=false;if(!out.ok){mostrar(out.erro);return;}const r=out.resultado;mostrar(!r.auditoria.pronta?'Proposta calculada com pendências: '+r.alteracoes.length+' alterações. Confira os postos e folgas abaixo antes de replicar.':r.melhorou?'Proposta calculada: '+r.alteracoes.length+' células sugeridas. Confira antes de replicar.':'A escala importada não apresentou melhora com as regras atuais.');renderResultado(r);}
     try{ativo=new Worker(new URL('./worker.mjs',import.meta.url),{type:'module'});ativo.onmessage=ev=>{cancelWorker();concluir(ev.data);};ativo.onerror=()=>{cancelWorker();concluir({ok:false,erro:'Não foi possível calcular a proposta. Tente novamente.'});};ativo.postMessage({dados,opcoes});}catch(err){concluir({ok:false,erro:'Não foi possível iniciar o otimizador local.'});}
    };
   }catch(err){if(token===geracao)mostrar(err.message||'Não foi possível ler o PDF.');}finally{if(token===geracao)ler.disabled=false;}
@@ -81,7 +81,12 @@ export function abrirMoavi(getContext){
  function renderResultado(r){
   resultado.replaceChildren();add(resultado,'h3','3. Cobertura: antes e depois');
   if(r.avisos.length){const al=add(resultado,'div');al.className='moavi-warn';add(al,'strong','⚠️ Confira antes de replicar');const ul=add(al,'ul');for(const a of r.avisos)add(ul,'li',a);}
-  tabela(resultado,['Dia','Equipe antes','Equipe proposta','Abertura antes','Abertura proposta','Fechamento antes','Fechamento proposta','Folgas antes','Folgas propostas'],r.coberturaDepois.map((d,i)=>{const a=r.coberturaAntes[i];return [br(d.data),a.total,d.total,a.abertura,d.abertura,a.fechamento,d.fechamento,a.folgas,d.folgas];}));
+  if(r.auditoria.cobertura.length||r.auditoria.folgas.length){
+   const pend=add(resultado,'section');add(pend,'h3','Pendências da auditoria');
+   if(r.auditoria.cobertura.length)tabela(pend,['Dia','Cobertura a completar','Situação'],r.auditoria.cobertura.map(x=>[br(x.data),x.faltas.join('; '),x.protegido?'Dia protegido: confira a operação':'Revise a cobertura']));
+   if(r.auditoria.folgas.length)tabela(pend,['Funcionário','Semana','Folgas antes','Folgas propostas','Meta'],r.auditoria.folgas.map(x=>[x.nome,br(x.inicio)+' a '+br(x.fim),x.antes,x.total,2]));
+  }
+  tabela(resultado,['Dia','Equipe antes','Equipe proposta','Abertura antes','Abertura proposta','Intermediário antes','Intermediário proposta','Fechamento antes','Fechamento proposta','Folgas antes','Folgas propostas'],r.coberturaDepois.map((d,i)=>{const a=r.coberturaAntes[i];return [br(d.data),a.total,d.total,a.abertura,d.abertura,a.intermediario,d.intermediario,a.fechamento,d.fechamento,a.folgas,d.folgas];}));
   const det=add(resultado,'details');add(det,'summary','Conferir cobertura de cada cargo e horário');
   for(const [i,d] of r.coberturaDepois.entries()){
    const a=r.coberturaAntes[i],bloco=add(det,'details');add(bloco,'summary',br(d.data)+' — '+d.total+' trabalhando');
