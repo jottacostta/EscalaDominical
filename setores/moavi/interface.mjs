@@ -30,7 +30,7 @@ export function abrirMoavi(getContext,abrirHistorico){
  `);
  d.append(css);
  const head=add(d,'h2','📄 Melhorar escala Moavi');
- add(d,'p','Importe todos os PDFs do setor: a Moavi define a equipe atual. A FPRE815 complementa o cadastro. Abra a escala original na Tabela mensal do Gabriel para editar e guardar no histórico. Nada é enviado à nuvem sem sua confirmação.');
+ add(d,'p','Importe os PDFs do setor, inclusive o mês anterior se terminar no primeiro domingo do novo mês. A Moavi define a equipe atual. A FPRE815 complementa o cadastro. Abra a escala original na Tabela mensal do Gabriel para editar e guardar no histórico. Nada é enviado à nuvem sem sua confirmação.');
  const controls=add(d,'div');controls.className='moavi-controls moavi-no-print';
  const input=add(controls,'input');input.type='file';input.accept='application/pdf,.pdf';input.multiple=true;input.setAttribute('aria-label','Selecionar PDFs da Moavi');
  const ler=add(controls,'button','📥 Ler PDFs');ler.dataset.primary='1';
@@ -58,6 +58,8 @@ export function abrirMoavi(getContext,abrirHistorico){
    dados=matricularMoavi(importacao,ctx.quadro);
    const protegidos=dados.pessoas.filter(p=>p.bloqueado).length;mostrar(dados.pessoas.length+' matrículas · '+br(dados.inicio)+' a '+br(dados.fim)+' · filial '+dados.filial+' · '+protegidos+(protegidos===1?' pessoa protegida':' pessoas protegidas')+' (férias/AF).');
    add(pre,'h3','1. Conferir a equipe');
+   if(dados.datasContexto?.length)add(pre,'p','Mês aberto: '+dados.inicio.slice(0,7)+'. Os dias anteriores ('+br(dados.datasContexto[0])+' a '+br(dados.datasContexto.at(-1))+') são usados só para conferir folgas e domingos.');
+   if(dados.pessoas.some(p=>p.celulas.some(c=>c.tipo==='INDEFINIDA'))){const w=add(pre,'p','Algumas pessoas não aparecem em todos os PDFs. Os dias sem leitura ficam em branco, sem inventar horários ou folgas.');w.className='moavi-warn';}
    if(dados.problemas.length){const w=add(pre,'p','Confira os registros abaixo. Corrija a equipe ou importe os PDFs certos antes de otimizar.');w.className='moavi-warn';tabela(pre,['Matrícula','Data','Motivo'],dados.problemas.map(x=>[x.matricula||'—',x.data?br(x.data):'—',x.motivo]));return;}
    if(dados.divergencias.length){
     const aviso=add(pre,'p','O PDF prevalece. Quem aparece apenas na FPRE815 fica AF nesta proposta. Confira se importou todas as páginas do setor.');aviso.className='moavi-warn';

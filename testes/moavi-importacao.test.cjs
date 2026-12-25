@@ -4,23 +4,27 @@ const {chromium}=require('playwright');
 const raiz=path.resolve(__dirname,'..');
 // PDF mínimo e inteiramente fictício, com a geometria de cabeçalho, matrícula,
 // entrada/saída e F colorido do relatório Moavi (sem guardar exemplo real).
-function pdfFixture(ids,filial='0005',duplicarConflito=false){
+function pdfFixture(ids,filial='0005',duplicarConflito=false,inicio='2027-01-04',fim='2027-01-31',intervalos=false){
+ const datas=Array.from({length:(Date.parse(fim)-Date.parse(inicio))/86400000+1},(_,i)=>new Date(Date.parse(inicio)+i*86400000).toISOString().slice(0,10));
+ const passo=Math.min(17.5,480/(datas.length-1)),br=d=>d.split('-').reverse().join('/');
  const ops=[];
  const text=(x,y,t,size=5,color='0 0 0')=>ops.push(color+' rg BT /F1 '+size+' Tf '+x+' '+(841-y)+' Td ('+String(t).replace(/[()\\]/g,'\\$&')+') Tj ET');
- text(20,25,'Escala de Trabalho');text(100,25,'Empresa: '+filial+' | FILIAL TESTE');text(245,25,'Periodo: 04/01/2027 - 31/01/2027');text(40,58,'Nome');
- for(let k=0;k<28;k++)text(98+k*17.5,58,String(k+4));
+ text(20,25,'Escala de Trabalho');text(100,25,'Empresa: '+filial+' | FILIAL TESTE');text(245,25,'Periodo: '+br(inicio)+' - '+br(fim));text(40,58,'Nome');
+ for(let k=0;k<datas.length;k++)text(98+k*passo,58,String(+datas[k].slice(8)));
  text(15,80,'Mercearia');
  for(const [j,i] of ids.entries()){
   const y=96+j*18;text(15,y,String(1000+i)+' | PESSOA FICTICIA '+i);text(15,y+7,'Ass:');
-  for(let k=0;k<28;k++){
-   const w=Math.floor(k/7),dow=k%7,x=98+k*17.5,ferias=i===8;
+  for(let k=0;k<datas.length;k++){
+   const w=Math.floor(k/7),dow=(new Date(datas[k]+'T12:00:00Z').getUTCDay()+6)%7,x=98+k*passo,ferias=i===8;
    const trabalhaDom=(Math.floor(i/2)+w)%2===0;
    const folga=ferias||(dow===6&&!trabalhaDom)||dow===1||(dow===2&&trabalhaDom);
    if(folga&&!(duplicarConflito&&i===4&&k===1)){
-    ops.push((ferias?'0.9804 0.4902 0.2039':'0.0431 0.6157 0.9686')+' rg '+(x-7)+' '+(841-y-9)+' 17 17 re f');
+    ops.push((ferias?'0.9804 0.4902 0.2039':'0.0431 0.6157 0.9686')+' rg '+(x-passo*.4)+' '+(841-y-9)+' '+(passo*.96)+' 17 re f');
     text(x,y+4,'F',5,'1 1 1');
    }else{
-    const a=Math.floor(i/2)%2===0;text(x-4,y,a?'06:00':'14:00',4);text(x-4,y+7,a?'14:20':'22:20',4);
+    const a=Math.floor(i/2)%2===0;
+    if(intervalos){text(x-15,y,a?'06:00 - 11:50':'14:00 - 17:50',4);text(x-15,y+7,a?'12:50 - 14:20':'18:50 - 22:20',4);}
+    else{text(x-4,y,a?'06:00':'14:00',Math.min(4,passo*.23));text(x-4,y+7,a?'14:20':'22:20',Math.min(4,passo*.23));}
    }
   }
  }
@@ -99,6 +103,41 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).click();
   await p.waitForFunction(()=>!!window.v437HistoricoMoavi?.());
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2027-01-01"]').count(),0);
+  // V438: os passos nativos Domingos, Feriados e Férias usam a mesma marcação.
+  await p.evaluate(()=>window.v45GotoStep(3,false));
+  const domingo=p.locator('#selecaoDomingosManual [data-moavi-card="2027-01-10"]');
+  await domingo.locator('summary').click();
+  const pessoaDom=domingo.locator('button[data-moavi-mat="1000"]');
+  assert.match(await pessoaDom.innerText(),/Trabalha/);
+  await pessoaDom.click();let cardEdit=p.locator('.moavi-edit-dialog');
+  await cardEdit.locator('select').selectOption('FOLGA');
+  await cardEdit.getByRole('button',{name:'Salvar alteração'}).click();
+  await p.waitForFunction(()=>estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-10').tipo==='FOLGA');
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-10"]').innerText(),'FOLGA DOM');
+  await domingo.locator('summary').click();await domingo.locator('button[data-moavi-mat="1000"]').click();
+  await p.locator('.moavi-edit-dialog').getByRole('button',{name:'Restaurar dia do PDF'}).click();
+  await p.evaluate(()=>window.v45GotoStep(4,false));
+  const feriado=p.locator('#feriadosArea [data-moavi-card="2027-01-20"]');
+  await feriado.locator('summary').click();
+  const pessoaFer=feriado.locator('button[data-moavi-mat="1000"]');assert.match(await pessoaFer.innerText(),/DSR/);
+  // Uma saudação atrasada não pode encobrir os controles da escala importada.
+  await p.evaluate(()=>{if(!document.getElementById('v270Balao')){const el=document.createElement('div');el.id='v270Balao';el.textContent='Olá, Gabriel';document.body.appendChild(el);}});
+  assert.equal(await p.locator('#v270Balao').isVisible(),false);
+  await pessoaFer.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+  await pessoaFer.click();cardEdit=p.locator('.moavi-edit-dialog');
+  await cardEdit.locator('select').selectOption('FERIADO');
+  await cardEdit.getByRole('button',{name:'Salvar alteração'}).click();
+  await p.waitForFunction(()=>estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-20').tipo==='FERIADO');
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-20"]').innerText(),'FOLGA FER.');
+  await feriado.locator('summary').click();
+  await feriado.locator('button[data-moavi-mat="1000"]').evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+  await feriado.locator('button[data-moavi-mat="1000"]').click();
+  await p.locator('.moavi-edit-dialog').getByRole('button',{name:'Restaurar dia do PDF'}).click();
+  await p.evaluate(()=>window.v45GotoStep(6,false));
+  assert.match(await p.locator('#v347Lista [data-moavi-ferias="1008"]').innerText(),/04\/01 a 31\/01.*FÉRIAS/);
+  assert.equal(await p.evaluate(()=>window.estaDeFeriasNaData(equipe.findIndex(f=>String(f.matricula)==='1008'),new Date(2027,0,10))),true);
+  await p.evaluate(()=>window.v45GotoStep(5,false));
+
   const cell=p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]');
   assert.equal(await cell.innerText(),'DSR');
   await cell.click();
@@ -112,6 +151,9 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(snapshot.resultado.estadoFinalMes.moavi.pessoas[0].celulas[1].tipo,'TRABALHA');
   await p.evaluate(s=>window.escalaSyncAdapter.restaurar(s),snapshot);
   assert.equal(await cell.innerText(),'06:00-14:20');
+  assert.equal(await p.locator('#v347Lista [data-moavi-ferias="1008"]').count(),1);
+  assert.equal(await p.locator('#selecaoDomingosManual [data-moavi-card="2027-01-10"]').count(),1);
+  assert.equal(await p.locator('#feriadosArea [data-moavi-card="2027-01-20"]').count(),1);
   assert.equal(await p.locator('#tabelaEscala').getByText('AF',{exact:true}).count(),28);
   assert.equal(await p.locator('#tabelaEscala').getByText('FÉRIAS',{exact:true}).count(),28);
   // Native preview and the main table have the identical edited cell.
@@ -138,6 +180,28 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(envio.payload.resultado.estadoFinalMes.moavi.original[0].celulas[1].tipo,'FOLGA');
   assert.equal(envio.mes,1);
 
+  // V438: Moavi de dezembro termina no primeiro domingo de janeiro.
+  await p.locator('#btnMenu').evaluate(el=>el.click());await p.locator('#menuOtimizarMoavi').click();
+  await input.setInputFiles([pdf('janeiro.pdf',pdfFixture([0,1,2,3,4,5,6,7,8])),pdf('dezembro.pdf',pdfFixture([0,1,2,3,4,5,6,7,8],'0005',false,'2026-12-28','2027-01-03',true))]);
+  await dlg.getByRole('button',{name:/Ler PDFs/}).click();
+  await dlg.getByText(/9 matrículas · 01\/01 a 31\/01/).waitFor({timeout:30000});
+  await dlg.getByText(/dias anteriores .*são usados só para conferir/).waitFor();
+  p.once('dialog',d=>d.accept());await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).click();
+  await p.waitForFunction(()=>window.v437HistoricoMoavi?.()?.datas.length===31);
+  let h=await p.evaluate(()=>estadoFinalMes.moavi);
+  assert.equal(h.mes,'2027-01');assert.equal(h.datas[0],'2027-01-01');assert.equal(h.datas[2],'2027-01-03');
+  assert.equal(h.datasContexto.at(-1),'2026-12-31');assert.equal(h.datasContexto.length,4);
+  const jornada=h.original.flatMap(p=>p.celulas).find(c=>c.data==='2027-01-03'&&c.tipo==='TRABALHA');assert.equal(jornada.intervalos.length,2);assert.equal(jornada.fim,jornada.intervalos[1].fim);
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2027-01-03"]').count(),8);
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2026-12-31"]').count(),0);
+  const antesHistorico=JSON.stringify(h.pessoas.map(x=>x.contextoAnterior));
+  await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
+  await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
+  h=await p.evaluate(()=>estadoFinalMes.moavi);
+  assert.equal(JSON.stringify(h.pessoas.map(x=>x.contextoAnterior)),antesHistorico);
+  assert.equal(h.pessoas[0].celulas.length,31);
+  assert.equal(h.auditoria.cobertura.some(d=>d.data.startsWith('2026-')),false);
+  assert.equal(await p.evaluate(()=>window.v147MontarProjeto().resultado.estadoFinalMes.moavi.datasContexto.at(-1)),'2026-12-31');
   assert.deepEqual(erros,[]);
  }finally{await b.close();await new Promise(r=>server.close(r));}
 });
@@ -210,4 +274,39 @@ test('V436: PDF define o quadro, inclusive exclusões e novas matrículas',async
  assert.equal(completo.pessoas[1].cargo,'Repositor');
  assert.equal(completo.pessoas[1].cargoPendente,false);
  assert.equal(JSON.stringify([imp,quadro]),original);
+});
+
+
+test('V438: concilia duas competências, sem duplicar matrículas e preserva o último domingo',async()=>{
+ const {combinarMoavi,datasPeriodo}=await import('../setores/moavi/leitor.mjs');
+ const fazer=(inicio,fim,ids)=>{const datas=datasPeriodo(inicio,fim);return {filial:'5',inicio,fim,datas,problemas:[],pessoas:ids.map(matricula=>({matricula,nome:'Pessoa '+matricula,grupo:'Mercearia',celulas:datas.map(data=>({data,tipo: data==='2027-01-03'?'FOLGA':'TRABALHA',inicio:'06:00',fim:'14:20'}))}))};};
+ const anterior=fazer('2026-11-30','2027-01-03',['1','2']);
+ const atual=fazer('2027-01-04','2027-01-31',['1','3']);
+ const antes=JSON.stringify([anterior,atual]);
+ const r=combinarMoavi([atual,anterior,atual]);
+ assert.equal(r.inicio,'2027-01-01');assert.equal(r.fim,'2027-01-31');assert.equal(r.datas.length,31);
+ assert.equal(r.datasContexto.length,14);assert.equal(r.datasContexto.at(-1),'2026-12-31');
+ assert.equal(r.pessoas.length,3);assert.equal(r.pessoas.find(p=>p.matricula==='1').celulas[2].tipo,'FOLGA');
+ assert.equal(r.pessoas.find(p=>p.matricula==='3').celulas[2].tipo,'INDEFINIDA');
+ assert.equal(r.pessoas.find(p=>p.matricula==='2').celulas[3].tipo,'INDEFINIDA');
+ assert.equal(JSON.stringify([anterior,atual]),antes);assert.equal(r.problemas.length,0);
+ const conflito=fazer('2027-01-03','2027-01-31',['1']);conflito.pessoas[0].celulas[0].tipo='TRABALHA';
+ assert.ok(combinarMoavi([anterior,conflito]).problemas.some(x=>x.data==='2027-01-03'));
+ assert.throws(()=>combinarMoavi([anterior,{...atual,filial:'6'}]),/mesma filial/);
+ assert.throws(()=>combinarMoavi([anterior,fazer('2027-01-05','2027-01-31',['1'])]),/Faltam datas/);
+});
+
+test('V438: conta os domingos anteriores e as folgas da semana que atravessa janeiro',async()=>{
+ const {combinarMoavi,datasPeriodo}=await import('../setores/moavi/leitor.mjs');
+ const {matricularMoavi,auditarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const {criarHistorico,dadosHistorico}=await import('../setores/moavi/historico.mjs');
+ const make=(inicio,fim)=>{const datas=datasPeriodo(inicio,fim);return {filial:'5',inicio,fim,datas,problemas:[],pessoas:[{matricula:'1',nome:'Fictício',grupo:'Mercearia',celulas:datas.map(data=>['2026-12-28','2026-12-29','2027-01-02'].includes(data)?{data,tipo:'FOLGA'}:{data,tipo:'TRABALHA',inicio:'06:00',fim:'14:20'})}]};};
+ const r=matricularMoavi(combinarMoavi([make('2026-12-07','2027-01-03'),make('2027-01-04','2027-01-31')]),[{matricula:'1',nome:'Fictício',cargo:'Repositor',horario:'06:00-14:20'}]);
+ const h=criarHistorico(r,{balancos:[],feriados:[]},'Mercearia');
+ const audit=auditarMoavi(dadosHistorico(h),h.opcoes);
+ assert.ok(audit.auditoria.folgas.some(x=>x.inicio==='2026-12-28'&&x.fim==='2027-01-03'&&x.total===3));
+ assert.ok(audit.notaAntes[0]>=10,'terceiro domingo consecutivo entra na auditoria');
+ assert.equal(audit.coberturaDepois.length,31);
+ assert.equal(audit.pessoas[0].celulas.length,31);
+ assert.equal(audit.pessoas[0].contextoAnterior.at(-1).data,'2026-12-31');
 });
