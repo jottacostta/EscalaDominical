@@ -103,6 +103,35 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).click();
   await p.waitForFunction(()=>!!window.v437HistoricoMoavi?.());
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2027-01-01"]').count(),0);
+  // V438: os passos nativos Domingos, Feriados e Férias usam a mesma marcação.
+  await p.evaluate(()=>window.v45GotoStep(3,false));
+  const domingo=p.locator('#selecaoDomingosManual [data-moavi-card="2027-01-10"]');
+  await domingo.locator('summary').click();
+  const pessoaDom=domingo.locator('button[data-moavi-mat="1000"]');
+  assert.match(await pessoaDom.innerText(),/Trabalha/);
+  await pessoaDom.click();let cardEdit=p.locator('.moavi-edit-dialog');
+  await cardEdit.locator('select').selectOption('FOLGA');
+  await cardEdit.getByRole('button',{name:'Salvar alteração'}).click();
+  await p.waitForFunction(()=>estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-10').tipo==='FOLGA');
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-10"]').innerText(),'FOLGA DOM');
+  await domingo.locator('summary').click();await domingo.locator('button[data-moavi-mat="1000"]').click();
+  await p.locator('.moavi-edit-dialog').getByRole('button',{name:'Restaurar dia do PDF'}).click();
+  await p.evaluate(()=>window.v45GotoStep(4,false));
+  const feriado=p.locator('#feriadosArea [data-moavi-card="2027-01-20"]');
+  await feriado.locator('summary').click();
+  const pessoaFer=feriado.locator('button[data-moavi-mat="1000"]');assert.match(await pessoaFer.innerText(),/DSR/);
+  await pessoaFer.click();cardEdit=p.locator('.moavi-edit-dialog');
+  await cardEdit.locator('select').selectOption('FERIADO');
+  await cardEdit.getByRole('button',{name:'Salvar alteração'}).click();
+  await p.waitForFunction(()=>estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-20').tipo==='FERIADO');
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-20"]').innerText(),'FOLGA FER.');
+  await feriado.locator('summary').click();await feriado.locator('button[data-moavi-mat="1000"]').click();
+  await p.locator('.moavi-edit-dialog').getByRole('button',{name:'Restaurar dia do PDF'}).click();
+  await p.evaluate(()=>window.v45GotoStep(6,false));
+  assert.match(await p.locator('#v347Lista [data-moavi-ferias="1008"]').innerText(),/04\/01 a 31\/01.*FÉRIAS/);
+  assert.equal(await p.evaluate(()=>window.estaDeFeriasNaData(equipe.findIndex(f=>String(f.matricula)==='1008'),new Date(2027,0,10))),true);
+  await p.evaluate(()=>window.v45GotoStep(5,false));
+
   const cell=p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]');
   assert.equal(await cell.innerText(),'DSR');
   await cell.click();
@@ -116,6 +145,9 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(snapshot.resultado.estadoFinalMes.moavi.pessoas[0].celulas[1].tipo,'TRABALHA');
   await p.evaluate(s=>window.escalaSyncAdapter.restaurar(s),snapshot);
   assert.equal(await cell.innerText(),'06:00-14:20');
+  assert.equal(await p.locator('#v347Lista [data-moavi-ferias="1008"]').count(),1);
+  assert.equal(await p.locator('#selecaoDomingosManual [data-moavi-card="2027-01-10"]').count(),1);
+  assert.equal(await p.locator('#feriadosArea [data-moavi-card="2027-01-20"]').count(),1);
   assert.equal(await p.locator('#tabelaEscala').getByText('AF',{exact:true}).count(),28);
   assert.equal(await p.locator('#tabelaEscala').getByText('FÉRIAS',{exact:true}).count(),28);
   // Native preview and the main table have the identical edited cell.

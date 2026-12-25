@@ -15,7 +15,7 @@ export function editarCelula(h,mat,data,tipo,horas={}){
  if(!p||i<0)throw Error('Dia não importado.');
  const antiga=p.celulas[i];
  if(['AF','FERIAS','INDEFINIDA'].includes(antiga.tipo)||h.opcoes.balancos.includes(data))throw Error('Férias, afastamentos e balanços são protegidos.');
- if(!['TRABALHA','FOLGA','FERIADO'].includes(tipo)||tipo==='FERIADO'&&!h.opcoes.feriados.includes(data))throw Error('Escolha uma situação válida.');
+ if(!['TRABALHA','FOLGA','FERIADO'].includes(tipo)||tipo==='FERIADO'&&!h.opcoes.feriados.includes(data)&&antiga.tipo!=='FERIADO')throw Error('Escolha uma situação válida.');
  if(tipo==='TRABALHA'){
   const re=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
   if(!re.test(horas.inicio)||!re.test(horas.fim)||horas.inicio===horas.fim)throw Error('Informe os horários de entrada e saída.');
