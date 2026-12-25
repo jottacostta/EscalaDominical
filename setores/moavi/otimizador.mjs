@@ -18,20 +18,36 @@ function normalHora(a,b){
  if(a==null||b==null)return null;
  return {inicio:pad(a.split(':')[0])+':'+a.split(':')[1],fim:pad(b.split(':')[0])+':'+b.split(':')[1]};
 }
-export function matricularMoavi(importacao,quadro){
+// V436: o PDF é a fonte do quadro, nome, presença e horários praticados.
+// A FPRE815 complementa cargo e escolhas explícitas, nunca acrescenta pessoas à escala.
+function horarioDoPDF(p){
+ const uteis=p.celulas.filter(c=>trabalho(c)&&dia(c.data)!==0),frequencias=new Map();
+ for(const c of uteis){const k=c.inicio+'|'+c.fim;frequencias.set(k,(frequencias.get(k)||0)+1);}
+ const ordem=[...frequencias.entries()].sort((a,b)=>b[1]-a[1]);
+ return ordem.length?normalHora(...ordem[0][0].split('|')):null;
+}
+export function matricularMoavi(importacao,quadro,complementos={}){
  const m=new Map(),conflitos=[];
  for(const f of quadro||[]){const k=mat(f.matricula);if(!k)continue;if(m.has(k))conflitos.push(k);else m.set(k,f);}
- const problemas=[...importacao.problemas],recebidas=new Set(importacao.pessoas.map(p=>mat(p.matricula)));
- for(const f of quadro||[]){const k=mat(f.matricula);if(k&&!recebidas.has(k)&&norm(f.situacao||'A')==='A')problemas.push({matricula:k,motivo:'Funcionário ativo do setor ausente dos PDFs. Importe as páginas restantes ou confira a equipe.'});}
+ const problemas=[...importacao.problemas],divergencias=[],ausentes=[],recebidas=new Set(importacao.pessoas.map(p=>mat(p.matricula)));
+ for(const [k,f] of m)if(!recebidas.has(k)){
+  ausentes.push({matricula:k,nome:f.nome,cargo:f.cargo,situacao:'AF'});
+  divergencias.push({matricula:k,motivo:'Somente na FPRE815: AF nesta proposta, fora da cobertura.'});
+ }
  const pessoas=importacao.pessoas.map(p=>{
-  const f=m.get(p.matricula),sit=norm(f?.situacao||'A'),h=hora(f?.horario),habitual=h.length>=2?normalHora(h[0],h[1]):null;
-  const bloqueado=p.celulas.every(c=>['FERIAS','AF'].includes(c.tipo))||sit==='AF'||sit==='EP';
-  if(!f||conflitos.includes(p.matricula)||!f.cargo||!habitual)problemas.push({matricula:p.matricula,motivo:'Matrícula, cargo ou horário habitual não conferido na equipe.'});
-  if(f?.domingoInapto&&p.celulas.some(c=>dia(c.data)===0&&trabalho(c)))problemas.push({matricula:p.matricula,motivo:'PDF tem domingo trabalhado para pessoa não apta no cadastro. Confira antes de otimizar.'});
-  if((sit==='AF'||sit==='EP')&&p.celulas.some(trabalho))problemas.push({matricula:p.matricula,motivo:'PDF indica trabalho para matrícula afastada ou emprestada na origem.'});
-  return {...structuredClone(p),nome:f?.nome||p.nome,cargo:f?.cargo||'',habitual,turno:norm(f?.turno||''),fixas:[...fixadas(f)],domingoInapto:!!f?.domingoInapto,bloqueado,lider:isLider(f?.cargo),cpd:isCPD(f?.cargo)};
+  const k=mat(p.matricula),f=conflitos.includes(k)?null:m.get(k),manual=Object.hasOwn(complementos,k)?complementos[k]:{},sit=norm(f?.situacao||'A'),h=hora(f?.horario);
+  const cadastro=h.length>=2?normalHora(h[0],h[1]):null,pdf=horarioDoPDF(p);
+  const habitual=pdf||cadastro||(minutos(manual.inicio)!=null&&minutos(manual.fim)!=null?normalHora(manual.inicio,manual.fim):null);
+  const bloqueado=p.celulas.every(c=>['FERIAS','AF'].includes(c.tipo));
+  const cargo=String(manual.cargo||f?.cargo||'').trim(),cargoPendente=!bloqueado&&!cargo,horarioPendente=!bloqueado&&!habitual;
+  if(!f)divergencias.push({matricula:k,motivo:'Matrícula do PDF sem cadastro único na FPRE815. Mantida na equipe da Moavi.'});
+  if(f&&norm(f.nome)!==norm(p.nome))divergencias.push({matricula:k,motivo:'Nome diferente: prevalece o PDF.'});
+  if(pdf&&cadastro&&!mesma(pdf,cadastro))divergencias.push({matricula:k,motivo:'Horário diferente: prevalece o PDF.'});
+  if((sit==='AF'||sit==='EP')&&p.celulas.some(trabalho))divergencias.push({matricula:k,motivo:'Situação antiga da FPRE815: prevalece a presença do PDF.'});
+  if(f?.domingoInapto&&p.celulas.some(c=>dia(c.data)===0&&trabalho(c)))problemas.push({matricula:k,motivo:'O PDF tem domingo trabalhado apesar de uma restrição dominical explícita. Confira antes de otimizar.'});
+  return {...structuredClone(p),matricula:k,nome:p.nome,cargo,habitual,turno:'',fixas:[...fixadas(f)],domingoInapto:!!f?.domingoInapto,bloqueado,lider:isLider(cargo),cpd:isCPD(cargo),cargoPendente,horarioPendente};
  });
- return {...importacao,pessoas,problemas};
+ return {...importacao,pessoas,problemas,divergencias,ausentes};
 }
 function semanas(datas){
  const arr=[];let w=[];
@@ -228,6 +244,7 @@ function trocasDomingo(pessoas,ctx,nota,avaliador){
 }
 export function otimizarMoavi(dados,opcoes={}){
  if(dados.problemas.length)throw Error('Confira as matrículas e dias divergentes antes de otimizar.');
+ if(dados.pessoas.some(p=>p.cargoPendente||p.horarioPendente))throw Error('Complete o cargo e horário que não constam nos documentos.');
  const pessoas=structuredClone(dados.pessoas),original=structuredClone(dados.pessoas), datas=dados.datas;
  const bs=new Set(opcoes.balancos||[]),hs=new Set(opcoes.feriados||[]);
  const sem=semanas(datas),ctx={datas,original,originalMap:new Map(original.map(p=>[p.matricula,p])),balancos:bs,travadas:new Set([...bs,...hs]),semanas:sem,semanaCompleta:new Set(sem.filter(w=>w.length===7&&dia(datas[w[0]])===1&&dia(datas[w.at(-1)])===0).flat()),abertura:minutos(opcoes.abertura||'07:00'),fechamento:minutos(opcoes.fechamento||'22:00'),fechamentoDomingo:minutos(opcoes.fechamentoDomingo||'20:20'),horariosDomingo:opcoes.horariosDomingo||[]};
