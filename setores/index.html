@@ -13,10 +13,12 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V437</title>
+<title>Escala de Setores — V438</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V438 [ChatGPT] — VIRADA DO MÊS MOAVI: reúne PDFs consecutivos por matrícula e data; o último domingo do PDF anterior pertence ao novo mês.
+       Usa os dias anteriores apenas para conferência e preserva datas sem registro.
 V437 [ChatGPT] — HISTÓRICO EDITÁVEL MOAVI: importa o documento para a tabela mensal, permite editar e otimizar a escala antes de salvar.
 V436 [ChatGPT] — QUADRO MOAVI: o PDF prevalece sobre a FPRE815; matrículas ausentes do PDF são AF na proposta, sem alterar a equipe ou nuvem, e dados complementares faltantes podem ser informados.
 V435 [ChatGPT] — AUDITORIA MOAVI: confere abertura, intermediário e fechamento, cargos e horários; tenta completar folgas 5×2 sem retirar cobertura e lista as pendências por data e funcionário.
@@ -3278,7 +3280,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V437 · Histórico editável Moavi</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V438 · Virada do mês Moavi</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -22927,7 +22929,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    const a=h.auditoria;
    $('validacao').className='alert warn';
    $('validacao').textContent='Escala importada da Moavi · '+h.inicio.split('-').reverse().join('/')+' a '+h.fim.split('-').reverse().join('/')+
-     '. '+(a?'Conferência: '+a.cobertura.length+' dia(s) com cobertura a revisar; '+a.folgas.length+' semana(s) com folgas a conferir.':'Ainda não conferida pelo Gabriel.')+' Dias não importados ficam em branco.';
+     '. '+(a?'Conferência: '+a.cobertura.length+' dia(s) com cobertura a revisar; '+a.folgas.length+' semana(s) com folgas a conferir; '+(a.lacunas?.length||0)+' registro(s) em branco.':'Ainda não conferida pelo Gabriel.')+' Dias não importados ficam em branco.';
    $('statusBadge').textContent='Histórico Moavi editável';
  }
  let serial=0;
@@ -22946,7 +22948,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
        let texto=t==='TRABALHA'?c.inicio+'-'+c.fim:t==='FOLGA'?(dt.getDay()===0?'FOLGA DOM':'DSR'):t==='FERIADO'?'FOLGA FER.':t==='FERIAS'?'FÉRIAS':t==='AF'?'AF':'—';
        let cl=t==='FOLGA'?'f':t==='FERIADO'?'folgafer':t==='FERIAS'||t==='AF'?'ferias':t==='TRABALHA'&&dt.getDay()===0?'dom':'t';
        if(t==='FOLGA')porDia[d]++;
-       const edit=c&&!['AF','FERIAS'].includes(t)&&!h.opcoes.balancos.includes(data);
+       const edit=c&&!['AF','FERIAS','INDEFINIDA'].includes(t)&&!h.opcoes.balancos.includes(data);
        html+='<td class="'+cl+'"'+(edit?' data-moavi-mat="'+htmlEsc(mat(f.matricula))+'" data-moavi-data="'+data+'" tabindex="0" role="button" title="Toque para editar"':'')+'>'+htmlEsc(texto)+'</td>';
      }
      html+='</tr>';

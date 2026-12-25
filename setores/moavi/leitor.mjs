@@ -2,7 +2,7 @@
 const normalizarMatricula=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
 const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
 const isoBR=v=>{const m=String(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)throw Error('Data inválida no PDF.');const iso=m[3]+'-'+m[2]+'-'+m[1];if(new Date(iso+'T12:00:00Z').toISOString().slice(0,10)!==iso)throw Error('Data inválida.');return iso;};
-export const datasPeriodo=(inicio,fim)=>{const dias=[];for(let d=new Date(inicio+'T12:00:00Z');d<=new Date(fim+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1)){dias.push(d.toISOString().slice(0,10));if(dias.length>31)throw Error('Importe um período de até 31 dias.');}if(!dias.length)throw Error('Período inválido.');return dias;};
+export const datasPeriodo=(inicio,fim)=>{const dias=[];for(let d=new Date(inicio+'T12:00:00Z');d<=new Date(fim+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1)){dias.push(d.toISOString().slice(0,10));if(dias.length>42)throw Error('Importe um período de até seis semanas.');}if(!dias.length)throw Error('Período inválido.');return dias;};
 const agrupar=(itens,tol=1)=>{const grupos=[];for(const it of itens.sort((a,b)=>a.y-b.y||a.x-b.x)){const g=grupos.at(-1);if(g&&Math.abs(it.y-g.y)<=tol)g.itens.push(it);else grupos.push({y:it.y,itens:[it]});}return grupos;};
 const corp=(r,g,b)=>r>210&&g>55&&g<180&&b<130?'FERIAS':r>65&&b>110&&b>g*1.15&&r>g*1.05?'FERIADO':b>150&&g>85&&g>b*.35&&r<100&&g>r?'FOLGA':'INDEFINIDA';
 // Usa cor predominante do retângulo ao redor da letra, não a cor branca da letra F.
@@ -63,18 +63,46 @@ export async function lerMoavi(bytes,pdfjs,canvasFactory){
   return {...meta,pessoas,problemas};
  }finally{await loader.destroy();}
 }
-// Mesmo período e filial, junta páginas/arquivos por matrícula; nunca resolve divergência silenciosamente.
+// V438: junta os PDFs pela matrícula e pela data real. O mês do PDF mais
+// recente é o mês-alvo; o último domingo do PDF anterior entra se cair nele.
 export function combinarMoavi(arquivos){
  if(!arquivos.length)throw Error('Selecione um ou mais PDFs.');
- const {filial,inicio,fim,datas}=arquivos[0],pessoas=new Map(),problemas=[];
- for(const a of arquivos){
-  if(a.filial!==filial||a.inicio!==inicio||a.fim!==fim)throw Error('Selecione PDFs da mesma filial e período.');
-  problemas.push(...a.problemas);
+ const filial=arquivos[0].filial;
+ if(arquivos.some(a=>a.filial!==filial))throw Error('Selecione PDFs da mesma filial e período, ou períodos consecutivos da mesma filial.');
+ const ultimo=[...arquivos].sort((a,b)=>a.inicio.localeCompare(b.inicio)||a.fim.localeCompare(b.fim)).at(-1);
+ const meses=new Map();for(const d of ultimo.datas){const m=d.slice(0,7);meses.set(m,(meses.get(m)||0)+1);}
+ const mes=[...meses].sort((a,b)=>b[1]-a[1]||b[0].localeCompare(a[0]))[0][0];
+ const todos=[...new Set(arquivos.flatMap(a=>a.datas))].sort();
+ const datas=todos.filter(d=>d.startsWith(mes+'-'));
+ if(!datas.length)throw Error('Não encontrei dias do mês mais recente.');
+ const inicio=datas[0],fim=datas.at(-1);
+ if(datasPeriodo(inicio,fim).length!==datas.length)throw Error('Faltam datas entre os PDFs. Importe os períodos completos do mesmo setor.');
+ // No máximo duas semanas anteriores, contíguas e somente para conferência.
+ // Jamais inventar o histórico nem mudar dias do mês anterior.
+ const disponiveis=new Set(todos),datasContexto=[];
+ for(let d=new Date(inicio+'T12:00:00Z');datasContexto.length<14;){
+  d.setUTCDate(d.getUTCDate()-1);const k=d.toISOString().slice(0,10);
+  if(!disponiveis.has(k)||k.startsWith(mes+'-'))break;
+  datasContexto.unshift(k);
+ }
+ const relevantes=new Set([...datasContexto,...datas]),pessoas=new Map(),problemas=[];
+ // Ordem determinística por período: os dados de identificação atuais vêm do PDF mais recente.
+ for(const a of [...arquivos].sort((a,b)=>a.inicio.localeCompare(b.inicio)||a.fim.localeCompare(b.fim))){
+  for(const erro of a.problemas)if(!erro.data||relevantes.has(erro.data))problemas.push(erro);
   for(const p of a.pessoas){
-   const ant=pessoas.get(p.matricula);
-   if(!ant)pessoas.set(p.matricula,structuredClone(p));
-   else if(JSON.stringify(ant.celulas)!==JSON.stringify(p.celulas)||norm(ant.grupo)!==norm(p.grupo))problemas.push({matricula:p.matricula,motivo:'Matrícula repetida com informações divergentes'});
+   const k=normalizarMatricula(p.matricula),ant=pessoas.get(k)||{matricula:k,nome:p.nome,grupo:p.grupo,periodo:a.inicio,celulas:new Map()};
+   if(ant.periodo===a.inicio&&norm(ant.grupo)!==norm(p.grupo))problemas.push({matricula:k,motivo:'Matrícula repetida com informações divergentes'});
+   if(a.inicio>=ant.periodo){ant.nome=p.nome;ant.grupo=p.grupo;ant.periodo=a.inicio;}
+   for(const c of p.celulas){
+    if(!relevantes.has(c.data))continue;
+    const anterior=ant.celulas.get(c.data);
+    if(anterior&&JSON.stringify(anterior)!==JSON.stringify(c))problemas.push({matricula:k,data:c.data,motivo:'Matrícula repetida com informações divergentes'});
+    else if(!anterior)ant.celulas.set(c.data,structuredClone(c));
+   }
+   pessoas.set(k,ant);
   }
  }
- return {filial,inicio,fim,datas,pessoas:[...pessoas.values()],problemas};
+ const cel=(p,data)=>p.celulas.get(data)||{data,tipo:'INDEFINIDA'};
+ const equipe=[...pessoas.values()].filter(p=>datas.some(d=>p.celulas.has(d))).map(p=>({matricula:p.matricula,nome:p.nome,grupo:p.grupo,celulas:datas.map(d=>cel(p,d)),contextoAnterior:datasContexto.map(d=>cel(p,d))}));
+ return {filial,inicio,fim,datas,datasContexto,pessoas:equipe,problemas};
 }
