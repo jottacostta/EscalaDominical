@@ -15,6 +15,15 @@ function corCelula(ctx,x,y,scale,larg){
  return Object.entries(freq).sort((a,b)=>b[1]-a[1])[0]?.[0]||'INDEFINIDA';
 }
 const HORA=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
+// V438: nas escalas semanais Moavi imprime os dois blocos da jornada,
+// separados pelo intervalo; nas mensais imprime apenas entrada e saída.
+function horarioCelula(ts,data){
+ const t=ts.map(x=>x.t).join(' '),re=/(?:[01]\d|2[0-3]):[0-5]\d/g,horas=t.match(re)||[];
+ if(t.replace(re,'').replace(/[\s–—-]/g,'')||![2,4].includes(horas.length)||!horas.every(h=>HORA.test(h)))return null;
+ if(horas.length===2)return {data,tipo:'TRABALHA',inicio:horas[0],fim:horas[1]};
+ // Preserva os dois blocos originais, sem confundir a saída para refeição com o fim do expediente.
+ return {data,tipo:'TRABALHA',inicio:horas[0],fim:horas[3],intervalos:[{inicio:horas[0],fim:horas[1]},{inicio:horas[2],fim:horas[3]}]};
+}
 export async function lerMoavi(bytes,pdfjs,canvasFactory){
  const loader=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true,disableAutoFetch:true,disableStream:true,disableRange:true});
  try{
@@ -45,8 +54,8 @@ export async function lerMoavi(bytes,pdfjs,canvasFactory){
     const label=nomes.filter(g=>g.y<row.y&&g.y>dias.y+10&&!/^\d+\s*\||^Ass\s*:/.test(g.t)).at(-1)?.t||'Não identificado';
     const celulas=datas.map((data,k)=>{
      const ts=itens.filter(t=>t.cx>=cols[k]-passo*.50&&t.cx<cols[k]+passo*.50&&t.y>=row.y-1&&t.y<=ass.y+2).sort((a,b)=>a.y-b.y);
+     const jornada=horarioCelula(ts,data);if(jornada)return jornada;
      const horas=ts.filter(t=>HORA.test(t.t)), codes=ts.filter(t=>!HORA.test(t.t));
-     if(horas.length===2&&codes.length===0)return {data,tipo:'TRABALHA',inicio:horas[0].t,fim:horas[1].t};
      if(horas.length===0&&codes.length===1){
       const t=codes[0],v=norm(t.t);let tipo;
       if(v==='F')tipo=corCelula(ctx,t.cx,t.y,3,passo);

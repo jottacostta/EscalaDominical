@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const raiz=path.resolve(__dirname,'..');
 // PDF mínimo e inteiramente fictício, com a geometria de cabeçalho, matrícula,
 // entrada/saída e F colorido do relatório Moavi (sem guardar exemplo real).
-function pdfFixture(ids,filial='0005',duplicarConflito=false,inicio='2027-01-04',fim='2027-01-31'){
+function pdfFixture(ids,filial='0005',duplicarConflito=false,inicio='2027-01-04',fim='2027-01-31',intervalos=false){
  const datas=Array.from({length:(Date.parse(fim)-Date.parse(inicio))/86400000+1},(_,i)=>new Date(Date.parse(inicio)+i*86400000).toISOString().slice(0,10));
  const passo=Math.min(17.5,480/(datas.length-1)),br=d=>d.split('-').reverse().join('/');
  const ops=[];
@@ -22,7 +22,9 @@ function pdfFixture(ids,filial='0005',duplicarConflito=false,inicio='2027-01-04'
     ops.push((ferias?'0.9804 0.4902 0.2039':'0.0431 0.6157 0.9686')+' rg '+(x-passo*.4)+' '+(841-y-9)+' '+(passo*.96)+' 17 re f');
     text(x,y+4,'F',5,'1 1 1');
    }else{
-    const a=Math.floor(i/2)%2===0;text(x-4,y,a?'06:00':'14:00',Math.min(4,passo*.23));text(x-4,y+7,a?'14:20':'22:20',Math.min(4,passo*.23));
+    const a=Math.floor(i/2)%2===0;
+    if(intervalos){text(x-15,y,a?'06:00 - 11:50':'14:00 - 17:50',4);text(x-15,y+7,a?'12:50 - 14:20':'18:50 - 22:20',4);}
+    else{text(x-4,y,a?'06:00':'14:00',Math.min(4,passo*.23));text(x-4,y+7,a?'14:20':'22:20',Math.min(4,passo*.23));}
    }
   }
  }
@@ -142,7 +144,7 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
 
   // V438: Moavi de dezembro termina no primeiro domingo de janeiro.
   await p.locator('#btnMenu').evaluate(el=>el.click());await p.locator('#menuOtimizarMoavi').click();
-  await input.setInputFiles([pdf('janeiro.pdf',pdfFixture([0,1,2,3,4,5,6,7,8])),pdf('dezembro.pdf',pdfFixture([0,1,2,3,4,5,6,7,8],'0005',false,'2026-11-30','2027-01-03'))]);
+  await input.setInputFiles([pdf('janeiro.pdf',pdfFixture([0,1,2,3,4,5,6,7,8])),pdf('dezembro.pdf',pdfFixture([0,1,2,3,4,5,6,7,8],'0005',false,'2026-12-28','2027-01-03',true))]);
   await dlg.getByRole('button',{name:/Ler PDFs/}).click();
   await dlg.getByText(/9 matrículas · 01\/01 a 31\/01/).waitFor({timeout:30000});
   await dlg.getByText(/dias anteriores .*são usados só para conferir/).waitFor();
@@ -150,7 +152,8 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await p.waitForFunction(()=>window.v437HistoricoMoavi?.()?.datas.length===31);
   let h=await p.evaluate(()=>estadoFinalMes.moavi);
   assert.equal(h.mes,'2027-01');assert.equal(h.datas[0],'2027-01-01');assert.equal(h.datas[2],'2027-01-03');
-  assert.equal(h.datasContexto.at(-1),'2026-12-31');
+  assert.equal(h.datasContexto.at(-1),'2026-12-31');assert.equal(h.datasContexto.length,4);
+  const jornada=h.original.flatMap(p=>p.celulas).find(c=>c.data==='2027-01-03'&&c.tipo==='TRABALHA');assert.equal(jornada.intervalos.length,2);assert.equal(jornada.fim,jornada.intervalos[1].fim);
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2027-01-03"]').count(),8);
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2026-12-31"]').count(),0);
   const antesHistorico=JSON.stringify(h.pessoas.map(x=>x.contextoAnterior));
