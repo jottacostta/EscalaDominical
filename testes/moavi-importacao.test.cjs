@@ -604,3 +604,23 @@ test('V445: sequência protegida não é escondida nem marcada pronta',async()=>
  assert.deepEqual(r.pessoas,dados.pessoas);
  assert.ok(r.avisos.some(x=>x.includes('sete')));
 });
+
+test('V445: liderança da Moavi forma dois grupos 1×1, de uma até cinco pessoas',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ for(const n of [1,2,3,4,5]){
+  const dados=fixtureAuditoria(Array.from({length:12+n},(_,i)=>{
+   const lider=i>=12,h=[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']][lider?0:Math.floor(i/4)];
+   const offDom=!lider&&i%2===0;
+   return [...h,j=>j%7===6?offDom:j%7===i%5||!offDom&&j%7===(i+2)%5];
+  }));
+  dados.pessoas.forEach((p,i)=>{if(i>=12){p.lider=true;p.cargo=['Encarregado','Subencarregado','Líder'][i%3];}});
+  const antes=JSON.stringify(dados),r=otimizarMoavi(dados,{horariosDomingo:[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']]});
+  const times=[6,13,20,27].map(i=>r.pessoas.filter(p=>p.lider&&p.celulas[i].tipo==='TRABALHA').map(p=>p.matricula));
+  for(const t of times)assert.ok(t.length>=Math.floor(n/2)&&t.length<=Math.ceil(n/2),JSON.stringify({n,times}));
+  assert.equal(times[0].length+times[1].length,n);
+  assert.ok(times[0].every(x=>!times[1].includes(x)),JSON.stringify({n,times}));
+  assert.deepEqual(times[0],times[2]);assert.deepEqual(times[1],times[3]);
+  assert.equal(r.auditoria.cobertura.length,0);assert.equal(r.auditoria.folgas.length,0);
+  assert.equal(JSON.stringify(dados),antes);
+ }
+});

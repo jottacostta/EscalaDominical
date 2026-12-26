@@ -125,7 +125,7 @@ function cobertura(pessoas,i,ctx){
  if(!intermediario&&aptas.some(p=>minutos(p.habitual?.inicio)===600))faltas.push('Intermediário'); // V443: só exige intermediário quando o quadro tem esse horário.
  if(!fechamento)faltas.push('Fechamento');
  if(!trabalhando.length)faltas.push('Equipe mínima');
- if(aptas.filter(p=>p.lider).length>=2&&!lider)faltas.push('Liderança');
+ if(aptas.filter(p=>p.lider&&(!normais||!p.domingoInapto&&!p.fixas.includes(0))).length>=2&&!lider)faltas.push('Liderança');
  for(const [cargo,g] of agrupar(aptas,p=>norm(p.cargo))){
   if(g.length>=2&&!cargos[cargo])faltas.push('Cargo: '+cargo);
  }
@@ -174,6 +174,9 @@ function custoDia(pessoas,i,ctx){
   const aptas=pessoas.filter(p=>ativo(p)&&!p.domingoInapto&&!p.fixas.includes(0)&&['TRABALHA','FOLGA'].includes(p.celulas[i].tipo));
   const dist=(n,total)=>Math.max(0,Math.floor(total/2)-n,n-Math.ceil(total/2));
   r[4]=dist(aptas.filter(p=>trabalho(p.celulas[i])).length,aptas.length);
+  // Lideranças formam um grupo único, mesmo com títulos diferentes.
+  const lideres=aptas.filter(p=>p.lider);
+  r[4]+=dist(lideres.filter(p=>trabalho(p.celulas[i])).length,lideres.length);
   for(const g of agrupar(aptas,p=>norm(p.cargo)+'|'+p.habitual.inicio).values())if(g.length>=2)
    r[4]+=dist(g.filter(p=>trabalho(p.celulas[i])).length,g.length);
  }else{
@@ -320,7 +323,7 @@ function auditarProposta(pessoas,ctx,depois){
 function trocasDomingo(pessoas,ctx,nota,avaliador){
  // Troca domingo trabalhado por folga entre duas pessoas da mesma função/horário,
  // alterando uma folga útil na mesma semana para cada uma. Balanço e feriado são âncoras.
- const grupos=agrupar(pessoas.filter(ativo),p=>norm(p.cargo));
+ const grupos=agrupar(pessoas.filter(ativo),p=>p.lider?'@LIDERANCA':norm(p.cargo));
  for(const [i,data] of ctx.datas.entries()){
   if(dia(data)!==0||ctx.travadas.has(data)||!ctx.semanaCompleta.has(i))continue;
   const w=ctx.semanas.find(s=>s.includes(i));if(!w||w.length!==7)continue;
