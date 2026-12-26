@@ -56,3 +56,20 @@ test('V441 vínculo CF exige único feriado trabalhado, sem inventar nem duplica
  p.celulas[h.datas.indexOf('2027-01-22')]={data:'2027-01-22',tipo:'FERIADO',codigoMoavi:'CF'};
  vincularCF(h,h.opcoes);assert.equal(c.feriadoOrigem,undefined);
 });
+
+test('V445: editor de 22/01 oferece compensação F20 sem converter DSR nem duplicar direito',async()=>{
+ const {origensCompensacaoMoavi,editarCelula,sugerirCompensacoesMoavi}=await import('../setores/moavi/historico.mjs');
+ const h=exemplo(),p=h.pessoas[0],data='2027-01-22',ori='2027-01-20',i=h.datas.indexOf(data);
+ const antes=p.celulas.filter(c=>c.tipo==='FOLGA');
+ assert.deepEqual(origensCompensacaoMoavi(h,'1',data),[ori]);
+ assert.equal(editarCelula(h,'1',data,'FERIADO',{feriadoOrigem:ori}).feriadoOrigem,ori);
+ assert.deepEqual(p.celulas.filter(c=>c.tipo==='FOLGA'),antes);
+ assert.equal(sugerirCompensacoesMoavi(h).find(x=>x.matricula==='1').tipo,'confirmada');
+ assert.deepEqual(origensCompensacaoMoavi(h,'1','2027-01-23'),[]);
+ assert.throws(()=>editarCelula(h,'1','2027-01-23','FERIADO',{feriadoOrigem:ori}));
+ assert.equal(p.celulas[i].tipo,'FERIADO');
+ assert.deepEqual(origensCompensacaoMoavi(h,'1',data),[ori]);
+ const q=h.pessoas[1];q.celulas[h.datas.indexOf(ori)]={data:ori,tipo:'FOLGA'};
+ assert.deepEqual(origensCompensacaoMoavi(h,'2',data),[],'DSR no feriado não gera compensação');
+ assert.throws(()=>editarCelula(h,'2',data,'FERIADO',{feriadoOrigem:ori}));
+});

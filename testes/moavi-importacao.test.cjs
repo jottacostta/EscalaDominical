@@ -226,6 +226,18 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await sugestao440.waitFor({timeout:10000});
   const mat440=await sugestao440.getAttribute('data-moavi-comp'),data440=await sugestao440.getAttribute('data-moavi-sugestao');
   const dsr440=await p.evaluate(()=>JSON.stringify(estadoFinalMes.moavi.pessoas.map(p=>p.celulas.filter(c=>c.tipo==='FOLGA'))));
+  // V445: a proposta deve estar visível na prévia, mas não na tabela final.
+  const alvoComp=p.locator('#previaTabelaFolgas td[data-moavi-mat="'+mat440+'"][data-moavi-data="'+data440+'"]');
+  await alvoComp.waitFor();
+  assert.match((await alvoComp.innerText()).trim(),/Sug. F20/);assert.equal(await alvoComp.getAttribute('data-moavi-previa-comp'),'2027-01-20');
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="'+mat440+'"][data-moavi-data="'+data440+'"]').innerText(),'');
+  await alvoComp.evaluate(el=>el.click());
+  const editorComp=p.locator('.moavi-edit-dialog');
+  await editorComp.waitFor();
+  assert.equal(await editorComp.locator('select').inputValue(),'COMP:2027-01-20');
+  assert.match(await editorComp.locator('select').innerText(),/Folga de feriado F20/);
+  await editorComp.getByRole('button',{name:'Cancelar'}).click();
+
   await sugestao440.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await sugestao440.click();
   await p.waitForFunction(({m,d})=>estadoFinalMes.moavi.pessoas.find(p=>p.matricula===m).celulas.find(c=>c.data===d).feriadoOrigem==='2027-01-20',{m:mat440,d:data440});
