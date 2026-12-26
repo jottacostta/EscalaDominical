@@ -42,3 +42,17 @@ test('V440 aceite em lote usa as datas exibidas e mantém pelo menos um de cada 
   for(const hora of ['06:00','10:00','14:00'])assert.ok(h.pessoas.some(p=>p.habitual.inicio===hora&&p.celulas[i].tipo==='TRABALHA'),data+' '+hora);
  assert.ok(sugerirCompensacoesMoavi(h).every(x=>x.tipo==='confirmada'));
 });
+
+test('V441 vínculo CF exige único feriado trabalhado, sem inventar nem duplicar origem',async()=>{
+ const {vincularCF,rotuloCompensacao}=await import('../setores/moavi/historico.mjs');
+ const h=exemplo(),p=h.pessoas[0],dia='2027-01-23';
+ p.celulas[h.datas.indexOf(dia)]={data:dia,tipo:'FERIADO',codigoMoavi:'CF'};
+ const c=p.celulas[h.datas.indexOf(dia)];
+ vincularCF(h,h.opcoes);assert.equal(c.feriadoOrigem,'2027-01-20');assert.equal(rotuloCompensacao(c),'F20');
+ delete c.feriadoOrigem;
+ p.celulas[h.datas.indexOf('2027-01-19')]={data:'2027-01-19',tipo:'TRABALHA',inicio:'06:00',fim:'14:20'};
+ vincularCF(h,{feriados:['2027-01-19','2027-01-20']});
+ assert.equal(c.feriadoOrigem,undefined);assert.equal(rotuloCompensacao(c),'FOLGA FER.');
+ p.celulas[h.datas.indexOf('2027-01-22')]={data:'2027-01-22',tipo:'FERIADO',codigoMoavi:'CF'};
+ vincularCF(h,h.opcoes);assert.equal(c.feriadoOrigem,undefined);
+});

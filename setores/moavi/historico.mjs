@@ -3,11 +3,29 @@
 import {otimizarMoavi,auditarMoavi} from './otimizador.mjs';
 const copia=x=>structuredClone(x);
 export const matricula=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
+// CF = compensação de feriado. Só vincula se a data de origem for inequívoca
+// entre os feriados confirmados e trabalhados, sem contar duas folgas pelo mesmo dia.
+export function vincularCF(dados,opcoes){
+ const feriados=new Set(opcoes.feriados||[]);
+ for(const p of dados.pessoas){
+  const dias=[...(p.contextoAnterior||[]),...p.celulas];
+  const pend=dias.filter(c=>c.tipo==='FERIADO'&&!feriados.has(c.data)&&!c.feriadoOrigem);
+  const candidatos=c=>dias.filter(v=>v.tipo==='TRABALHA'&&feriados.has(v.data)&&v.data<c.data&&(Date.parse(c.data)-Date.parse(v.data))/86400000<=20&&!dias.some(a=>a.feriadoOrigem===v.data));
+  const planos=pend.map(c=>({c,origens:candidatos(c)}));
+  for(const {c,origens} of planos){
+   if(c.codigoMoavi!=='CF'||origens.length!==1)continue;
+   const origem=origens[0].data;
+   if(planos.filter(x=>x.origens.some(v=>v.data===origem)).length===1)c.feriadoOrigem=origem;
+  }
+ }
+ return dados;
+}
+export const rotuloCompensacao=c=>c?.feriadoOrigem?'F'+Number(c.feriadoOrigem.slice(8)):'FOLGA FER.';
 export function criarHistorico(dados,opcoes,setor){
  const mes=dados.inicio.slice(0,7);
  if(dados.problemas.length||!dados.pessoas.length||dados.datas.some(d=>!d.startsWith(mes+'-')))throw Error('Importe os PDFs de um único mês, sem divergências de leitura.');
  if(dados.pessoas.some(p=>p.cargoPendente||p.horarioPendente))throw Error('Complete cargo e horário antes de abrir a escala.');
- const original=copia(dados.pessoas);
+ const original=vincularCF({pessoas:copia(dados.pessoas)},opcoes).pessoas;
  return {schema:1,filial:dados.filial,setor,mes,inicio:dados.inicio,fim:dados.fim,datas:copia(dados.datas),datasContexto:copia(dados.datasContexto||[]),original,pessoas:copia(original),ausentes:copia(dados.ausentes),opcoes:copia(opcoes)};
 }
 export function editarCelula(h,mat,data,tipo,horas={}){
