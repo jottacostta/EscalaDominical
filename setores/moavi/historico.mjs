@@ -100,10 +100,11 @@ export function sugerirCompensacoesMoavi(h){
     let seq=1;for(let a=i-1;a>=0&&descanso(a);a--)seq++;for(let a=i+1;a<h.datas.length&&descanso(a);a++)seq++;
     // Primeiro cobertura; depois evitar casadas, excesso de folgas do mesmo
     // cargo e horário, concentração total e os melhores dias de venda.
-    const score=(seq>=3?100000:seq===2?1000:0)+mesmo*180+fora*80+(wd===5||wd===6?450:0)+distancia*.01;
-    alternativas.push({i,data,score});
+    // V442: uma folga isolada viável vence qualquer folga casada.
+    const score=mesmo*180+fora*80+(wd===5||wd===6?450:0)+distancia*.01;
+    alternativas.push({i,data,seq,score});
    }
-   alternativas.sort((a,b)=>a.score-b.score||a.data.localeCompare(b.data));
+   alternativas.sort((a,b)=>a.seq-b.seq||a.score-b.score||a.data.localeCompare(b.data));
    const melhor=alternativas[0];
    if(!melhor){out.push({matricula:p.matricula,origem,tipo:'pendente'});continue;}
    ocupadas[k][melhor.i]='FERIADO';

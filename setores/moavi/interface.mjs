@@ -5,7 +5,7 @@ import * as pdfjs from './vendor/pdf.min.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const e=(tag,txt)=>{const a=document.createElement(tag);if(txt!=null)a.textContent=txt;return a;};
 const add=(p,tag,txt)=>{const a=e(tag,txt);p.append(a);return a;};
-const fmt=c=>c.tipo==='TRABALHA'?c.inicio+'–'+c.fim:c.tipo==='FERIADO'?rotuloCompensacao(c):({FOLGA:'DSR / FOLGA',FERIAS:'FÉRIAS',FERIADO:'FOLGA FERIADO',AF:'AF',INDEFINIDA:'CONFERIR'})[c.tipo]||c.tipo;
+const fmt=c=>c.tipo==='TRABALHA'?(new Date(c.data+'T12:00:00Z').getUTCDay()===0?c.inicio+'–'+c.fim:'TRAB'):c.tipo==='FERIADO'?rotuloCompensacao(c):({FOLGA:'DSR / FOLGA',FERIAS:'FÉRIAS',FERIADO:'FOLGA FERIADO',AF:'AF',INDEFINIDA:'CONFERIR'})[c.tipo]||c.tipo;
 const br=d=>d.slice(8,10)+'/'+d.slice(5,7);
 const norm=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
 function csv(rows){
