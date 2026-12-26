@@ -98,7 +98,7 @@ function cobertura(pessoas,i,ctx){
  // V435: o posto ausente é uma pendência mesmo quando não há candidato disponível.
  const faltas=[];
  if(!abertura)faltas.push('Abertura');
- if(!intermediario)faltas.push('Intermediário');
+ if(!intermediario&&aptas.some(p=>minutos(p.habitual?.inicio)===600))faltas.push('Intermediário'); // V443: só exige intermediário quando o quadro tem esse horário.
  if(!fechamento)faltas.push('Fechamento');
  if(!trabalhando.length)faltas.push('Equipe mínima');
  if(aptas.filter(p=>p.lider).length>=2&&!lider)faltas.push('Liderança');
@@ -135,7 +135,7 @@ function custoPessoa(p,ctx){
  const v=violacoes(p,ctx);r[0]=v[0]*100+v[1]*10+v[2]+v[5]*10;r[1]=v[3];
  [r[6],r[7]]=contarCasadas(p,ctx);
  let ant=null;for(let i=0;i<ctx.datas.length;i++){
-  if(dia(ctx.datas[i])===0&&['TRABALHA','FOLGA'].includes(p.celulas[i].tipo)){
+  if(dia(ctx.datas[i])===0&&!ctx.balancos.has(ctx.datas[i])&&['TRABALHA','FOLGA'].includes(p.celulas[i].tipo)){
    const n=trabalho(p.celulas[i]);if(i>=ctx.inicioAlvo&&ant!==null&&n===ant&&!p.fixas.includes(0)&&!ctx.balancos.has(ctx.datas[i]))r[5]++;ant=n;
   }
   if(!mesma(ctx.originalMap.get(p.matricula).celulas[i],p.celulas[i]))r[9]++;
@@ -260,6 +260,67 @@ function trocasDomingo(pessoas,ctx,nota,avaliador){
  }
  return nota;
 }
+// V443: atualizar dois domingos de uma vez evita travar o 1×1 na vizinhança
+// de um balanço. Cada semana mantém as duas folgas, e o balanço não se move.
+function trocarDomingosEmConjunto(pessoas,ctx,nota,avaliador){
+ const domingos=ctx.datas.map((d,i)=>dia(d)===0&&!ctx.travadas.has(d)&&ctx.semanaCompleta.has(i)?i:-1).filter(i=>i>=0);
+ for(let k=1;k<domingos.length;k++){
+  const [a,b]=[domingos[k-1],domingos[k]],wa=ctx.semanas.find(w=>w.includes(a)),wb=ctx.semanas.find(w=>w.includes(b));
+  for(const p of pessoas){
+   if(!podeMover(p,a,ctx)||!podeMover(p,b,ctx)||trabalho(p.celulas[a])===trabalho(p.celulas[b]))continue;
+   let melhor=null;
+   for(const x of wa.filter(i=>i!==a&&descanso(p.celulas[i])!==descanso(p.celulas[a])))for(const y of wb.filter(i=>i!==b&&descanso(p.celulas[i])!==descanso(p.celulas[b]))){
+    const desA=movimento(p,...(descanso(p.celulas[a])?[a,x]:[x,a]),ctx);if(!desA)continue;
+    const desB=movimento(p,...(descanso(p.celulas[b])?[b,y]:[y,b]),ctx);if(!desB){desA();continue;}
+    const n=avaliador.avaliar([p],[a,b,x,y]);if(q(n,nota)&&(!melhor||q(n,melhor.n)))melhor={x,y,n,cel:[a,b,x,y].map(i=>p.celulas[i])};
+    desB();desA();
+   }
+   if(melhor){const {x,y,cel}=melhor;[a,b,x,y].forEach((i,j)=>p.celulas[i]=cel[j]);nota=avaliador.guardar([p],[a,b,x,y]);}
+  }
+ }
+ return nota;
+}
+// V443: quando os dois times já alternam, trocar o ciclo inteiro entre
+// colegas corrige o desequilíbrio por cargo/horário sem criar um domingo extra.
+function equilibrarTimes(pessoas,ctx,nota,avaliador){
+ if(!nota[4]||nota[5])return nota;
+ const ds=ctx.datas.map((d,i)=>dia(d)===0&&!ctx.travadas.has(d)&&ctx.semanaCompleta.has(i)?i:-1).filter(i=>i>=0);
+ if(ds.length<2)return nota;
+ const w=ds.map(i=>ctx.semanas.find(x=>x.includes(i))),primeiro=ds[0],grupo=p=>norm(p.cargo)+'|'+p.habitual?.inicio;
+ const apt=pessoas.filter(p=>ds.every(i=>podeMover(p,i,ctx))),gs=agrupar(apt,grupo);
+ const planos=p=>{
+  const cmds=[],out=[],base=restricoes(violacoes(p,ctx));let tentativas=0;
+  function visita(k){
+   if(out.length>=12||tentativas>=500)return;
+   if(k===ds.length){tentativas++;if(restricoes(violacoes(p,ctx)).every((v,j)=>v<=base[j]))out.push(cmds.map(i=>({i,c:p.celulas[i]})));return;}
+   const d=ds[k];for(const i of w[k]){if(i===d||descanso(p.celulas[i])===descanso(p.celulas[d]))continue;
+    const desfaz=movimento(p,...(descanso(p.celulas[d])?[d,i]:[i,d]),ctx);if(!desfaz)continue;
+    cmds.push(d,i);visita(k+1);cmds.pop();cmds.pop();desfaz();if(out.length>=12||tentativas>=500)break;
+   }
+  }
+  visita(0);return out;
+ };
+ for(const p of apt){
+  if(!trabalho(p.celulas[primeiro]))continue;const gp=gs.get(grupo(p));
+  if(gp.filter(x=>trabalho(x.celulas[primeiro])).length<=Math.ceil(gp.length/2))continue;
+  const ps=planos(p);if(!ps.length)continue;let aplicado=false;
+  for(const c of apt){
+   if(grupo(p)===grupo(c)||!ds.every(i=>trabalho(p.celulas[i])!==trabalho(c.celulas[i])))continue;
+   const gc=gs.get(grupo(c));if(gc.filter(x=>trabalho(x.celulas[primeiro])).length>=Math.floor(gc.length/2))continue;
+   const cs=planos(c);let melhor=null;
+   for(const a of ps)for(const b of cs){
+    const datas=[...new Set([...a,...b].map(x=>x.i))],ant=datas.map(i=>cobertura(pessoas,i,ctx));
+    const antA=a.map(x=>p.celulas[x.i]),antB=b.map(x=>c.celulas[x.i]);a.forEach(x=>p.celulas[x.i]=x.c);b.forEach(x=>c.celulas[x.i]=x.c);
+    const seguro=datas.every((i,j)=>{const d=cobertura(pessoas,i,ctx);return d.faltas.every(z=>ant[j].faltas.includes(z))&&d.postos.every(z=>ant[j].postos.includes(z));});
+    const n=seguro?avaliador.avaliar([p,c],datas):null;if(n&&n[4]<nota[4]&&q(n,nota)&&(!melhor||q(n,melhor.n)))melhor={a,b,datas,n};
+    a.forEach((x,j)=>p.celulas[x.i]=antA[j]);b.forEach((x,j)=>c.celulas[x.i]=antB[j]);
+   }
+   if(melhor){melhor.a.forEach(x=>p.celulas[x.i]=x.c);melhor.b.forEach(x=>c.celulas[x.i]=x.c);nota=avaliador.guardar([p,c],melhor.datas);aplicado=true;break;}
+  }
+  if(aplicado&&!nota[4])break;
+ }
+ return nota;
+}
 // V442: uma troca direta entre colegas do mesmo cargo/horário mantém a
 // quantidade de folgas por dia e permite quebrar casadas sem perder cobertura.
 function separarCasadas(pessoas,ctx,nota,avaliador){
@@ -302,9 +363,9 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  const antes=construirCusto(pessoas,ctx).atual(),coberturaAntes=datas.map((_,i)=>cobertura(pessoas,i,ctx));
  // V442: em históricos abertos antes da proteção, restaurar o domingo
  // encerrado a partir da célula ORIGINAL do PDF, apenas ao otimizar.
- if(!somenteAuditar&&herdados.length){
+ if(!somenteAuditar&&(herdados.length||bs.size)){
   const originais=new Map((dados.originaisDomingos||[]).map(p=>[mat(p.matricula),p.celulas]));
-  for(const p of pessoas)for(const d of herdados){
+  for(const p of pessoas)for(const d of new Set([...herdados,...bs])){
    const c=originais.get(mat(p.matricula))?.find(c=>c.data===d),i=datas.indexOf(d);
    if(c&&i>=inicioAlvo)p.celulas[i]=structuredClone(c);
   }
@@ -313,7 +374,9 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  let nota=avaliador.atual();
  for(let rodada=0;!somenteAuditar&&rodada<5;rodada++){
   const inicial=nota;
+  nota=trocarDomingosEmConjunto(pessoas,ctx,nota,avaliador);
   nota=trocasDomingo(pessoas,ctx,nota,avaliador);
+  nota=equilibrarTimes(pessoas,ctx,nota,avaliador);
   for(const p of pessoas){
    for(const w of sem){
     if(w.length!==7||!ativo(p))continue;

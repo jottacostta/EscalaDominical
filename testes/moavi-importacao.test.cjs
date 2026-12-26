@@ -123,6 +123,19 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   const feriado=p.locator('#feriadosArea [data-moavi-card="2027-01-20"]');
   await feriado.locator('summary').click();
   const pessoaFer=feriado.locator('button[data-moavi-mat="1000"]');assert.match(await pessoaFer.innerText(),/DSR/);
+  // V443: o feriado importado mantém cabeçalho amarelo, inclusive na prévia e no papel.
+  for(const id of ['#tabelaEscala','#previaTabelaFolgas']){
+    const cab=p.locator(id+' th[data-moavi-feriado="2027-01-20"]');
+    assert.equal(await cab.count(),1);
+    assert.equal(await cab.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 204, 0)');
+    const trabalho=p.locator(id+' td[data-moavi-mat="1002"][data-moavi-data="2027-01-20"]');
+    assert.equal(await trabalho.innerText(),'TRAB FER.');
+    assert.equal(await trabalho.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 204, 0)');
+    assert.equal(await p.locator(id+' td[data-moavi-mat="1000"][data-moavi-data="2027-01-20"]').innerText(),'DSR');
+  }
+  await p.emulateMedia({media:'print'});
+  assert.equal(await p.locator('#tabelaEscala th[data-moavi-feriado="2027-01-20"]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 204, 0)');
+  await p.emulateMedia({media:'screen'});
   // V439: deixe o feriado aberto e a prévia longe da primeira coluna
   // durante mais de duas atualizações automáticas (reproduz relato no celular).
   const previa=p.locator('#previaFolgasConteudo .table-wrap');
@@ -181,7 +194,10 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await p.evaluate(()=>window.v45GotoStep(5,false));
 
   assert.match(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-10"]').innerText(),/^\d{2}:\d{2}-\d{2}:\d{2}$/);
-  assert.equal(await p.evaluate(()=>window.v437ExcelMoavi(equipe.findIndex(f=>String(f.matricula)==='1000'),new Date(2027,0,4))),'TRAB');
+  assert.equal(await p.evaluate(()=>window.v437ExcelMoavi(equipe.findIndex(f=>String(f.matricula)==='1000'),new Date(2027,0,4))),'');
+  // V443: dias de trabalho comuns ficam em branco na tabela, prévia e Excel.
+  assert.equal(await p.evaluate(()=>_excelStatus(equipe.findIndex(f=>String(f.matricula)==='1000'),new Date(2027,0,4),0,2027)),'');
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-04"]').innerText(),'');
   const cell=p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]');
   assert.equal(await cell.innerText(),'DSR');
   await cell.click();
@@ -189,13 +205,13 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await edit.locator('input').nth(0).fill('06:00');await edit.locator('input').nth(1).fill('14:20');
   await edit.getByRole('button',{name:'Salvar alteração'}).click();
   await p.waitForFunction(()=>estadoFinalMes.moavi.pessoas[0].celulas[1].manual===true);
-  assert.equal(await cell.innerText(),'TRAB');
+  assert.equal(await cell.innerText(),'');
   assert.deepEqual(await p.evaluate(()=>{const c=estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-05');return [c.inicio,c.fim];}),['06:00','14:20']);
   const snapshot=await p.evaluate(()=>window.v147MontarProjeto());
   assert.equal(snapshot.resultado.estadoFinalMes.moavi.original[0].celulas[1].tipo,'FOLGA');
   assert.equal(snapshot.resultado.estadoFinalMes.moavi.pessoas[0].celulas[1].tipo,'TRABALHA');
   await p.evaluate(s=>window.escalaSyncAdapter.restaurar(s),snapshot);
-  assert.equal(await cell.innerText(),'TRAB');
+  assert.equal(await cell.innerText(),'');
   assert.deepEqual(await p.evaluate(()=>{const c=estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-05');return [c.inicio,c.fim];}),['06:00','14:20']);
   assert.equal(await p.locator('#v347Lista [data-moavi-ferias="1008"]').count(),1);
   assert.equal(await p.locator('#selecaoDomingosManual [data-moavi-card="2027-01-10"]').count(),1);
@@ -218,12 +234,15 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(await card440.evaluate(el=>el.open),true);
   await p.evaluate(()=>window.v45GotoStep(5,false));
   // Native preview and the main table have the identical edited cell.
-  assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]').innerText(),'TRAB');
+  assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]').innerText(),'');
   await p.waitForFunction(()=>!!estadoFinalMes.moavi.auditoria);
+  // V443: o card importado usa apenas o auditor do histórico, não o antigo manual.
+  await p.evaluate(()=>window.v227Auditar());
+  assert.equal(await p.locator('.v227-aud').count(),0,'auditor antigo não deve criar bloqueios na Moavi');
   // Optimize, retaining manual cells and locked balance.
   await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
   await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
-  assert.equal(await cell.innerText(),'TRAB');
+  assert.equal(await cell.innerText(),'');
   assert.deepEqual(await p.evaluate(()=>{const c=estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-05');return [c.inicio,c.fim];}),['06:00','14:20']);
   assert.deepEqual(await p.evaluate(()=>estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-24')),snapshot.resultado.estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-24'));
   // Use the existing branch-authorized save; capture the project instead of contacting production.
@@ -265,11 +284,15 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await p.evaluate(()=>window.v45GotoStep(5,false));
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2026-12-31"]').count(),0);
   const antesHistorico=JSON.stringify(h.pessoas.map(x=>x.contextoAnterior));
-  await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
+  const balancoOriginal=JSON.stringify(h.original.map(p=>p.celulas.find(c=>c.data==='2027-01-24')));
+  // Gerar escala também precisa ficar no motor do PDF, com o balanço intacto.
+  await p.evaluate(()=>{$('otimizarFolgasAviso').textContent='';$('btnGerar').click();});
   await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
   h=await p.evaluate(()=>estadoFinalMes.moavi);
   assert.equal(JSON.stringify(h.pessoas.map(x=>x.contextoAnterior)),antesHistorico);
   assert.equal(JSON.stringify(h.pessoas.map(p=>p.celulas[2])),herdadoAntes);
+  assert.equal(JSON.stringify(h.pessoas.map(p=>p.celulas.find(c=>c.data==='2027-01-24'))),balancoOriginal);
+  assert.equal(await p.locator('.v227-aud').count(),0);
   assert.equal(h.pessoas[0].celulas.length,31);
   assert.equal(h.auditoria.cobertura.some(d=>d.data.startsWith('2026-')),false);
   assert.equal(await p.evaluate(()=>window.v147MontarProjeto().resultado.estadoFinalMes.moavi.datasContexto.at(-1)),'2026-12-31');
@@ -284,13 +307,14 @@ function fixtureAuditoria(quadros, inicio='2027-01-04', dias=28){
   celulas:datas.map((data,j)=>folgas(j)?{data,tipo:'FOLGA'}:{data,tipo:'TRABALHA',inicio:ini,fim})
  }))};
 }
-test('V435: auditoria identifica abertura e intermediário ausentes mesmo sem candidato',async()=>{
+test('V443: auditoria exige abertura, mas não intermediário quando o setor não tem esse horário',async()=>{
  const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
  const dados=fixtureAuditoria([['14:00','22:20',j=>j%7===1||j%7===6],['14:00','22:20',j=>j%7===2||j%7===3]]);
  const r=otimizarMoavi(dados);
  assert.equal(r.auditoria.pronta,false);
- assert.ok(r.auditoria.cobertura.some(x=>x.data==='2027-01-04'&&x.faltas.includes('Abertura')&&x.faltas.includes('Intermediário')));
+ assert.ok(r.auditoria.cobertura.some(x=>x.data==='2027-01-04'&&x.faltas.includes('Abertura')&&!x.faltas.includes('Intermediário')));
  assert.equal(r.coberturaDepois[0].intermediario,0);
+ assert.ok(r.auditoria.cobertura.every(x=>!x.faltas.includes('Intermediário')));
 });
 test('V435: recupera segunda folga semanal sem retirar a cobertura dos três horários',async()=>{
  const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
@@ -471,4 +495,21 @@ test('V442: domingo de 03/01 veio do mês anterior e permanece exatamente igual 
  assert.deepEqual(novo.pessoas.map(p=>p.celulas[i]),orig);
  assert.ok(novo.alteracoes.some(x=>x.data==='2027-01-03'&&x.matricula==='1'&&x.depois.tipo==='TRABALHA'));
  assert.ok(novo.alteracoes.some(x=>x.data==='2027-01-10'||x.data==='2027-01-17'||x.data==='2027-01-24'||x.data==='2027-01-31'));
+});
+
+
+test('V443: duas equipes 1×1 completas por horário, apesar do balanço, com cobertura diária e 5×2',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria(Array.from({length:12},(_,i)=>{
+  const h=[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']][Math.floor(i/4)];
+  return [...h,j=>(j%7===6&&i%4<3&&j!==20)||j%7===i%5||(j%7===(i+2)%5&&i%4===3)];
+ }));
+ const antes=JSON.stringify(dados),r=otimizarMoavi(dados,{fechamentoDomingo:'20:20',balancos:['2027-01-24']});
+ const equipes=[6,13,27].map(j=>r.pessoas.filter(p=>p.celulas[j].tipo==='TRABALHA'));
+ for(const e of equipes){assert.equal(e.length,6);for(const h of ['06:00','10:00','14:00'])assert.equal(e.filter(p=>p.habitual.inicio===h).length,2);}
+ assert.deepEqual(equipes[0].map(p=>p.matricula),equipes[2].map(p=>p.matricula));
+ assert.ok(equipes[1].every(p=>!equipes[0].includes(p)));
+ assert.ok(r.coberturaDepois.every(d=>d.abertura&&d.intermediario&&d.fechamento));
+ assert.equal(r.auditoria.folgas.length,0);assert.equal(r.auditoria.cobertura.length,0);
+ assert.deepEqual(r.pessoas.map(p=>p.celulas[20]),dados.pessoas.map(p=>p.celulas[20]));assert.equal(JSON.stringify(dados),antes);
 });
