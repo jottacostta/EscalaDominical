@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V441</title>
+<title>Escala de Setores — V442</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V442 [ChatGPT] — FOLGAS ESPALHADAS NA MOAVI: prioriza separar folgas duplas e triplas sem perder cobertura; só exibe horários de domingo na tabela; mantém o primeiro domingo já fechado no PDF anterior.
 V441 [ChatGPT] — CF DA MOAVI: reconhece compensação de feriado, separada do DSR; usa F seguido do dia do feriado quando a origem é identificável.
 V440 [ChatGPT] — FOLGAS DE FERIADO MOAVI: sugere compensações distribuídas entre DSR, mantendo cobertura por cargo e horário.
 V439 [ChatGPT] — CARDS E ROLAGEM MOAVI: mantém feriados e domingos abertos e preserva a posição da tabela durante as atualizações, sem alterar a escala.
@@ -3283,7 +3284,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V441 · Compensação CF da Moavi</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V442 · Folgas espalhadas na Moavi</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -22899,6 +22900,9 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
 (function(){
  const mat=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
  const cp=x=>JSON.parse(JSON.stringify(x));
+ // V442: identifica a virada também em históricos anteriores à nova marcação.
+ const herdadoMoavi=(h,data)=>Number(data.slice(8))<=7&&new Date(data+'T12:00:00Z').getUTCDay()===0&&
+   (Array.isArray(h.domingosHerdados)?h.domingosHerdados.includes(data):!!h.datasContexto?.length&&h.datasContexto.at(-1).slice(0,7)!==data.slice(0,7));
  const caminho=()=>/\/setores\/(?:index\.html)?$/.test(location.pathname)?'./moavi/':'./setores/moavi/';
  const api=()=>import(caminho()+'historico.mjs');
  const ativo=(mes=+$('mes').value,ano=+$('ano').value)=>{
@@ -22927,7 +22931,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  const feriasAntes=window.estaDeFeriasNaData;
  window.estaDeFeriasNaData=function(i,dt){if(!(dt instanceof Date))return feriasAntes?.call(this,i,dt)||false;const h=ativo(dt.getMonth(),dt.getFullYear()),c=h&&cel(h,i,dt);return c&&c.tipo!=='INDEFINIDA'?c.tipo==='FERIAS':feriasAntes?.call(this,i,dt)||false;};
  const rotuloCompMoavi=c=>c?.feriadoOrigem?'F'+Number(c.feriadoOrigem.slice(8)):'FOLGA FER.';
- const rotuloMoavi=c=>!c||c.tipo==='INDEFINIDA'?'Sem registro':c.tipo==='TRABALHA'?'Trabalha · '+c.inicio+'-'+c.fim:c.tipo==='FOLGA'?'DSR / Folga':c.tipo==='FERIADO'?(c.feriadoOrigem?rotuloCompMoavi(c)+' · Folga de feriado':'Folga de feriado'):c.tipo==='FERIAS'?'FÉRIAS':'AF · Afastado';
+ const rotuloMoavi=c=>!c||c.tipo==='INDEFINIDA'?'Sem registro':c.tipo==='TRABALHA'?(new Date(c.data+'T12:00:00').getDay()===0?'Trabalha · '+c.inicio+'-'+c.fim:'Trabalha'):c.tipo==='FOLGA'?'DSR / Folga':c.tipo==='FERIADO'?(c.feriadoOrigem?rotuloCompMoavi(c)+' · Folga de feriado':'Folga de feriado'):c.tipo==='FERIAS'?'FÉRIAS':'AF · Afastado';
  // V440: sugestões calculadas sobre as células atuais, reservando as datas
  // em conjunto. Alterações reais recalculam; o timer de um segundo não redesenha.
  const propostasMoavi=new WeakMap();
@@ -22950,17 +22954,17 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    }catch(e){console.warn('[V440]',e);propostasMoavi.delete(h);}
  }
  function cardDia(h,data,feriado){
-   const dt=new Date(data+'T12:00:00'),protegido=h.opcoes.balancos.includes(data),dia=+data.slice(8),mes=+data.slice(5,7)-1;
+   const dt=new Date(data+'T12:00:00'),herdado=herdadoMoavi(h,data),protegido=h.opcoes.balancos.includes(data)||herdado,dia=+data.slice(8),mes=+data.slice(5,7)-1;
    const rows=equipe.map((f,i)=>({f,c:cel(h,i,dt),t:tipo(h,i,dt)})).map(({f,c,t})=>({f,c:c||{data,tipo:t},t}));
    const contar=t=>rows.filter(r=>r.t===t).length;
    const resumo=contar('TRABALHA')+' trabalhando · '+contar('FOLGA')+' DSR/folga · '+contar('FERIADO')+' folga de feriado · '+contar('FERIAS')+' férias · '+contar('AF')+' AF · '+contar('INDEFINIDA')+' sem registro';
-   const nome=feriado?(h.opcoes.feriados.includes(data)?feriados(dt.getFullYear(),mes)[dia]||'Feriado':'Folga compensatória'):(protegido?'Domingo de balanço':'Domingo');
+   const nome=feriado?(h.opcoes.feriados.includes(data)?feriados(dt.getFullYear(),mes)[dia]||'Feriado':'Folga compensatória'):(herdado?'Domingo confirmado no mês anterior':protegido?'Domingo de balanço':'Domingo');
    const pessoas=rows.map(({f,c,t})=>{
      const edit=c.tipo!=='INDEFINIDA'&&!['AF','FERIAS'].includes(t)&&!protegido;
      const props=edit?' data-moavi-mat="'+htmlEsc(mat(f.matricula))+'" data-moavi-data="'+data+'"':' disabled';
      const titulo=t==='AF'?'AF · Afastado':rotuloMoavi(c);
      const sugestao=feriado&&t==='TRABALHA'?avisoCompensacao(h,data,f):'';
-     const intervalos=c.intervalos?.length===2?'<small>Jornada: '+htmlEsc(c.intervalos.map(x=>x.inicio+'-'+x.fim).join(' / '))+'</small>':'';
+     const intervalos=dt.getDay()===0&&c.intervalos?.length===2?'<small>Jornada: '+htmlEsc(c.intervalos.map(x=>x.inicio+'-'+x.fim).join(' / '))+'</small>':'';
      return '<div class="v438-pessoa '+(t==='FERIAS'||t==='AF'?'v438-fora':'')+'"><span><b>'+htmlEsc(f.nome)+'</b><small>'+htmlEsc(f.cargo)+'</small>'+intervalos+sugestao+'</span><button type="button" class="btn secondary sm"'+props+'>'+htmlEsc(titulo)+'</button></div>';
    }).join('');
    const n=feriado?propostasDoFeriado(h,data).filter(s=>s.tipo==='sugestao').length:0;
@@ -23050,7 +23054,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    const a=h.auditoria;
    $('validacao').className='alert warn';
    $('validacao').textContent='Escala importada da Moavi · '+h.inicio.split('-').reverse().join('/')+' a '+h.fim.split('-').reverse().join('/')+
-     '. '+(a?'Conferência: '+a.cobertura.length+' dia(s) com cobertura a revisar; '+a.folgas.length+' semana(s) com folgas a conferir; '+(a.lacunas?.length||0)+' registro(s) em branco.':'Ainda não conferida pelo Gabriel.')+' Dias não importados ficam em branco.';
+     '. '+(a?'Conferência: '+a.cobertura.length+' dia(s) com cobertura a revisar; '+a.folgas.length+' semana(s) com folgas a conferir; '+(a.lacunas?.length||0)+' registro(s) em branco; '+(a.casadas?.length||0)+' pessoa(s) com folgas consecutivas a conferir.':'Ainda não conferida pelo Gabriel.')+' Dias não importados ficam em branco.';
    $('statusBadge').textContent='Histórico Moavi editável';
  }
  let serial=0;
@@ -23066,10 +23070,10 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
      html+='<tr><td><b>'+htmlEsc(f.nome)+'</b></td><td>'+htmlEsc(f.cargo)+'</td><td>'+htmlEsc(f.setor)+'</td>';
      for(let d=1;d<=dias;d++){
        const dt=new Date(ano,mes,d),data=chaveDataLocal(dt),c=cel(h,i,dt),t=tipo(h,i,dt);
-       let texto=t==='TRABALHA'?c.inicio+'-'+c.fim:t==='FOLGA'?(dt.getDay()===0?'FOLGA DOM':'DSR'):t==='FERIADO'?rotuloCompMoavi(c):t==='FERIAS'?'FÉRIAS':t==='AF'?'AF':'—';
+       let texto=t==='TRABALHA'?(dt.getDay()===0?c.inicio+'-'+c.fim:h.opcoes.feriados.includes(data)?'TRAB FER.':'TRAB'):t==='FOLGA'?(dt.getDay()===0?'FOLGA DOM':'DSR'):t==='FERIADO'?rotuloCompMoavi(c):t==='FERIAS'?'FÉRIAS':t==='AF'?'AF':'—';
        let cl=t==='FOLGA'?'f':t==='FERIADO'?'folgafer':t==='FERIAS'||t==='AF'?'ferias':t==='TRABALHA'&&dt.getDay()===0?'dom':'t';
        if(t==='FOLGA')porDia[d]++;
-       const edit=c&&!['AF','FERIAS','INDEFINIDA'].includes(t)&&!h.opcoes.balancos.includes(data);
+       const edit=c&&!['AF','FERIAS','INDEFINIDA'].includes(t)&&!h.opcoes.balancos.includes(data)&&!herdadoMoavi(h,data);
        html+='<td class="'+cl+'"'+(edit?' data-moavi-mat="'+htmlEsc(mat(f.matricula))+'" data-moavi-data="'+data+'" tabindex="0" role="button" title="Toque para editar"':'')+'>'+htmlEsc(texto)+'</td>';
      }
      html+='</tr>';
@@ -23092,7 +23096,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  }
  window.v437RenderMoavi=(mes,ano)=>{const h=ativo(mes,ano);if(!h){if($('v437VerAlteracoes'))$('v437VerAlteracoes').hidden=true;return false;}return render(h);};
  window.v437RenderPrevia=()=>{const h=ativo();if(!h)return false;if(!previaMoaviAtual(h))render(h);return true;}; // V439: a consulta de 1 s não recria a interface
- window.v437ExcelMoavi=(i,dt)=>{const h=ativo(dt.getMonth(),dt.getFullYear());if(!h)return null;const c=cel(h,i,dt),t=tipo(h,i,dt);return t==='TRABALHA'?c.inicio+'-'+c.fim:t==='FOLGA'?'DSR':t==='FERIADO'?(c.feriadoOrigem?rotuloCompMoavi(c):'F FER'):t==='FERIAS'?'FÉRIAS':t==='AF'?'AF':'—';};
+ window.v437ExcelMoavi=(i,dt)=>{const h=ativo(dt.getMonth(),dt.getFullYear());if(!h)return null;const c=cel(h,i,dt),t=tipo(h,i,dt);return t==='TRABALHA'?(dt.getDay()===0?c.inicio+'-'+c.fim:h.opcoes.feriados.includes(chaveDataLocal(dt))?'TRAB FER.':'TRAB'):t==='FOLGA'?(dt.getDay()===0?'FOLGA DOM':'DSR'):t==='FERIADO'?(c.feriadoOrigem?rotuloCompMoavi(c):'F FER'):t==='FERIAS'?'FÉRIAS':t==='AF'?'AF':'—';};
  window.v437AbrirMoavi=async function(dados,opcoes,proposta,origem,setor){
    const m=await api();
    if(origem!==window.escalaSync?.importacaoFPRE?.()||setor!==$('setorSelecionado').value)throw Error('A filial ou o setor mudou. Importe de novo.');
@@ -23117,7 +23121,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    return true;
  };
  function comparar(h){
-   const renderC=c=>c.tipo==='TRABALHA'?c.inicio+'-'+c.fim:c.tipo==='FOLGA'?'DSR / Folga':c.tipo==='FERIADO'?'Folga de feriado':c.tipo;
+   const renderC=c=>c.tipo==='TRABALHA'?(new Date(c.data+'T12:00:00').getDay()===0?c.inicio+'-'+c.fim:h.opcoes.feriados.includes(c.data)?'TRAB FER.':'TRAB'):c.tipo==='FOLGA'?'DSR / Folga':c.tipo==='FERIADO'?'Folga de feriado':c.tipo;
    const linhas=[];
    for(const p of h.pessoas){const o=h.original.find(x=>mat(x.matricula)===mat(p.matricula));if(!o)continue;for(const c of p.celulas){const a=o.celulas.find(x=>x.data===c.data);if(a&&renderC(a)!==renderC(c))linhas.push([p.nome,c.data.split('-').reverse().join('/'),renderC(a),renderC(c)]);}}
    const d=document.createElement('dialog');d.className='moavi-edit-dialog';d.style.width='min(95vw,720px)';
@@ -23156,7 +23160,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  document.addEventListener('click',async e=>{
    if(e.target.id!=='btnOtimizarFolgas'||!ativo())return;
    e.stopImmediatePropagation();const h=ativo(),btn=e.target,antes=JSON.stringify(h.pessoas);btn.disabled=true;$('otimizarFolgasAviso').textContent='Gabriel está otimizando a escala importada…';
-   try{const m=await api();const r=await new Promise((resolve,reject)=>{const w=new Worker(caminho()+'worker.mjs',{type:'module'});w.onmessage=e=>{w.terminate();e.data.ok?resolve(e.data.resultado):reject(Error(e.data.erro));};w.onerror=()=>{w.terminate();reject(Error('Falha no cálculo.'));};w.postMessage({dados:m.dadosHistorico(h),opcoes:h.opcoes});});if(ativo()!==h)return;if(JSON.stringify(h.pessoas)!==antes){$('otimizarFolgasAviso').textContent='A escala mudou; clique em Otimizar novamente.';return;}h.pessoas=r.pessoas;h.auditoria=r.auditoria;refletir(h);render(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();$('otimizarFolgasAviso').textContent=r.alteracoes.length+' ajustes aplicados; confira a tabela.';}catch(e){$('otimizarFolgasAviso').textContent=e.message;}finally{btn.disabled=false;}
+   try{const m=await api();const r=await new Promise((resolve,reject)=>{const w=new Worker(caminho()+'worker.mjs',{type:'module'});w.onmessage=e=>{w.terminate();e.data.ok?resolve(e.data.resultado):reject(Error(e.data.erro));};w.onerror=()=>{w.terminate();reject(Error('Falha no cálculo.'));};w.postMessage({dados:m.dadosHistorico(h),opcoes:h.opcoes});});if(ativo()!==h)return;if(JSON.stringify(h.pessoas)!==antes){$('otimizarFolgasAviso').textContent='A escala mudou; clique em Otimizar novamente.';return;}h.pessoas=r.pessoas;h.auditoria=r.auditoria;refletir(h);render(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();$('otimizarFolgasAviso').textContent=r.alteracoes.length+' ajustes aplicados; '+(r.auditoria.casadas?.length||0)+' pessoa(s) ainda com folgas consecutivas. Confira a tabela.';}catch(e){$('otimizarFolgasAviso').textContent=e.message;}finally{btn.disabled=false;}
  },true);
  for(const nome of ['v147RestaurarProjeto','v290RestaurarProjeto']){
    const orig=window[nome];if(typeof orig!=='function')continue;
