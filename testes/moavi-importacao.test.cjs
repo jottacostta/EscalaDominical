@@ -195,6 +195,21 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(await p.locator('#feriadosArea [data-moavi-card="2027-01-20"]').count(),1);
   assert.equal(await p.locator('#tabelaEscala').getByText('AF',{exact:true}).count(),28);
   assert.equal(await p.locator('#tabelaEscala').getByText('FÉRIAS',{exact:true}).count(),28);
+  // V440: aceitar no próprio card, preservar DSR e registrar a origem.
+  await p.evaluate(()=>window.v45GotoStep(4,false));
+  const card440=p.locator('#feriadosArea [data-moavi-card="2027-01-20"]');
+  if(!await card440.evaluate(el=>el.open))await card440.locator('summary').click();
+  const sugestao440=card440.locator('[data-moavi-comp]').first();
+  await sugestao440.waitFor({timeout:10000});
+  const mat440=await sugestao440.getAttribute('data-moavi-comp'),data440=await sugestao440.getAttribute('data-moavi-sugestao');
+  const dsr440=await p.evaluate(()=>JSON.stringify(estadoFinalMes.moavi.pessoas.map(p=>p.celulas.filter(c=>c.tipo==='FOLGA'))));
+  await sugestao440.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await sugestao440.click();
+  await p.waitForFunction(({m,d})=>estadoFinalMes.moavi.pessoas.find(p=>p.matricula===m).celulas.find(c=>c.data===d).feriadoOrigem==='2027-01-20',{m:mat440,d:data440});
+  assert.equal(await p.evaluate(()=>JSON.stringify(estadoFinalMes.moavi.pessoas.map(p=>p.celulas.filter(c=>c.tipo==='FOLGA')))),dsr440);
+  assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="'+mat440+'"][data-moavi-data="'+data440+'"]').innerText(),'FOLGA FER.');
+  assert.equal(await card440.evaluate(el=>el.open),true);
+  await p.evaluate(()=>window.v45GotoStep(5,false));
   // Native preview and the main table have the identical edited cell.
   assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]').innerText(),'06:00-14:20');
   await p.waitForFunction(()=>!!estadoFinalMes.moavi.auditoria);
