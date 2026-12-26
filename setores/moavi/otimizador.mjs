@@ -1,4 +1,5 @@
 // Otimizador de importações Moavi. Somente propostas locais; não escreve na escala original.
+import {domingosHerdados} from './leitor.mjs';
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
 const mat=s=>String(s??'').trim().replace(/^0+(?=\d)/,'');
 const minutos=s=>{const m=String(s).match(/^(\d{1,2}):([0-5]\d)$/);return m&&+m[1]<24?+m[1]*60+ +m[2]:null;};
@@ -296,11 +297,20 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  // V438: o contexto anterior é somente leitura e não integra a tabela do mês.
  const anteriores=dados.datasContexto||[],inicioAlvo=anteriores.length,datas=[...anteriores,...dados.datas];
  const pessoas=structuredClone(dados.pessoas).map(p=>({...p,celulas:[...anteriores.map(d=>p.contextoAnterior?.find(c=>c.data===d)||{data:d,tipo:'INDEFINIDA'}),...p.celulas]})),original=structuredClone(pessoas);
- const bs=new Set(opcoes.balancos||[]),hs=new Set(opcoes.feriados||[]);
- const sem=semanas(datas),ctx={datas,inicioAlvo,original,originalMap:new Map(original.map(p=>[p.matricula,p])),balancos:bs,travadas:new Set([...bs,...hs,...anteriores]),semanas:sem,semanaCompleta:new Set(sem.filter(w=>w.length===7&&dia(datas[w[0]])===1&&dia(datas[w.at(-1)])===0).flat()),abertura:minutos(opcoes.abertura||'07:00'),fechamento:minutos(opcoes.fechamento||'22:00'),fechamentoDomingo:minutos(opcoes.fechamentoDomingo||'20:20'),horariosDomingo:opcoes.horariosDomingo||[]};
+ const bs=new Set(opcoes.balancos||[]),hs=new Set(opcoes.feriados||[]),herdados=domingosHerdados(dados);
+ const sem=semanas(datas),ctx={datas,inicioAlvo,original,originalMap:new Map(original.map(p=>[p.matricula,p])),balancos:bs,travadas:new Set([...bs,...hs,...anteriores,...herdados]),semanas:sem,semanaCompleta:new Set(sem.filter(w=>w.length===7&&dia(datas[w[0]])===1&&dia(datas[w.at(-1)])===0).flat()),abertura:minutos(opcoes.abertura||'07:00'),fechamento:minutos(opcoes.fechamento||'22:00'),fechamentoDomingo:minutos(opcoes.fechamentoDomingo||'20:20'),horariosDomingo:opcoes.horariosDomingo||[]};
+ const antes=construirCusto(pessoas,ctx).atual(),coberturaAntes=datas.map((_,i)=>cobertura(pessoas,i,ctx));
+ // V442: em históricos abertos antes da proteção, restaurar o domingo
+ // encerrado a partir da célula ORIGINAL do PDF, apenas ao otimizar.
+ if(!somenteAuditar&&herdados.length){
+  const originais=new Map((dados.originaisDomingos||[]).map(p=>[mat(p.matricula),p.celulas]));
+  for(const p of pessoas)for(const d of herdados){
+   const c=originais.get(mat(p.matricula))?.find(c=>c.data===d),i=datas.indexOf(d);
+   if(c&&i>=inicioAlvo)p.celulas[i]=structuredClone(c);
+  }
+ }
  const avaliador=construirCusto(pessoas,ctx);
- const antes=avaliador.atual(),coberturaAntes=datas.map((_,i)=>cobertura(pessoas,i,ctx));
- let nota=antes;
+ let nota=avaliador.atual();
  for(let rodada=0;!somenteAuditar&&rodada<5;rodada++){
   const inicial=nota;
   nota=trocasDomingo(pessoas,ctx,nota,avaliador);

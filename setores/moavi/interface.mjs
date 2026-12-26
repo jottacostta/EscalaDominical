@@ -1,4 +1,4 @@
-import {lerMoavi,combinarMoavi} from './leitor.mjs';
+import {lerMoavi,combinarMoavi,domingosHerdados} from './leitor.mjs';
 import {matricularMoavi} from './otimizador.mjs';
 import {vincularCF,rotuloCompensacao} from './historico.mjs';
 import * as pdfjs from './vendor/pdf.min.mjs';
@@ -81,6 +81,7 @@ export function abrirMoavi(getContext,abrirHistorico){
    if(campos.size)add(pre,'p','Preencha somente os cargos ou horários que os documentos não informam. Vale apenas para esta proposta.');
 
    add(pre,'h3','2. Confirmar dias protegidos');add(pre,'p','Marque feriados e balanços: Gabriel não muda quem trabalha nem os horários nessas datas.');
+   const herdados=domingosHerdados(dados);if(herdados.length)add(pre,'p','Domingo '+herdados.map(br).join(', ')+' já fechado no PDF do mês anterior; permanece exatamente como na Moavi.');
    const area=add(pre,'div');area.className='moavi-datas moavi-no-print';
    const controles=dados.datas.map(data=>{const l=add(area,'label');add(l,'span',br(data));const x=add(l,'select');x.setAttribute('aria-label','Proteção de '+br(data));for(const [v,t] of [['','Livre'],['feriado','Feriado'],['balanco','Balanço']]){const opt=add(x,'option',t);opt.value=v;}x.value=(ctx.balancos||[]).includes(data)?'balanco':(ctx.feriados||[]).includes(data)?'feriado':'';return {data,x};});
    add(pre,'p','Confira os horários mínimos de cobertura da loja.');

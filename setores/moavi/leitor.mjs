@@ -74,6 +74,15 @@ export async function lerMoavi(bytes,pdfjs,canvasFactory){
 }
 // V438: junta os PDFs pela matrícula e pela data real. O mês do PDF mais
 // recente é o mês-alvo; o último domingo do PDF anterior entra se cair nele.
+// V442: primeiro domingo que pertence ao PDF do mês anterior é uma escala
+// já fechada. Históricos antigos não tinham o campo; o contexto anterior
+// contíguo permite reconhecer a mesma virada sem inventar datas.
+export function domingosHerdados(dados){
+ const primeiro=(dados.datas||[]).find(d=>Number(d.slice(8))<=7&&new Date(d+'T12:00:00Z').getUTCDay()===0);
+ if(!primeiro)return [];
+ if(Array.isArray(dados.domingosHerdados))return dados.domingosHerdados.includes(primeiro)?[primeiro]:[];
+ return dados.datasContexto?.length&&dados.datasContexto.at(-1).slice(0,7)!==primeiro.slice(0,7)?[primeiro]:[];
+}
 export function combinarMoavi(arquivos){
  if(!arquivos.length)throw Error('Selecione um ou mais PDFs.');
  const filial=arquivos[0].filial;
@@ -113,5 +122,6 @@ export function combinarMoavi(arquivos){
  }
  const cel=(p,data)=>p.celulas.get(data)||{data,tipo:'INDEFINIDA'};
  const equipe=[...pessoas.values()].filter(p=>datas.some(d=>p.celulas.has(d))).map(p=>({matricula:p.matricula,nome:p.nome,grupo:p.grupo,celulas:datas.map(d=>cel(p,d)),contextoAnterior:datasContexto.map(d=>cel(p,d))}));
- return {filial,inicio,fim,datas,datasContexto,pessoas:equipe,problemas};
+ const herdados=datas.filter(d=>Number(d.slice(8))<=7&&new Date(d+'T12:00:00Z').getUTCDay()===0&&arquivos.some(a=>a.inicio<mes+'-01'&&a.datas.includes(d)));
+ return {filial,inicio,fim,datas,datasContexto,domingosHerdados:herdados,pessoas:equipe,problemas};
 }
