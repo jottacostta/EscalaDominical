@@ -123,6 +123,19 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   const feriado=p.locator('#feriadosArea [data-moavi-card="2027-01-20"]');
   await feriado.locator('summary').click();
   const pessoaFer=feriado.locator('button[data-moavi-mat="1000"]');assert.match(await pessoaFer.innerText(),/DSR/);
+  // V443: o feriado importado mantém cabeçalho amarelo, inclusive na prévia e no papel.
+  for(const id of ['#tabelaEscala','#previaTabelaFolgas']){
+    const cab=p.locator(id+' th[data-moavi-feriado="2027-01-20"]');
+    assert.equal(await cab.count(),1);
+    assert.equal(await cab.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 204, 0)');
+    const trabalho=p.locator(id+' td[data-moavi-mat="1002"][data-moavi-data="2027-01-20"]');
+    assert.equal(await trabalho.innerText(),'TRAB FER.');
+    assert.equal(await trabalho.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 204, 0)');
+    assert.equal(await p.locator(id+' td[data-moavi-mat="1000"][data-moavi-data="2027-01-20"]').innerText(),'DSR');
+  }
+  await p.emulateMedia({media:'print'});
+  assert.equal(await p.locator('#tabelaEscala th[data-moavi-feriado="2027-01-20"]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 204, 0)');
+  await p.emulateMedia({media:'screen'});
   // V439: deixe o feriado aberto e a prévia longe da primeira coluna
   // durante mais de duas atualizações automáticas (reproduz relato no celular).
   const previa=p.locator('#previaFolgasConteudo .table-wrap');
@@ -181,7 +194,10 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await p.evaluate(()=>window.v45GotoStep(5,false));
 
   assert.match(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-10"]').innerText(),/^\d{2}:\d{2}-\d{2}:\d{2}$/);
-  assert.equal(await p.evaluate(()=>window.v437ExcelMoavi(equipe.findIndex(f=>String(f.matricula)==='1000'),new Date(2027,0,4))),'TRAB');
+  assert.equal(await p.evaluate(()=>window.v437ExcelMoavi(equipe.findIndex(f=>String(f.matricula)==='1000'),new Date(2027,0,4))),'');
+  // V443: dias de trabalho comuns ficam em branco na tabela, prévia e Excel.
+  assert.equal(await p.evaluate(()=>_excelStatus(equipe.findIndex(f=>String(f.matricula)==='1000'),new Date(2027,0,4),0,2027)),'');
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-04"]').innerText(),'');
   const cell=p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]');
   assert.equal(await cell.innerText(),'DSR');
   await cell.click();
@@ -189,13 +205,13 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await edit.locator('input').nth(0).fill('06:00');await edit.locator('input').nth(1).fill('14:20');
   await edit.getByRole('button',{name:'Salvar alteração'}).click();
   await p.waitForFunction(()=>estadoFinalMes.moavi.pessoas[0].celulas[1].manual===true);
-  assert.equal(await cell.innerText(),'TRAB');
+  assert.equal(await cell.innerText(),'');
   assert.deepEqual(await p.evaluate(()=>{const c=estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-05');return [c.inicio,c.fim];}),['06:00','14:20']);
   const snapshot=await p.evaluate(()=>window.v147MontarProjeto());
   assert.equal(snapshot.resultado.estadoFinalMes.moavi.original[0].celulas[1].tipo,'FOLGA');
   assert.equal(snapshot.resultado.estadoFinalMes.moavi.pessoas[0].celulas[1].tipo,'TRABALHA');
   await p.evaluate(s=>window.escalaSyncAdapter.restaurar(s),snapshot);
-  assert.equal(await cell.innerText(),'TRAB');
+  assert.equal(await cell.innerText(),'');
   assert.deepEqual(await p.evaluate(()=>{const c=estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-05');return [c.inicio,c.fim];}),['06:00','14:20']);
   assert.equal(await p.locator('#v347Lista [data-moavi-ferias="1008"]').count(),1);
   assert.equal(await p.locator('#selecaoDomingosManual [data-moavi-card="2027-01-10"]').count(),1);
@@ -218,12 +234,12 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(await card440.evaluate(el=>el.open),true);
   await p.evaluate(()=>window.v45GotoStep(5,false));
   // Native preview and the main table have the identical edited cell.
-  assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]').innerText(),'TRAB');
+  assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]').innerText(),'');
   await p.waitForFunction(()=>!!estadoFinalMes.moavi.auditoria);
   // Optimize, retaining manual cells and locked balance.
   await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
   await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
-  assert.equal(await cell.innerText(),'TRAB');
+  assert.equal(await cell.innerText(),'');
   assert.deepEqual(await p.evaluate(()=>{const c=estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-05');return [c.inicio,c.fim];}),['06:00','14:20']);
   assert.deepEqual(await p.evaluate(()=>estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-24')),snapshot.resultado.estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-24'));
   // Use the existing branch-authorized save; capture the project instead of contacting production.

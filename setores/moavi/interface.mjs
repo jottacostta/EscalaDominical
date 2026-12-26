@@ -5,7 +5,7 @@ import * as pdfjs from './vendor/pdf.min.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const e=(tag,txt)=>{const a=document.createElement(tag);if(txt!=null)a.textContent=txt;return a;};
 const add=(p,tag,txt)=>{const a=e(tag,txt);p.append(a);return a;};
-const fmt=c=>c.tipo==='TRABALHA'?(new Date(c.data+'T12:00:00Z').getUTCDay()===0?c.inicio+'–'+c.fim:'TRAB'):c.tipo==='FERIADO'?rotuloCompensacao(c):({FOLGA:'DSR / FOLGA',FERIAS:'FÉRIAS',FERIADO:'FOLGA FERIADO',AF:'AF',INDEFINIDA:'CONFERIR'})[c.tipo]||c.tipo;
+const fmt=c=>c.tipo==='TRABALHA'?(new Date(c.data+'T12:00:00Z').getUTCDay()===0?c.inicio+'–'+c.fim:''):c.tipo==='FERIADO'?rotuloCompensacao(c):({FOLGA:'DSR / FOLGA',FERIAS:'FÉRIAS',FERIADO:'FOLGA FERIADO',AF:'AF',INDEFINIDA:'CONFERIR'})[c.tipo]||c.tipo;
 const br=d=>d.slice(8,10)+'/'+d.slice(5,7);
 const norm=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
 function csv(rows){
@@ -26,6 +26,7 @@ export function abrirMoavi(getContext,abrirHistorico){
  .moavi-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.moavi-controls button,.moavi-dialog button{min-height:44px;padding:10px;border:1px solid #9ababf;border-radius:9px;background:#fff;color:#0047ba;font-weight:bold;cursor:pointer}
  .moavi-controls button[data-primary]{background:#0047ba;color:#fff}.moavi-dialog button:disabled{opacity:.6;cursor:not-allowed}
  .moavi-table-wrap{overflow:auto;max-height:55vh;margin:10px 0;border:1px solid #b7d2df}.moavi-table-wrap table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}.moavi-table-wrap td,.moavi-table-wrap th{padding:8px;border-bottom:1px solid #dce8ef;white-space:nowrap;text-align:left}.moavi-table-wrap th{position:sticky;top:0;background:#e8f5fc;color:#063e73;z-index:1}
+ .moavi-table-wrap .moavi-fer-dia{background:#FFCC00!important;color:#111!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .moavi-msg{background:#e8f5fc;color:#063e73;padding:10px;border-radius:9px;white-space:pre-line}.moavi-warn{background:#fff1c7;color:#7a5700;padding:10px;border-radius:8px}.moavi-datas{display:flex;flex-wrap:wrap;gap:12px}.moavi-datas label{display:flex;gap:4px;align-items:center;min-height:38px}.moavi-datas input{min-height:20px}
  @media print{body.moavi-imprimir>*:not(.moavi-dialog){display:none!important}body.moavi-imprimir .moavi-dialog{display:block!important;position:static;width:100%;max-height:none;overflow:visible;border:0;padding:0}.moavi-dialog .moavi-no-print{display:none!important}.moavi-table-wrap{overflow:visible;max-height:none}.moavi-table-wrap table{font-size:10px;width:100%}.moavi-table-wrap th{position:static}.moavi-dialog::backdrop{display:none}}
  `);
@@ -128,7 +129,8 @@ export function abrirMoavi(getContext,abrirHistorico){
   tabela(resultado,cab,rows);
   if(dados.ausentes.length){add(resultado,'h3','Afastados (AF): somente na FPRE815');tabela(resultado,['Funcionário','Cargo','Situação'],dados.ausentes.map(p=>[p.nome,p.cargo,'AF · fora da operação']));}
   add(resultado,'h3','Tabela proposta completa');
-  tabela(resultado,['Funcionário','Cargo',...dados.datas.map(br)],r.pessoas.map(p=>[p.nome,p.cargo,...p.celulas.map(fmt)]));
+  const proposta=tabela(resultado,['Funcionário','Cargo',...dados.datas.map(br)],r.pessoas.map(p=>[p.nome,p.cargo,...p.celulas.map(fmt)]));
+  dados.datas.forEach((data,i)=>{if(ultimaOpcoes.feriados.includes(data)){proposta.tHead.rows[0].cells[i+2].classList.add('moavi-fer-dia');for(const [j,p] of r.pessoas.entries())if(p.celulas[i]?.tipo==='TRABALHA')proposta.tBodies[0].rows[j].cells[i+2].classList.add('moavi-fer-dia');}});
   const a=add(resultado,'div');a.className='moavi-controls moavi-no-print';
   const abrir=add(a,'button','📥 Abrir proposta na tabela mensal');abrir.onclick=async()=>{try{if(await abrirHistorico?.(dados,ultimaOpcoes,r.pessoas))close();}catch(err){mostrar(err.message);}};
   const exp=add(a,'button','⬇️ Baixar lista de alterações CSV');exp.onclick=()=>{const href=URL.createObjectURL(new Blob([csv([cab,...rows])],{type:'text/csv;charset=utf-8'}));const link=e('a');link.href=href;link.download='proposta_moavi_'+dados.inicio+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(href),250);};
