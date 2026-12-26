@@ -302,9 +302,9 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  const antes=construirCusto(pessoas,ctx).atual(),coberturaAntes=datas.map((_,i)=>cobertura(pessoas,i,ctx));
  // V442: em históricos abertos antes da proteção, restaurar o domingo
  // encerrado a partir da célula ORIGINAL do PDF, apenas ao otimizar.
- if(!somenteAuditar&&herdados.length){
+ if(!somenteAuditar&&(herdados.length||bs.size)){
   const originais=new Map((dados.originaisDomingos||[]).map(p=>[mat(p.matricula),p.celulas]));
-  for(const p of pessoas)for(const d of herdados){
+  for(const p of pessoas)for(const d of new Set([...herdados,...bs])){
    const c=originais.get(mat(p.matricula))?.find(c=>c.data===d),i=datas.indexOf(d);
    if(c&&i>=inicioAlvo)p.celulas[i]=structuredClone(c);
   }

@@ -236,6 +236,9 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   // Native preview and the main table have the identical edited cell.
   assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]').innerText(),'');
   await p.waitForFunction(()=>!!estadoFinalMes.moavi.auditoria);
+  // V443: o card importado usa apenas o auditor do histórico, não o antigo manual.
+  await p.evaluate(()=>window.v227Auditar());
+  assert.equal(await p.locator('.v227-aud').count(),0,'auditor antigo não deve criar bloqueios na Moavi');
   // Optimize, retaining manual cells and locked balance.
   await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
   await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
@@ -281,11 +284,15 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await p.evaluate(()=>window.v45GotoStep(5,false));
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2026-12-31"]').count(),0);
   const antesHistorico=JSON.stringify(h.pessoas.map(x=>x.contextoAnterior));
-  await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
+  const balancoOriginal=JSON.stringify(h.original.map(p=>p.celulas.find(c=>c.data==='2027-01-24')));
+  // Gerar escala também precisa ficar no motor do PDF, com o balanço intacto.
+  await p.evaluate(()=>{$('otimizarFolgasAviso').textContent='';$('btnGerar').click();});
   await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
   h=await p.evaluate(()=>estadoFinalMes.moavi);
   assert.equal(JSON.stringify(h.pessoas.map(x=>x.contextoAnterior)),antesHistorico);
   assert.equal(JSON.stringify(h.pessoas.map(p=>p.celulas[2])),herdadoAntes);
+  assert.equal(JSON.stringify(h.pessoas.map(p=>p.celulas.find(c=>c.data==='2027-01-24'))),balancoOriginal);
+  assert.equal(await p.locator('.v227-aud').count(),0);
   assert.equal(h.pessoas[0].celulas.length,31);
   assert.equal(h.auditoria.cobertura.some(d=>d.data.startsWith('2026-')),false);
   assert.equal(await p.evaluate(()=>window.v147MontarProjeto().resultado.estadoFinalMes.moavi.datasContexto.at(-1)),'2026-12-31');

@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V443 [ChatGPT] — TABELA MAIS LIMPA: dias úteis trabalhados ficam em branco, feriados destacados em amarelo inclusive ao importar da Moavi; sem mudar horários internos, folgas ou domingos.
+V443 [ChatGPT] — TABELA MAIS LIMPA: dias úteis trabalhados ficam em branco, feriados destacados em amarelo inclusive ao importar da Moavi; geração importada usa somente o auditor Moavi e preserva os horários do balanço.
 V442 [ChatGPT] — FOLGAS ESPALHADAS NA MOAVI: prioriza separar folgas duplas e triplas sem perder cobertura; só exibe horários de domingo na tabela; mantém o primeiro domingo já fechado no PDF anterior.
 V441 [ChatGPT] — CF DA MOAVI: reconhece compensação de feriado, separada do DSR; usa F seguido do dia do feriado quando a origem é identificável.
 V440 [ChatGPT] — FOLGAS DE FERIADO MOAVI: sugere compensações distribuídas entre DSR, mantendo cobertura por cargo e horário.
@@ -15189,6 +15189,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   function modo(){ return $id('modoGeracao')?.value||'motor'; }
   /* roda a auditoria do “Gerar” sem mexer em nada (o preenchimento automático do horário da liderança fica desligado) */
   function auditar(){
+    if(window.v437HistoricoMoavi?.())return null; // V443: histórico Moavi tem auditor próprio, não validações duplicadas do manual.
     const m=modo(); if(m!=='manual'&&m!=='mista') return null;
     const orig=window.preencherHorarioLiderancaManual; let lista=[];
     try{ window.preencherHorarioLiderancaManual=function(){}; lista=auditarSelecaoAntesDaGeracao(m)||[]; }
@@ -15240,7 +15241,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     });
   }
   let agendado=0;
-  function rodar(){ agendado=0; const res=auditar(); if(res){ ultimo=res; } desenhar(res); }
+  function rodar(){ agendado=0; const res=auditar(); if(res){ ultimo=res; } else if(window.v437HistoricoMoavi?.()){ultimo={r:[],y:[]};} desenhar(res); }
   const agendar=(ms=250)=>{ clearTimeout(agendado); agendado=setTimeout(rodar,ms); };
   /* bloqueio: marcar alguém que quebraria uma regra é desfeito na hora */
   document.addEventListener('change',e=>{
@@ -23006,7 +23007,9 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  function desenharDomingosMoavi(h){
    const ds=h.datas.filter(d=>new Date(d+'T12:00:00').getDay()===0),area=$('selecaoDomingosManual'),mista=$('selecaoDomingosMista');
    if($('geracaoManualArea'))$('geracaoManualArea').style.display='block';if($('geracaoMistaArea'))$('geracaoMistaArea').style.display='none';
-   desenharCardsArea(area,h,'<p class="hint">Domingos da escala importada. Abra um dia e toque na situação para ajustar.</p>'+ds.map(d=>cardDia(h,d,false)).join(''));
+   const pend=(h.auditoria?.cobertura||[]).filter(x=>ds.includes(x.data));
+   const aud=h.auditoria?'<details class="dom-card"><summary>🛡️ Conferência da escala importada · '+(pend.length?pend.length+' domingo(s) com cobertura a revisar':'cobertura dominical conferida')+'</summary>'+(pend.length?'<ul>'+pend.map(x=>'<li>'+htmlEsc(x.data.split('-').reverse().join('/')+': '+x.faltas.join(', '))+'</li>').join('')+'</ul>':'')+'<p>Confira as demais pendências no Resumo. Gerar escala busca redistribuir sem alterar o balanço e o domingo confirmado anteriormente.</p></details>':'';
+   desenharCardsArea(area,h,'<p class="hint">Domingos da escala importada. Abra um dia e toque na situação para ajustar.</p>'+aud+ds.map(d=>cardDia(h,d,false)).join(''));
    if(mista)mista.innerHTML='';
  }
  function desenharFeriadosMoavi(h){
@@ -23053,8 +23056,13 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  window.statusDiaSet=function(i,dt,...args){const h=ativo(dt.getMonth(),dt.getFullYear());if(!h)return statusAntes.call(this,i,dt,...args);const t=tipo(h,i,dt);return t==='TRABALHA'?(dt.getDay()===0?'dom':h.opcoes.feriados.includes(chaveDataLocal(dt))?'ftrab':'trab'):t==='FOLGA'?(dt.getDay()===0?'fdom':'dsr'):t==='FERIADO'?'ffol':t==='FERIAS'?'ferias':t==='AF'?'af':'sem_dado';};
  const descansoAntes=window.ehDescansoAssociado;
  window.ehDescansoAssociado=function(i,dt,...args){const h=ativo(dt.getMonth(),dt.getFullYear());return h?tipo(h,i,dt)==='FOLGA'&&dt.getDay()!==0:descansoAntes.call(this,i,dt,...args);};
- const gerarAntes=window.gerarSetoresCore;
- if(typeof gerarAntes==='function')window.gerarSetoresCore=function(...args){if(ativo()){if(!confirm('Gerar outra escala substitui as marcações importadas da tela. Continuar?'))return;delete estadoFinalMes.moavi;document.body.classList.remove('v438-moavi');}return gerarAntes.apply(this,args);};
+ // V443: Gerar e Otimizar no histórico importado usam a mesma decisão, sem descartar o PDF.
+ for(const nome of ['gerarSetores','gerarSetoresCore']){
+   const gerarAntes=window[nome];if(typeof gerarAntes==='function')window[nome]=function(...args){
+     const h=ativo();if(h){window.v45GotoStep?.(5,false);return otimizarImportado(h);}
+     return gerarAntes.apply(this,args);
+   };
+ }
  function persistir(){window.v45Persist?.(true);window.v183SalvarSetorAtual?.();}
  function resumo(h){
    const a=h.auditoria;
@@ -23064,7 +23072,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    $('statusBadge').textContent='Histórico Moavi editável';
  }
  let serial=0;
- async function conferir(h){const s=++serial;try{const m=await api();const r=m.conferirHistorico(h);if(s!==serial||ativo()!==h)return;h.auditoria=r.auditoria;resumo(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();}catch(e){console.warn('[V437]',e);}}
+ async function conferir(h){const s=++serial;try{const m=await api();const r=m.conferirHistorico(h);if(s!==serial||ativo()!==h)return;h.auditoria=r.auditoria;resumo(h);desenharDomingosMoavi(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();}catch(e){console.warn('[V437]',e);}}
  function render(h){
    const mes=+$('mes').value,ano=+$('ano').value,dias=new Date(ano,mes+1,0).getDate(),porDia=Array(dias+1).fill(0);
    $('tabelaCard').style.display='block';$('domingosCard').style.display='none';$('painelMes').style.display='none';$('v45SummaryCard')?.remove();
@@ -23163,10 +23171,13 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  });
  document.addEventListener('click',e=>{const td=e.target.closest?.('[data-moavi-mat]');if(td&&ativo())editar(td);});
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('td[data-moavi-mat]')){e.preventDefault();editar(e.target);}});
- document.addEventListener('click',async e=>{
-   if(e.target.id!=='btnOtimizarFolgas'||!ativo())return;
-   e.stopImmediatePropagation();const h=ativo(),btn=e.target,antes=JSON.stringify(h.pessoas);btn.disabled=true;$('otimizarFolgasAviso').textContent='Gabriel está otimizando a escala importada…';
+ async function otimizarImportado(h){
+   const btn=$('btnOtimizarFolgas');if(!btn||btn.disabled)return;const antes=JSON.stringify(h.pessoas);btn.disabled=true;$('otimizarFolgasAviso').textContent='Gabriel está otimizando a escala importada…';
    try{const m=await api();const r=await new Promise((resolve,reject)=>{const w=new Worker(caminho()+'worker.mjs',{type:'module'});w.onmessage=e=>{w.terminate();e.data.ok?resolve(e.data.resultado):reject(Error(e.data.erro));};w.onerror=()=>{w.terminate();reject(Error('Falha no cálculo.'));};w.postMessage({dados:m.dadosHistorico(h),opcoes:h.opcoes});});if(ativo()!==h)return;if(JSON.stringify(h.pessoas)!==antes){$('otimizarFolgasAviso').textContent='A escala mudou; clique em Otimizar novamente.';return;}h.pessoas=r.pessoas;h.auditoria=r.auditoria;refletir(h);render(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();$('otimizarFolgasAviso').textContent=r.alteracoes.length+' ajustes aplicados; '+(r.auditoria.casadas?.length||0)+' pessoa(s) ainda com folgas consecutivas. Confira a tabela.';}catch(e){$('otimizarFolgasAviso').textContent=e.message;}finally{btn.disabled=false;}
+ }
+ document.addEventListener('click',e=>{
+   const h=ativo();if(!h||!e.target.closest?.('#btnOtimizarFolgas'))return;
+   e.stopImmediatePropagation();otimizarImportado(h);
  },true);
  for(const nome of ['v147RestaurarProjeto','v290RestaurarProjeto']){
    const orig=window[nome];if(typeof orig!=='function')continue;

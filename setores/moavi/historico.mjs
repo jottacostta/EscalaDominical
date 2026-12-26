@@ -46,7 +46,7 @@ export function editarCelula(h,mat,data,tipo,horas={}){
 export function dadosHistorico(h){
  const herdados=domingosHerdados(h);
  return {datas:h.datas,datasContexto:h.datasContexto||[],domingosHerdados:herdados,
-   originaisDomingos:(h.original||[]).map(p=>({matricula:p.matricula,celulas:p.celulas.filter(c=>herdados.includes(c.data))})),
+   originaisDomingos:(h.original||[]).map(p=>({matricula:p.matricula,celulas:p.celulas.filter(c=>herdados.includes(c.data)||h.opcoes.balancos.includes(c.data))})),
    pessoas:h.pessoas,problemas:[],ausentes:h.ausentes};
 }
 export function conferirHistorico(h){return auditarMoavi(dadosHistorico(h),h.opcoes);}
