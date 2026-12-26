@@ -27,3 +27,86 @@ export function editarCelula(h,mat,data,tipo,horas={}){
 export function dadosHistorico(h){return {datas:h.datas,datasContexto:h.datasContexto||[],pessoas:h.pessoas,problemas:[],ausentes:h.ausentes};}
 export function conferirHistorico(h){return auditarMoavi(dadosHistorico(h),h.opcoes);}
 export function otimizarHistorico(h){return otimizarMoavi(dadosHistorico(h),h.opcoes);}
+
+// V440: compensações no histórico Moavi, separadas do DSR. As propostas
+// reservam cobertura em conjunto, sem escrever na escala até o gestor aceitar.
+const dow=data=>new Date(data+'T12:00:00Z').getUTCDay();
+const diasEntre=(a,b)=>(Date.parse(b)-Date.parse(a))/86400000;
+const turno=p=>p.habitual?.inicio||'';
+const cargo=p=>String(p.cargo||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+const presentes=(ps,i)=>ps.filter(p=>p.celulas[i]?.tipo==='TRABALHA');
+const minHora=s=>{const [h,m]=String(s||'').split(':').map(Number);return h*60+m;};
+function postos(ps,i,opcoes){
+ const fim=minHora(opcoes.fechamento||'22:00'),ini=minHora(opcoes.abertura||'07:00');
+ const grupos=new Set();
+ for(const p of ps){
+  grupos.add('cargo:'+cargo(p));grupos.add('horario:'+cargo(p)+'|'+turno(p));
+  const c=p.celulas[i];
+  if(minHora(c.inicio)<=ini)grupos.add('abertura');
+  if(minHora(c.inicio)===600)grupos.add('intermediário');
+  if(minHora(c.fim)>=fim)grupos.add('fechamento');
+  if(p.lider)grupos.add('liderança');
+ }
+ if(ps.length)grupos.add('equipe');
+ return grupos;
+}
+export function sugerirCompensacoesMoavi(h){
+ const feriados=new Set(h.opcoes.feriados||[]),balancos=new Set(h.opcoes.balancos||[]),out=[];
+ const ps=h.pessoas,ocupadas=ps.map(p=>p.celulas.map(c=>c.tipo)),reservas=new Map();
+ const elegiveis=(p,origem)=>p.celulas.filter(c=>c.tipo==='FERIADO'&&!feriados.has(c.data)&&diasEntre(origem,c.data)>0&&diasEntre(origem,c.data)<=20);
+ // Não atribuir a origem de folgas sem vínculo no PDF. Mostrar a data
+ // observada para conferência e não criar uma compensação em duplicidade.
+ const usadas=new Set();
+ for(const origem of [...feriados].sort()){
+  const j=h.datas.indexOf(origem);if(j<0)continue;
+  for(const [k,p] of ps.entries()){
+   if(p.celulas[j]?.tipo!=='TRABALHA'||p.bloqueado)continue;
+   const chave=c=>p.matricula+'|'+c.data;
+   const existentes=elegiveis(p,origem).filter(c=>!usadas.has(chave(c)));
+   const confirmado=existentes.find(c=>c.feriadoOrigem===origem);
+   const registrado=existentes.find(c=>!c.feriadoOrigem);
+   const c=confirmado||registrado;
+   if(c){usadas.add(chave(c));out.push({matricula:p.matricula,origem,data:c.data,tipo:confirmado?'confirmada':'registrada'});continue;}
+   const alternativas=[];
+   for(const [i,data] of h.datas.entries()){
+    const distancia=diasEntre(origem,data),wd=dow(data),cel=p.celulas[i];
+    if(distancia<=0||distancia>20||wd===0||feriados.has(data)||balancos.has(data)||cel?.manual||ocupadas[k][i]!=='TRABALHA'||p.fixas?.includes(wd))continue;
+    if((p.lider||p.cpd)&&h.datas[i-1]&&balancos.has(h.datas[i-1]))continue;
+    const tr=presentes(ps,i).filter(x=>!reservas.get(i)?.has(x.matricula));
+    const restante=tr.filter(x=>x!==p);
+    const antes=postos(tr,i,h.opcoes),depois=postos(restante,i,h.opcoes);
+    if([...antes].some(x=>!depois.has(x)))continue;
+    const fora=ps.filter((_,n)=>!['TRABALHA','AF','FERIAS','INDEFINIDA'].includes(ocupadas[n][i])).length;
+    const mesmo=ps.filter((x,n)=>x!==p&&cargo(x)===cargo(p)&&turno(x)===turno(p)&&['FOLGA','FERIADO'].includes(ocupadas[n][i])).length;
+    const descanso=n=>['FOLGA','FERIADO'].includes(ocupadas[k][n]);
+    let seq=1;for(let a=i-1;a>=0&&descanso(a);a--)seq++;for(let a=i+1;a<h.datas.length&&descanso(a);a++)seq++;
+    // Primeiro cobertura; depois evitar casadas, excesso de folgas do mesmo
+    // cargo e horário, concentração total e os melhores dias de venda.
+    const score=(seq>=3?100000:seq===2?1000:0)+mesmo*180+fora*80+(wd===5||wd===6?450:0)+distancia*.01;
+    alternativas.push({i,data,score});
+   }
+   alternativas.sort((a,b)=>a.score-b.score||a.data.localeCompare(b.data));
+   const melhor=alternativas[0];
+   if(!melhor){out.push({matricula:p.matricula,origem,tipo:'pendente'});continue;}
+   ocupadas[k][melhor.i]='FERIADO';
+   if(!reservas.has(melhor.i))reservas.set(melhor.i,new Set());
+   reservas.get(melhor.i).add(p.matricula);
+   out.push({matricula:p.matricula,origem,data:melhor.data,tipo:'sugestao'});
+  }
+ }
+ return out;
+}
+export function aceitarCompensacoesMoavi(h,lista){
+ const plano=sugerirCompensacoesMoavi(h);
+ const chaves=new Set(),validas=lista.map(sugestao=>{
+  const s=plano.find(x=>x.matricula===sugestao.matricula&&x.origem===sugestao.origem&&x.data===sugestao.data&&x.tipo==='sugestao');
+  const k=s?.matricula+'|'+s?.data;
+  if(!s||chaves.has(k))throw Error('A sugestão mudou. Confira a nova data antes de aceitar.');
+  chaves.add(k);return s;
+ });
+ return validas.map(s=>{
+  const p=h.pessoas.find(x=>x.matricula===s.matricula),i=h.datas.indexOf(s.data);
+  return p.celulas[i]={data:s.data,tipo:'FERIADO',feriadoOrigem:s.origem,manual:true};
+ });
+}
+export function aceitarCompensacaoMoavi(h,sugestao){return aceitarCompensacoesMoavi(h,[sugestao])[0];}

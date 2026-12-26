@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V439</title>
+<title>Escala de Setores — V440</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V440 [ChatGPT] — FOLGAS DE FERIADO MOAVI: sugere compensações distribuídas entre DSR, mantendo cobertura por cargo e horário.
 V439 [ChatGPT] — CARDS E ROLAGEM MOAVI: mantém feriados e domingos abertos e preserva a posição da tabela durante as atualizações, sem alterar a escala.
 V438 [ChatGPT] — VIRADA DO MÊS MOAVI: reúne PDFs consecutivos por matrícula e data; o último domingo do PDF anterior pertence ao novo mês.
        Usa os dias anteriores apenas para conferência, preserva datas sem registro e alimenta os cards Domingos, Feriados e Férias.
@@ -3281,7 +3282,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V439 · Cards e rolagem Moavi</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V440 · Folgas de feriado Moavi</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -22925,6 +22926,27 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  const feriasAntes=window.estaDeFeriasNaData;
  window.estaDeFeriasNaData=function(i,dt){if(!(dt instanceof Date))return feriasAntes?.call(this,i,dt)||false;const h=ativo(dt.getMonth(),dt.getFullYear()),c=h&&cel(h,i,dt);return c&&c.tipo!=='INDEFINIDA'?c.tipo==='FERIAS':feriasAntes?.call(this,i,dt)||false;};
  const rotuloMoavi=c=>!c||c.tipo==='INDEFINIDA'?'Sem registro':c.tipo==='TRABALHA'?'Trabalha · '+c.inicio+'-'+c.fim:c.tipo==='FOLGA'?'DSR / Folga':c.tipo==='FERIADO'?'Folga de feriado':c.tipo==='FERIAS'?'FÉRIAS':'AF · Afastado';
+ // V440: sugestões calculadas sobre as células atuais, reservando as datas
+ // em conjunto. Alterações reais recalculam; o timer de um segundo não redesenha.
+ const propostasMoavi=new WeakMap();
+ function propostasDoFeriado(h,data){return (propostasMoavi.get(h)?.lista||[]).filter(s=>s.origem===data);}
+ function avisoCompensacao(h,data,f){
+   const s=propostasDoFeriado(h,data).find(x=>mat(x.matricula)===mat(f.matricula));
+   if(!s)return '';
+   const br=s.data?.split('-').reverse().join('/');
+   if(s.tipo==='confirmada')return '<small>Folga de feriado confirmada: '+br+'</small>';
+   if(s.tipo==='registrada')return '<small>Folga de feriado já registrada: '+br+' (confira a origem no PDF).</small>';
+   if(s.tipo==='pendente')return '<small>Sem data segura nos dias importados. Confira a cobertura ou importe o próximo período.</small>';
+   return '<small>💡 Folga de feriado sugerida: <b>'+br+'</b></small><button type="button" class="btn success sm" data-moavi-comp="'+htmlEsc(mat(f.matricula))+'" data-moavi-origem="'+data+'" data-moavi-sugestao="'+s.data+'">✅ Aceitar folga</button>';
+ }
+ async function calcularCompensacoes(h){
+   const chave=JSON.stringify([h.pessoas,h.opcoes]);
+   if(propostasMoavi.get(h)?.chave===chave)return;
+   const registro={chave,lista:[]};propostasMoavi.set(h,registro);
+   try{const m=await api();if(ativo()!==h||propostasMoavi.get(h)!==registro)return;
+     registro.lista=m.sugerirCompensacoesMoavi(h);desenharFeriadosMoavi(h);
+   }catch(e){console.warn('[V440]',e);propostasMoavi.delete(h);}
+ }
  function cardDia(h,data,feriado){
    const dt=new Date(data+'T12:00:00'),protegido=h.opcoes.balancos.includes(data),dia=+data.slice(8),mes=+data.slice(5,7)-1;
    const rows=equipe.map((f,i)=>({f,c:cel(h,i,dt),t:tipo(h,i,dt)})).map(({f,c,t})=>({f,c:c||{data,tipo:t},t}));
@@ -22935,10 +22957,13 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
      const edit=c.tipo!=='INDEFINIDA'&&!['AF','FERIAS'].includes(t)&&!protegido;
      const props=edit?' data-moavi-mat="'+htmlEsc(mat(f.matricula))+'" data-moavi-data="'+data+'"':' disabled';
      const titulo=t==='AF'?'AF · Afastado':rotuloMoavi(c);
+     const sugestao=feriado&&t==='TRABALHA'?avisoCompensacao(h,data,f):'';
      const intervalos=c.intervalos?.length===2?'<small>Jornada: '+htmlEsc(c.intervalos.map(x=>x.inicio+'-'+x.fim).join(' / '))+'</small>':'';
-     return '<div class="v438-pessoa '+(t==='FERIAS'||t==='AF'?'v438-fora':'')+'"><span><b>'+htmlEsc(f.nome)+'</b><small>'+htmlEsc(f.cargo)+'</small>'+intervalos+'</span><button type="button" class="btn secondary sm"'+props+'>'+htmlEsc(titulo)+'</button></div>';
+     return '<div class="v438-pessoa '+(t==='FERIAS'||t==='AF'?'v438-fora':'')+'"><span><b>'+htmlEsc(f.nome)+'</b><small>'+htmlEsc(f.cargo)+'</small>'+intervalos+sugestao+'</span><button type="button" class="btn secondary sm"'+props+'>'+htmlEsc(titulo)+'</button></div>';
    }).join('');
-   return '<details class="'+(feriado?'feriado-box':'dom-card')+'" data-moavi-card="'+data+'"><summary><b>'+htmlEsc(nome)+' '+data.split('-').reverse().join('/')+'</b><br><small>'+htmlEsc(resumo)+'</small></summary><div class="dom-funcs">'+pessoas+'</div></details>';
+   const n=feriado?propostasDoFeriado(h,data).filter(s=>s.tipo==='sugestao').length:0;
+   const aceitar=n?'<button type="button" class="btn success sm" data-moavi-comp-todas="'+data+'">✅ Aceitar '+n+' sugestões de feriado</button>':'';
+   return '<details class="'+(feriado?'feriado-box':'dom-card')+'" data-moavi-card="'+data+'"><summary><b>'+htmlEsc(nome)+' '+data.split('-').reverse().join('/')+'</b><br><small>'+htmlEsc(resumo)+'</small></summary>'+aceitar+'<div class="dom-funcs">'+pessoas+'</div></details>';
  }
  // V439: manter os controles já existentes enquanto o conteúdo não mudar.
  // Uma atualização real conserva os cards abertos e a rolagem do mesmo histórico.
@@ -23061,7 +23086,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    folgasDaTabelaMensal={mes,ano,porDia};resumo(h);
    let botao=$('v437VerAlteracoes');if(!botao){botao=document.createElement('button');botao.type='button';botao.id='v437VerAlteracoes';botao.className='btn secondary so-tela';botao.textContent='Ver alterações para Moavi';$('otimizarFolgasArea').append(botao);botao.onclick=()=>{const atual=ativo();if(atual)comparar(atual);};}botao.hidden=false;
    $('otimizarFolgasAviso').textContent='Toque nos dias para ajustar. Gabriel pode redistribuir as folgas preservando férias, balanço, feriados e suas alterações manuais.';
-   desenharCardsMoavi(h);return true;
+   desenharCardsMoavi(h);calcularCompensacoes(h);return true;
  }
  window.v437RenderMoavi=(mes,ano)=>{const h=ativo(mes,ano);if(!h){if($('v437VerAlteracoes'))$('v437VerAlteracoes').hidden=true;return false;}return render(h);};
  window.v437RenderPrevia=()=>{const h=ativo();if(!h)return false;if(!previaMoaviAtual(h))render(h);return true;}; // V439: a consulta de 1 s não recria a interface
@@ -23111,6 +23136,19 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    save.onclick=async()=>{try{if(ativo()!==h)throw Error('A escala mudou.');const m=await api();m.editarCelula(h,p.matricula,data,sel.value,{inicio:ini.value,fim:fim.value});delete h.auditoria;refletir(h);render(h);persistir();fechar();conferir(h);}catch(e){d.querySelector('[role=status]').textContent=e.message;}};
    document.body.append(d);d.showModal();
  }
+ document.addEventListener('click',async e=>{
+   const b=e.target.closest?.('[data-moavi-comp],[data-moavi-comp-todas]'),h=ativo();if(!b||!h)return;
+   const origem=b.dataset.moaviOrigem||b.dataset.moaviCompTodas;
+   const lista=propostasDoFeriado(h,origem).filter(s=>s.tipo==='sugestao'&&(b.dataset.moaviCompTodas||mat(s.matricula)===b.dataset.moaviComp&&s.data===b.dataset.moaviSugestao));
+   if(!lista.length)return;
+   b.disabled=true;
+   try{
+     const m=await api();if(ativo()!==h)return;
+     m.aceitarCompensacoesMoavi(h,lista);delete h.auditoria;
+     propostasMoavi.delete(h);refletir(h);render(h);persistir();conferir(h);
+     window.showToast?.(lista.length+' folga(s) de feriado confirmada(s). DSR mantidos.','ok');
+   }catch(err){window.showToast?.(err.message,'warn',true);propostasMoavi.delete(h);calcularCompensacoes(h);}finally{b.disabled=false;}
+ });
  document.addEventListener('click',e=>{const td=e.target.closest?.('[data-moavi-mat]');if(td&&ativo())editar(td);});
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('td[data-moavi-mat]')){e.preventDefault();editar(e.target);}});
  document.addEventListener('click',async e=>{

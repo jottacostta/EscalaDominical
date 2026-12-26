@@ -47,7 +47,7 @@ jobs:
         run: node --test dsr-previa-feriado.test.cjs
       - name: Testar pares de abertura e fechamento no domingo
         working-directory: testes
-        run: node --test pares-turnos-domingo.test.cjs cobertura-minima-v426.test.cjs moavi-importacao.test.cjs
+        run: node --test pares-turnos-domingo.test.cjs cobertura-minima-v426.test.cjs moavi-importacao.test.cjs moavi-feriados-v440.test.cjs
       - name: Validar proteção do rascunho com pouco espaço
         working-directory: testes
         run: node --test --test-concurrency=1 rascunho-reserva.test.cjs nuvem-fila.test.cjs

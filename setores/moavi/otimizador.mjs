@@ -111,14 +111,15 @@ function cobertura(pessoas,i,ctx){
  }
  const faltaHora=postos.length;
  const folgas=aptas.filter(p=>descanso(p.celulas[i])).length;
- return {data:ctx.datas[i],total:trabalhando.length,abertura,intermediario,fechamento,lider,cargos,horarios,folgas,vazio,faltaHora,faltas,postos,normal:normais};
+ const compensatorias=aptas.filter(p=>p.celulas[i].tipo==='FERIADO').length;
+ return {data:ctx.datas[i],total:trabalhando.length,abertura,intermediario,fechamento,lider,cargos,horarios,folgas,compensatorias,vazio,faltaHora,faltas,postos,normal:normais};
 }
 const ZERO=()=>[0,0,0,0,0,0,0,0,0];
 function custoPessoa(p,ctx){
  const r=ZERO();if(!ativo(p))return r;
  const v=violacoes(p,ctx);r[0]=v[0]*100+v[1]*10+v[2]+v[5]*10;r[1]=v[3];
  let ant=null;for(let i=0;i<ctx.datas.length;i++){
-  if(i>=Math.max(1,ctx.inicioAlvo)&&descanso(p.celulas[i])&&descanso(p.celulas[i-1]))r[7]++;
+  if(i>=Math.max(1,ctx.inicioAlvo)&&['FOLGA','FERIADO'].includes(p.celulas[i].tipo)&&['FOLGA','FERIADO'].includes(p.celulas[i-1].tipo))r[7]++;
   if(dia(ctx.datas[i])===0&&['TRABALHA','FOLGA'].includes(p.celulas[i].tipo)){
    const n=trabalho(p.celulas[i]);if(i>=ctx.inicioAlvo&&ant!==null&&n===ant&&!p.fixas.includes(0)&&!ctx.balancos.has(ctx.datas[i]))r[5]++;ant=n;
   }
@@ -137,7 +138,7 @@ function custoDia(pessoas,i,ctx){
   for(const g of agrupar(aptas,p=>norm(p.cargo)+'|'+p.habitual.inicio).values())if(g.length>=2)
    r[4]+=dist(g.filter(p=>trabalho(p.celulas[i])).length,g.length);
  }else{
-  r[6]=(dia(d.data)===5||dia(d.data)===6?3:1)*d.folgas*d.folgas;
+  r[6]=(dia(d.data)===5||dia(d.data)===6?3:1)*(d.folgas+d.compensatorias)**2; // V440: compartilhar a carga diária com as folgas de feriado
   const ontem=i>0?ctx.datas[i-1]:null;if(ontem&&ctx.balancos.has(ontem))r[2]+=pessoas.filter(p=>(p.lider||p.cpd)&&descanso(p.celulas[i])).length;
  }
  return r;
