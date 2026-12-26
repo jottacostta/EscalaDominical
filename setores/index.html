@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V438</title>
+<title>Escala de Setores — V439</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V439 [ChatGPT] — CARDS E ROLAGEM MOAVI: mantém feriados e domingos abertos e preserva a posição da tabela durante as atualizações, sem alterar a escala.
 V438 [ChatGPT] — VIRADA DO MÊS MOAVI: reúne PDFs consecutivos por matrícula e data; o último domingo do PDF anterior pertence ao novo mês.
        Usa os dias anteriores apenas para conferência, preserva datas sem registro e alimenta os cards Domingos, Feriados e Férias.
 V437 [ChatGPT] — HISTÓRICO EDITÁVEL MOAVI: importa o documento para a tabela mensal, permite editar e otimizar a escala antes de salvar.
@@ -3280,7 +3281,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V438 · Virada do mês Moavi</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V439 · Cards e rolagem Moavi</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -22939,19 +22940,46 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    }).join('');
    return '<details class="'+(feriado?'feriado-box':'dom-card')+'" data-moavi-card="'+data+'"><summary><b>'+htmlEsc(nome)+' '+data.split('-').reverse().join('/')+'</b><br><small>'+htmlEsc(resumo)+'</small></summary><div class="dom-funcs">'+pessoas+'</div></details>';
  }
+ // V439: manter os controles já existentes enquanto o conteúdo não mudar.
+ // Uma atualização real conserva os cards abertos e a rolagem do mesmo histórico.
+ const cardsMoavi=new WeakMap(),tabelasMoavi=new WeakMap();
+ function desenharCardsArea(area,h,html){
+   if(!area)return;
+   const antes=cardsMoavi.get(area);
+   if(antes?.h===h&&antes.html===html&&antes.primeiro===area.firstElementChild&&antes.ultimo===area.lastElementChild)return;
+   const abertos=antes?.h===h?new Set([...area.querySelectorAll('details[data-moavi-card][open]')].map(el=>el.dataset.moaviCard)):new Set();
+   area.innerHTML=html;
+   for(const el of area.querySelectorAll('details[data-moavi-card]'))el.open=abertos.has(el.dataset.moaviCard);
+   cardsMoavi.set(area,{h,html,primeiro:area.firstElementChild,ultimo:area.lastElementChild});
+ }
+ function desenharTabelaMoavi(tabela,h,html){
+   if(!tabela)return;
+   const antes=tabelasMoavi.get(tabela);
+   if(antes?.h===h&&antes.html===html&&antes.corpo===tabela.tBodies[0])return;
+   const wrap=tabela.closest('.table-wrap'),mesmo=antes?.h===h;
+   const esquerda=mesmo?wrap?.scrollLeft||0:0,topo=mesmo?wrap?.scrollTop||0:0;
+   tabela.innerHTML=html;
+   if(wrap){wrap.scrollLeft=esquerda;wrap.scrollTop=topo;}
+   tabelasMoavi.set(tabela,{h,html,corpo:tabela.tBodies[0]});
+ }
+ function previaMoaviAtual(h){
+   const tabela=$('previaTabelaFolgas'),antes=tabela&&tabelasMoavi.get(tabela);
+   return !!($('previaFolgasConteudo')?.contains(tabela)&&antes?.h===h&&antes.corpo===tabela.tBodies[0]);
+ }
  function desenharDomingosMoavi(h){
    const ds=h.datas.filter(d=>new Date(d+'T12:00:00').getDay()===0),area=$('selecaoDomingosManual'),mista=$('selecaoDomingosMista');
    if($('geracaoManualArea'))$('geracaoManualArea').style.display='block';if($('geracaoMistaArea'))$('geracaoMistaArea').style.display='none';
-   if(area)area.innerHTML='<p class="hint">Domingos da escala importada. Abra um dia e toque na situação para ajustar.</p>'+ds.map(d=>cardDia(h,d,false)).join('');
+   desenharCardsArea(area,h,'<p class="hint">Domingos da escala importada. Abra um dia e toque na situação para ajustar.</p>'+ds.map(d=>cardDia(h,d,false)).join(''));
    if(mista)mista.innerHTML='';
  }
  function desenharFeriadosMoavi(h){
    const area=$('feriadosArea');if(!area)return;
    $('feriadosCard').style.display='block';$('semFeriados').style.display=h.opcoes.feriados.length?'none':'block';
-   area.innerHTML=h.opcoes.feriados.filter(d=>h.datas.includes(d)).map(d=>cardDia(h,d,true)).join('');
+   let html=h.opcoes.feriados.filter(d=>h.datas.includes(d)).map(d=>cardDia(h,d,true)).join('');
    // Folgas compensatórias observadas aparecem por data; a origem do feriado não é inventada.
    const compensadas=h.datas.filter(d=>!h.opcoes.feriados.includes(d)&&h.pessoas.some(p=>p.celulas.some(c=>c.data===d&&c.tipo==='FERIADO')));
-   if(compensadas.length)area.insertAdjacentHTML('beforeend','<h4>Folgas de feriado registradas em outros dias</h4>'+compensadas.map(d=>cardDia(h,d,true)).join(''));
+   if(compensadas.length)html+='<h4>Folgas de feriado registradas em outros dias</h4>'+compensadas.map(d=>cardDia(h,d,true)).join('');
+   desenharCardsArea(area,h,html);
  }
  function desenharCardsMoavi(h){
    document.body.classList.toggle('v438-moavi',!!h);if(!h)return;
@@ -23019,13 +23047,24 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
      }
      html+='</tr>';
    }
-   $('tabelaEscala').innerHTML=html+'</tbody>';if($('previaFolgasConteudo'))$('previaFolgasConteudo').innerHTML='<div class="table-wrap pv-wrap"><table id="previaTabelaFolgas">'+html+'</tbody></table></div>';folgasDaTabelaMensal={mes,ano,porDia};resumo(h);
+   html+='</tbody>';
+   desenharTabelaMoavi($('tabelaEscala'),h,html);
+   const box=$('previaFolgasConteudo');
+   if(box){
+     let tabela=box.querySelector('table#previaTabelaFolgas');
+     if(!tabela||!tabelasMoavi.has(tabela)){
+       box.innerHTML='<div class="table-wrap pv-wrap"><table id="previaTabelaFolgas"></table></div>';
+       tabela=box.querySelector('table#previaTabelaFolgas');
+     }
+     desenharTabelaMoavi(tabela,h,html);
+   }
+   folgasDaTabelaMensal={mes,ano,porDia};resumo(h);
    let botao=$('v437VerAlteracoes');if(!botao){botao=document.createElement('button');botao.type='button';botao.id='v437VerAlteracoes';botao.className='btn secondary so-tela';botao.textContent='Ver alterações para Moavi';$('otimizarFolgasArea').append(botao);botao.onclick=()=>{const atual=ativo();if(atual)comparar(atual);};}botao.hidden=false;
    $('otimizarFolgasAviso').textContent='Toque nos dias para ajustar. Gabriel pode redistribuir as folgas preservando férias, balanço, feriados e suas alterações manuais.';
    desenharCardsMoavi(h);return true;
  }
  window.v437RenderMoavi=(mes,ano)=>{const h=ativo(mes,ano);if(!h){if($('v437VerAlteracoes'))$('v437VerAlteracoes').hidden=true;return false;}return render(h);};
- window.v437RenderPrevia=()=>{const h=ativo();if(!h)return false;render(h);return true;};
+ window.v437RenderPrevia=()=>{const h=ativo();if(!h)return false;if(!previaMoaviAtual(h))render(h);return true;}; // V439: a consulta de 1 s não recria a interface
  window.v437ExcelMoavi=(i,dt)=>{const h=ativo(dt.getMonth(),dt.getFullYear());if(!h)return null;const c=cel(h,i,dt),t=tipo(h,i,dt);return t==='TRABALHA'?c.inicio+'-'+c.fim:t==='FOLGA'?'DSR':t==='FERIADO'?'F FER':t==='FERIAS'?'FÉRIAS':t==='AF'?'AF':'—';};
  window.v437AbrirMoavi=async function(dados,opcoes,proposta,origem,setor){
    const m=await api();
