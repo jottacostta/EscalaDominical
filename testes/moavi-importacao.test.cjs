@@ -42,7 +42,7 @@ function servir(){return new Promise(resolve=>{
 test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria proposta em cópia sem rede externa',async()=>{
  const server=await servir(),url='http://127.0.0.1:'+server.address().port,b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
  try{
-  const p=await b.newPage({viewport:{width:390,height:844}}),erros=[],externo=[];
+  const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true}),erros=[],externo=[];
   p.on('pageerror',e=>erros.push(e.message));
   await p.route('**/*',r=>{if(!r.request().url().startsWith(url)&&!r.request().url().startsWith('blob:')){externo.push(r.request().url());return r.abort();}return r.continue();});
   await p.goto(url+'/setores/index.html');
@@ -114,12 +114,48 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await cardEdit.getByRole('button',{name:'Salvar alteração'}).click();
   await p.waitForFunction(()=>estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-10').tipo==='FOLGA');
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-10"]').innerText(),'FOLGA DOM');
-  await domingo.locator('summary').click();await domingo.locator('button[data-moavi-mat="1000"]').click();
+  assert.equal(await domingo.evaluate(el=>el.open),true);await domingo.locator('button[data-moavi-mat="1000"]').click();
   await p.locator('.moavi-edit-dialog').getByRole('button',{name:'Restaurar dia do PDF'}).click();
   await p.evaluate(()=>window.v45GotoStep(4,false));
   const feriado=p.locator('#feriadosArea [data-moavi-card="2027-01-20"]');
   await feriado.locator('summary').click();
   const pessoaFer=feriado.locator('button[data-moavi-mat="1000"]');assert.match(await pessoaFer.innerText(),/DSR/);
+  // V439: deixe o feriado aberto e a prévia longe da primeira coluna
+  // durante mais de duas atualizações automáticas (reproduz relato no celular).
+  const previa=p.locator('#previaFolgasConteudo .table-wrap');
+  await previa.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  const dimensoes=await previa.boundingBox();
+  const cdp=await p.context().newCDPSession(p);
+  const tx=Math.min(360,dimensoes.x+dimensoes.width-18),ty=Math.min(610,dimensoes.y+90);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:tx,y:ty}]});
+  for(let k=1;k<=7;k++){
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:tx-k*27,y:ty}]});
+   await p.waitForTimeout(35);
+  }
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await p.waitForFunction(()=>document.querySelector('#previaFolgasConteudo .table-wrap').scrollLeft>0);
+  await p.waitForTimeout(350); // desaceleração normal da rolagem por toque
+  await cdp.detach();
+  const antesUI=await p.evaluate(()=>{
+   const card=document.querySelector('#feriadosArea [data-moavi-card="2027-01-20"]');
+   const wrap=document.querySelector('#previaFolgasConteudo .table-wrap');
+   wrap.scrollLeft=650;window.regressaoMoaviUI={card,wrap};
+   return {aberto:card.open,x:wrap.scrollLeft};
+  });
+  assert.equal(antesUI.aberto,true);assert.ok(antesUI.x>0);
+  await p.waitForTimeout(2300);
+  const depoisUI=await p.evaluate(()=>{
+   const card=document.querySelector('#feriadosArea [data-moavi-card="2027-01-20"]');
+   const wrap=document.querySelector('#previaFolgasConteudo .table-wrap');
+   return {aberto:card.open,x:wrap.scrollLeft,mesmoCard:card===window.regressaoMoaviUI.card,mesmaTabela:wrap===window.regressaoMoaviUI.wrap};
+  });
+  assert.deepEqual(depoisUI,{aberto:true,x:antesUI.x,mesmoCard:true,mesmaTabela:true});
+  // Fechar por vontade do usuário também é respeitado, mesmo após a rotina periódica.
+  await feriado.locator('summary').click();await p.waitForTimeout(1150);
+  assert.equal(await feriado.evaluate(el=>el.open),false);
+  await feriado.locator('summary').click();
+
+
   // Uma saudação atrasada não pode encobrir os controles da escala importada.
   await p.evaluate(()=>{if(!document.getElementById('v270Balao')){const el=document.createElement('div');el.id='v270Balao';el.textContent='Olá, Gabriel';document.body.appendChild(el);}});
   assert.equal(await p.locator('#v270Balao').isVisible(),false);
@@ -129,7 +165,10 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await cardEdit.getByRole('button',{name:'Salvar alteração'}).click();
   await p.waitForFunction(()=>estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-20').tipo==='FERIADO');
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-20"]').innerText(),'FOLGA FER.');
-  await feriado.locator('summary').click();
+  assert.equal(await feriado.evaluate(el=>el.open),true);
+  assert.equal(await p.locator('#previaFolgasConteudo .table-wrap').evaluate(el=>el.scrollLeft),antesUI.x);
+  assert.equal(await p.locator('#previaFolgasConteudo .table-wrap').evaluate(el=>el===window.regressaoMoaviUI.wrap),true);
+  assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="1000"][data-moavi-data="2027-01-20"]').innerText(),'FOLGA FER.');
   await feriado.locator('button[data-moavi-mat="1000"]').evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
   await feriado.locator('button[data-moavi-mat="1000"]').click();
   await p.locator('.moavi-edit-dialog').getByRole('button',{name:'Restaurar dia do PDF'}).click();
