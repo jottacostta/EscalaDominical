@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V444</title>
+<title>Escala de Setores — V445</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V445 [ChatGPT] — JORNADA NA VIRADA: verifica sete ou mais dias trabalhados de forma contínua, tenta redistribuir DSR sem perder cobertura e mostra a pessoa e o período caso ainda haja pendência.
 V444 [ChatGPT] — DSR DISTRIBUÍDO: reduz a concentração de folgas nos dias úteis; permite poucos DSR no feriado aberto, preservando 5×2, cobertura, compensações e balanço.
 V443 [ChatGPT] — TABELA MAIS LIMPA: dias úteis trabalhados ficam em branco, feriados destacados em amarelo inclusive ao importar da Moavi; geração importada usa somente o auditor Moavi, preserva os horários do balanço e equilibra dois times 1×1 por cargo e horário.
 V442 [ChatGPT] — FOLGAS ESPALHADAS NA MOAVI: prioriza separar folgas duplas e triplas sem perder cobertura; só exibe horários de domingo na tabela; mantém o primeiro domingo já fechado no PDF anterior.
@@ -3291,7 +3292,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V444 · Folgas equilibradas</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V445 · Jornada conferida</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -23070,10 +23071,14 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    $('validacao').className='alert warn';
    $('validacao').textContent='Escala importada da Moavi · '+h.inicio.split('-').reverse().join('/')+' a '+h.fim.split('-').reverse().join('/')+
      '. '+(a?'Conferência: '+a.cobertura.length+' dia(s) com cobertura a revisar; '+a.folgas.length+' semana(s) com folgas a conferir; '+(a.lacunas?.length||0)+' registro(s) em branco; '+(a.casadas?.length||0)+' pessoa(s) com folgas consecutivas a conferir.':'Ainda não conferida pelo Gabriel.')+' Dias não importados ficam em branco.';
+   // V445: nunca ocultar jornada irregular no resumo da tabela mensal.
+   if(a?.jornadas?.length){
+     $('validacao').textContent+=' ⚠️ '+a.jornadas.map(j=>j.nome+': '+j.dias+' dias seguidos de '+j.inicio.split('-').reverse().join('/')+' a '+j.fim.split('-').reverse().join('/')).join('; ')+'. Corrija antes de replicar.';
+   }
    $('statusBadge').textContent='Histórico Moavi editável';
  }
  let serial=0;
- async function conferir(h){const s=++serial;try{const m=await api();const r=m.conferirHistorico(h);if(s!==serial||ativo()!==h)return;h.auditoria=r.auditoria;resumo(h);desenharDomingosMoavi(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();}catch(e){console.warn('[V437]',e);}}
+ async function conferir(h,gravar=true){const s=++serial;try{const m=await api();const r=m.conferirHistorico(h);if(s!==serial||ativo()!==h)return;h.auditoria=r.auditoria;resumo(h);desenharDomingosMoavi(h);if(gravar){persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();}}catch(e){console.warn('[V437]',e);}}
  function render(h){
    const mes=+$('mes').value,ano=+$('ano').value,dias=new Date(ano,mes+1,0).getDate(),porDia=Array(dias+1).fill(0);
    $('tabelaCard').style.display='block';$('domingosCard').style.display='none';$('painelMes').style.display='none';$('v45SummaryCard')?.remove();
@@ -23174,7 +23179,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('td[data-moavi-mat]')){e.preventDefault();editar(e.target);}});
  async function otimizarImportado(h){
    const btn=$('btnOtimizarFolgas');if(!btn||btn.disabled)return;const antes=JSON.stringify(h.pessoas);btn.disabled=true;$('otimizarFolgasAviso').textContent='Gabriel está otimizando a escala importada…';
-   try{const m=await api();const r=await new Promise((resolve,reject)=>{const w=new Worker(caminho()+'worker.mjs',{type:'module'});w.onmessage=e=>{w.terminate();e.data.ok?resolve(e.data.resultado):reject(Error(e.data.erro));};w.onerror=()=>{w.terminate();reject(Error('Falha no cálculo.'));};w.postMessage({dados:m.dadosHistorico(h),opcoes:h.opcoes});});if(ativo()!==h)return;if(JSON.stringify(h.pessoas)!==antes){$('otimizarFolgasAviso').textContent='A escala mudou; clique em Otimizar novamente.';return;}h.pessoas=r.pessoas;h.auditoria=r.auditoria;refletir(h);render(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();$('otimizarFolgasAviso').textContent=r.alteracoes.length+' ajustes aplicados; '+(r.auditoria.casadas?.length||0)+' pessoa(s) ainda com folgas consecutivas. Confira a tabela.';}catch(e){$('otimizarFolgasAviso').textContent=e.message;}finally{btn.disabled=false;}
+   try{const m=await api();const r=await new Promise((resolve,reject)=>{const w=new Worker(caminho()+'worker.mjs',{type:'module'});w.onmessage=e=>{w.terminate();e.data.ok?resolve(e.data.resultado):reject(Error(e.data.erro));};w.onerror=()=>{w.terminate();reject(Error('Falha no cálculo.'));};w.postMessage({dados:m.dadosHistorico(h),opcoes:h.opcoes});});if(ativo()!==h)return;if(JSON.stringify(h.pessoas)!==antes){$('otimizarFolgasAviso').textContent='A escala mudou; clique em Otimizar novamente.';return;}h.pessoas=r.pessoas;h.auditoria=r.auditoria;refletir(h);render(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();$('otimizarFolgasAviso').textContent=r.alteracoes.length+' ajustes aplicados; '+(r.auditoria.casadas?.length||0)+' pessoa(s) ainda com folgas consecutivas. '+(r.auditoria.jornadas?.length?'⚠️ Há jornadas de sete dias ou mais; confira o aviso da tabela.':'Nenhuma sequência de sete dias ou mais nos dias importados.')+' Confira a tabela.';}catch(e){$('otimizarFolgasAviso').textContent=e.message;}finally{btn.disabled=false;}
  }
  document.addEventListener('click',e=>{
    const h=ativo();if(!h||!e.target.closest?.('#btnOtimizarFolgas'))return;
@@ -23182,7 +23187,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  },true);
  for(const nome of ['v147RestaurarProjeto','v290RestaurarProjeto']){
    const orig=window[nome];if(typeof orig!=='function')continue;
-   window[nome]=function(p,...args){const r=orig.call(this,p,...args),h=ativo();if(h){refletir(h);render(h);window.v45GotoStep?.(5,false);}return r;};
+   window[nome]=function(p,...args){const r=orig.call(this,p,...args),h=ativo();if(h){refletir(h);render(h);window.v45GotoStep?.(5,false);conferir(h,false);}return r;};
  }
  const style=document.createElement('style');style.textContent='.moavi-edit-dialog{border:1px solid #abc;border-radius:12px;padding:18px;width:min(90vw,380px);color:var(--ink);background:var(--surface,#fff)}.moavi-edit-dialog label{display:block;margin:10px 0}.moavi-edit-dialog input,.moavi-edit-dialog select{display:block;width:100%;min-height:40px}td[data-moavi-mat]{cursor:pointer;text-decoration:underline dotted}.v438-moavi #v438FeriasEdicao,.v438-moavi #bloqueioFolgaFeriado,.v438-moavi #aceitarTodasFeriadoBar,.v438-moavi #geracaoManualArea>.alert,.v438-moavi #modoGeracao,.v438-moavi #geracaoResumo,.v438-moavi #configFuncao,.v438-moavi #configGrupos{display:none!important}.v438-pessoa{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid var(--border,#b7d2df);padding:6px 0}.v438-pessoa small{display:block}.v438-pessoa button{min-height:44px}.v438-fora{background:#fee2e2;color:#991b1b}.v438-moavi details[data-moavi-card] summary{padding:10px;cursor:pointer;font-weight:700}.v438-moavi details[data-moavi-card]{margin:8px 0}/* V438: os cards importados precisam permanecer acessíveis no celular. */body.v438-moavi #v270Balao{display:none!important}@media(max-width:899px){html:has(body.v438-moavi){scroll-padding-top:calc(var(--header-h,60px) + 16px);scroll-padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))}.v438-moavi [data-moavi-card] :is(summary,button){scroll-margin-block:16px}}';document.head.append(style);
 })();
