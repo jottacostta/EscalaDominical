@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+**V444 (proposta):** redistribuição do DSR na escala importada da Moavi, com prioridade à cobertura e limite de poucos DSR em feriado aberto; preserva 5×2, compensações, balanço e horários. — *ChatGPT*
+
 **V427 (proposta):** cobertura dominical prioriza quem é das 06h e considera pessoas habilitadas para uma entrada oficial até 07h quando necessário, sem alterar vagas por cargo ou escolhas confirmadas. — *ChatGPT*
 
 **V426 (produção, #243):** `Escala_de_Setores_V426.html` corrige a regressão V425: no modo Por cargo, a cobertura mínima usa as vagas já configuradas, troca somente pessoas elegíveis da mesma função quando necessário e não sobrescreve horários explícitos da V267. Mantém escolhas confirmadas, 5×2, rodízio e cobertura mínima dos demais modos. CI e GitHub Pages confirmados.

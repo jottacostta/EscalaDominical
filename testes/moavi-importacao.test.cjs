@@ -513,3 +513,53 @@ test('V443: duas equipes 1×1 completas por horário, apesar do balanço, com co
  assert.equal(r.auditoria.folgas.length,0);assert.equal(r.auditoria.cobertura.length,0);
  assert.deepEqual(r.pessoas.map(p=>p.celulas[20]),dados.pessoas.map(p=>p.celulas[20]));assert.equal(JSON.stringify(dados),antes);
 });
+
+test('V444: reproduz os totais do Açougue em equipe fictícia e usa poucos DSR no feriado sem alterar balanço',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const datas=Array.from({length:7},(_,i)=>'2027-01-'+(18+i));
+ const saldo=[11,12,0,11,3,4],pessoas=Array.from({length:23},(_,i)=>{
+  const inicio=['06:00','10:00','14:00'][i%3],fim=['14:20','18:20','22:20'][i%3];
+  const n=i<5?1:2,folgas=saldo.map((v,j)=>({v,j})).sort((a,b)=>b.v-a.v).slice(0,n).map(x=>x.j);
+  for(const j of folgas)saldo[j]--;
+  return {matricula:String(i+1),nome:'Fictício '+i,cargo:'Açougueiro',habitual:{inicio,fim},fixas:[],bloqueado:false,
+   celulas:datas.map((data,j)=>folgas.includes(j)||j===6&&i<5?{data,tipo:'FOLGA'}:{data,tipo:'TRABALHA',inicio,fim})};
+ });
+ assert.deepEqual(saldo,[0,0,0,0,0,0]);
+ const dados={datas,pessoas,problemas:[]},antes=JSON.stringify(dados);
+ const r=otimizarMoavi(dados,{balancos:[datas[6]],feriados:[datas[2]]});
+ const cont=r.coberturaDepois.map(d=>d.folgas);
+ console.log('V444 exemplo fictício:',r.coberturaAntes.map(d=>d.folgas),'→',cont);
+ assert.deepEqual(r.coberturaAntes.map(d=>d.folgas),[11,12,0,11,3,4,5]);
+ assert.ok(cont[2]>0&&cont[2]<=4,'poucos DSR no feriado: '+cont);
+ assert.ok(Math.max(...cont.slice(0,6))<=9,'reduzir os picos: '+cont);
+ assert.ok(cont[4]<cont[0]&&cont[5]<cont[1],'sexta e sábado preservados: '+cont);
+ assert.equal(r.auditoria.folgas.length,0);assert.equal(r.auditoria.cobertura.length,0);
+ assert.deepEqual(r.pessoas.map(p=>p.celulas[6]),pessoas.map(p=>p.celulas[6]));
+ assert.equal(JSON.stringify(dados),antes);
+});
+
+test('V444: só usa feriado aberto, não desfaz DSR manual ou compensação e não cria DSR extra',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria(Array.from({length:12},(_,i)=>{
+  const h=[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']][i%3];
+  return [...h,j=>j%7===0||j%7===1];
+ }));
+ const d=dados.datas[2],fechado=dados.datas[9];
+ // Feriado do primeiro ciclo aberto, DSR manual + compensação vinculada.
+ const p=dados.pessoas;
+ p[0].celulas[2]={data:d,tipo:'FOLGA',manual:true};
+ p[0].celulas[1]={data:dados.datas[1],tipo:'TRABALHA',...p[0].habitual};
+ p[1].celulas[4]={data:dados.datas[4],tipo:'FERIADO',feriadoOrigem:d};
+ // Um feriado fechado, nenhuma pessoa trabalhando.
+ for(const a of p)a.celulas[9]={data:fechado,tipo:'FERIADO'};
+ const r=otimizarMoavi(dados,{feriados:[d,fechado],fechamentoDomingo:'22:00'});
+ assert.deepEqual(r.pessoas[0].celulas[2],p[0].celulas[2]);
+ assert.deepEqual(r.pessoas[1].celulas[2],p[1].celulas[2]);
+ assert.deepEqual(r.pessoas[1].celulas[4],p[1].celulas[4]);
+ assert.deepEqual(r.pessoas.map(a=>a.celulas[9]),p.map(a=>a.celulas[9]));
+ assert.ok(r.coberturaDepois[2].folgas<=2);
+ for(const a of r.pessoas)for(let j=0;j<28;j+=7)assert.equal(a.celulas.slice(j,j+7).filter(c=>c.tipo==='FOLGA').length,2);
+ const r2=otimizarMoavi({...dados,pessoas:r.pessoas},{feriados:[d,fechado],fechamentoDomingo:'22:00'});
+ assert.ok(r2.coberturaDepois[2].folgas<=2);
+ assert.deepEqual(r2.pessoas[0].celulas[2],p[0].celulas[2]);
+});

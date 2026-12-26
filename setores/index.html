@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V443</title>
+<title>Escala de Setores — V444</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V444 [ChatGPT] — DSR DISTRIBUÍDO: reduz a concentração de folgas nos dias úteis; permite poucos DSR no feriado aberto, preservando 5×2, cobertura, compensações e balanço.
 V443 [ChatGPT] — TABELA MAIS LIMPA: dias úteis trabalhados ficam em branco, feriados destacados em amarelo inclusive ao importar da Moavi; geração importada usa somente o auditor Moavi, preserva os horários do balanço e equilibra dois times 1×1 por cargo e horário.
 V442 [ChatGPT] — FOLGAS ESPALHADAS NA MOAVI: prioriza separar folgas duplas e triplas sem perder cobertura; só exibe horários de domingo na tabela; mantém o primeiro domingo já fechado no PDF anterior.
 V441 [ChatGPT] — CF DA MOAVI: reconhece compensação de feriado, separada do DSR; usa F seguido do dia do feriado quando a origem é identificável.
@@ -3290,7 +3291,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V443 · Dias trabalhados em branco</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V444 · Folgas equilibradas</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
