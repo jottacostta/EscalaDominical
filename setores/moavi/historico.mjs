@@ -41,11 +41,18 @@ export function origensCompensacaoMoavi(h,mat,data){
   return !dias.some(c=>c.data!==data&&c.tipo==='FERIADO'&&(c.feriadoOrigem===origem||!c.feriadoOrigem&&!h.opcoes.feriados.includes(c.data)&&diasEntre(origem,c.data)>0&&diasEntre(origem,c.data)<=20));
  });
 }
+// A origem e a compensação são um único direito: não desfaça a origem
+// enquanto existir uma compensação vinculada, inclusive em restauração.
+function validarOrigemEditada(p,data,tipo){
+ if(tipo!=='TRABALHA'&&[...(p.contextoAnterior||[]),...p.celulas].some(c=>c.data!==data&&c.tipo==='FERIADO'&&c.feriadoOrigem===data))
+  throw Error('Este feriado já tem compensação vinculada. Remova ou ajuste a compensação antes de alterar o trabalho no feriado.');
+}
 export function editarCelula(h,mat,data,tipo,horas={}){
  const p=h.pessoas.find(x=>matricula(x.matricula)===matricula(mat)),i=h.datas.indexOf(data);
  if(!p||i<0)throw Error('Dia não importado.');
  const antiga=p.celulas[i];
  if(['AF','FERIAS','INDEFINIDA'].includes(antiga.tipo)||h.opcoes.balancos.includes(data)||domingosHerdados(h).includes(data))throw Error('Férias, afastamentos, balanços e domingo herdado do mês anterior são protegidos.');
+ validarOrigemEditada(p,data,tipo);
  const origem=tipo==='FERIADO'?(horas.feriadoOrigem||antiga.feriadoOrigem):null;
  if(!['TRABALHA','FOLGA','FERIADO'].includes(tipo)||tipo==='FERIADO'&&!origem&&!h.opcoes.feriados.includes(data)&&antiga.tipo!=='FERIADO')throw Error('Escolha uma situação válida.');
  if(origem&&!origensCompensacaoMoavi(h,mat,data).includes(origem)&&origem!==antiga.feriadoOrigem)throw Error('Este feriado não tem compensação disponível nesta data.');
@@ -57,9 +64,22 @@ export function editarCelula(h,mat,data,tipo,horas={}){
  p.celulas[i]={data,tipo,...(tipo==='TRABALHA'?{inicio:horas.inicio,fim:horas.fim}:{}),...(origem?{feriadoOrigem:origem}:{}),manual:true};
  return p.celulas[i];
 }
+export function restaurarCelula(h,mat,data){
+ const p=h.pessoas.find(x=>matricula(x.matricula)===matricula(mat)),i=h.datas.indexOf(data);
+ const original=h.original.find(x=>matricula(x.matricula)===matricula(mat))?.celulas.find(c=>c.data===data);
+ if(!p||i<0||!original)throw Error('Dia original não disponível.');
+ if(['AF','FERIAS','INDEFINIDA'].includes(p.celulas[i]?.tipo)||h.opcoes.balancos.includes(data)||domingosHerdados(h).includes(data))throw Error('Dia protegido.');
+ validarOrigemEditada(p,data,original.tipo);
+ if(original.feriadoOrigem){
+  const dias=[...(p.contextoAnterior||[]),...p.celulas],origem=original.feriadoOrigem;
+  if(!h.opcoes.feriados.includes(origem)||!dias.some(c=>c.data===origem&&c.tipo==='TRABALHA')||!(diasEntre(origem,data)>0&&diasEntre(origem,data)<=20)||dias.some(c=>c.data!==data&&c.tipo==='FERIADO'&&c.feriadoOrigem===origem))
+   throw Error('A compensação original não tem feriado trabalhado disponível. Confira o dia de origem.');
+ }
+ return p.celulas[i]=copia(original);
+}
 export function dadosHistorico(h){
  const herdados=domingosHerdados(h);
- return {datas:h.datas,datasContexto:h.datasContexto||[],domingosHerdados:herdados,
+ return {setor:h.setor,datas:h.datas,datasContexto:h.datasContexto||[],domingosHerdados:herdados,
    originaisDomingos:(h.original||[]).map(p=>({matricula:p.matricula,celulas:p.celulas.filter(c=>herdados.includes(c.data)||h.opcoes.balancos.includes(c.data))})),
    pessoas:h.pessoas,problemas:[],ausentes:h.ausentes};
 }
@@ -91,14 +111,14 @@ function postos(ps,i,opcoes){
 export function sugerirCompensacoesMoavi(h){
  const feriados=new Set(h.opcoes.feriados||[]),balancos=new Set(h.opcoes.balancos||[]),out=[];
  const ps=h.pessoas,ocupadas=ps.map(p=>p.celulas.map(c=>c.tipo)),reservas=new Map();
- const elegiveis=(p,origem)=>p.celulas.filter(c=>c.tipo==='FERIADO'&&!feriados.has(c.data)&&diasEntre(origem,c.data)>0&&diasEntre(origem,c.data)<=20);
+ const elegiveis=(p,origem)=>[...(p.contextoAnterior||[]),...p.celulas].filter(c=>c.tipo==='FERIADO'&&!feriados.has(c.data)&&diasEntre(origem,c.data)>0&&diasEntre(origem,c.data)<=20);
  // Não atribuir a origem de folgas sem vínculo no PDF. Mostrar a data
  // observada para conferência e não criar uma compensação em duplicidade.
  const usadas=new Set();
  for(const origem of [...feriados].sort()){
-  const j=h.datas.indexOf(origem);if(j<0)continue;
+  const j=h.datas.indexOf(origem);if(j<0&&!h.datasContexto?.includes(origem))continue;
   for(const [k,p] of ps.entries()){
-   if(p.celulas[j]?.tipo!=='TRABALHA'||p.bloqueado)continue;
+   if((j<0?p.contextoAnterior?.find(c=>c.data===origem):p.celulas[j])?.tipo!=='TRABALHA'||p.bloqueado)continue;
    const chave=c=>p.matricula+'|'+c.data;
    const existentes=elegiveis(p,origem).filter(c=>!usadas.has(chave(c)));
    const confirmado=existentes.find(c=>c.feriadoOrigem===origem);

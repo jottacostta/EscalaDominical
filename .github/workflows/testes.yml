@@ -31,11 +31,11 @@ jobs:
         id: instalar-playwright
         working-directory: testes
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Testar janela de código do Setores no navegador
         working-directory: testes
-        run: node --test codigo-janela.test.cjs gabriel-investigacao.test.cjs gabriel-ia-v381.test.cjs folgas-separadas-v382.test.cjs
+        run: node --test codigo-janela.test.cjs gabriel-investigacao.test.cjs gabriel-ia-v381.test.cjs folgas-separadas-v382.test.cjs domingos-mais-tarde-v382.test.cjs folgas-gabriel-grafico-v382.test.cjs gabriel-ensinar-v383.test.cjs
       - name: Validar salvamento e reabertura com novas matrículas
         working-directory: testes
         run: node --test nuvem-pendencia.test.cjs nuvem-pendencia-db.test.cjs restaurar-validacao-local.test.cjs lideranca-na-equipe.test.cjs ferias-balanco.test.cjs impressao-mensal.test.cjs
@@ -51,6 +51,9 @@ jobs:
       - name: Validar proteção do rascunho com pouco espaço
         working-directory: testes
         run: node --test --test-concurrency=1 rascunho-reserva.test.cjs nuvem-fila.test.cjs
+      - name: Validar caches PWA e acesso offline
+        working-directory: testes
+        run: node --test pwa-cache.test.cjs seguranca-importacao-v446.test.cjs
       - name: Suíte rápida (2 meses de cada app)
         working-directory: testes
         run: npm test
