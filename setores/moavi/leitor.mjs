@@ -59,8 +59,8 @@ export async function lerMoavi(bytes,pdfjs,canvasFactory){
      if(horas.length===0&&codes.length===1){
       const t=codes[0],v=norm(t.t);let tipo;
       if(v==='F')tipo=corCelula(ctx,t.cx,t.y,3,passo);
-      else if(v==='AF')tipo='AF';else if(['FERIAS','FE'].includes(v))tipo='FERIAS';else if(['DSR','F DOM'].includes(v))tipo='FOLGA';else if(['FER','F FER','FH'].includes(v))tipo='FERIADO';else tipo='INDEFINIDA';
-      if(tipo!=='INDEFINIDA')return {data,tipo};
+      else if(v==='AF')tipo='AF';else if(['FERIAS','FE'].includes(v))tipo='FERIAS';else if(['DSR','F DOM'].includes(v))tipo='FOLGA';else if(['FER','F FER','FH','CF'].includes(v))tipo='FERIADO';else tipo='INDEFINIDA';
+      if(tipo!=='INDEFINIDA')return {data,tipo,...(v==='CF'?{codigoMoavi:'CF'}:{})};
      }
      problemas.push({pagina:p,matricula:normalizarMatricula(mt[1]),data,motivo:'Dia sem leitura inequívoca'});
      return {data,tipo:'INDEFINIDA'};

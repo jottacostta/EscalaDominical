@@ -4,7 +4,7 @@ const {chromium}=require('playwright');
 const raiz=path.resolve(__dirname,'..');
 // PDF mínimo e inteiramente fictício, com a geometria de cabeçalho, matrícula,
 // entrada/saída e F colorido do relatório Moavi (sem guardar exemplo real).
-function pdfFixture(ids,filial='0005',duplicarConflito=false,inicio='2027-01-04',fim='2027-01-31',intervalos=false){
+function pdfFixture(ids,filial='0005',duplicarConflito=false,inicio='2027-01-04',fim='2027-01-31',intervalos=false,codigos={}){
  const datas=Array.from({length:(Date.parse(fim)-Date.parse(inicio))/86400000+1},(_,i)=>new Date(Date.parse(inicio)+i*86400000).toISOString().slice(0,10));
  const passo=Math.min(17.5,480/(datas.length-1)),br=d=>d.split('-').reverse().join('/');
  const ops=[];
@@ -18,7 +18,10 @@ function pdfFixture(ids,filial='0005',duplicarConflito=false,inicio='2027-01-04'
    const w=Math.floor(k/7),dow=(new Date(datas[k]+'T12:00:00Z').getUTCDay()+6)%7,x=98+k*passo,ferias=i===8;
    const trabalhaDom=(Math.floor(i/2)+w)%2===0;
    const folga=ferias||(dow===6&&!trabalhaDom)||dow===1||(dow===2&&trabalhaDom);
-   if(folga&&!(duplicarConflito&&i===4&&k===1)){
+   if(codigos[i+'|'+k]){
+    ops.push('0.286 0.286 0.286 rg '+(x-passo*.4)+' '+(841-y-9)+' '+(passo*.96)+' 17 re f');
+    text(x,y+4,codigos[i+'|'+k],5,'1 1 1');
+   }else if(folga&&!(duplicarConflito&&i===4&&k===1)){
     ops.push((ferias?'0.9804 0.4902 0.2039':'0.0431 0.6157 0.9686')+' rg '+(x-passo*.4)+' '+(841-y-9)+' '+(passo*.96)+' 17 re f');
     text(x,y+4,'F',5,'1 1 1');
    }else{
@@ -207,7 +210,7 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await sugestao440.click();
   await p.waitForFunction(({m,d})=>estadoFinalMes.moavi.pessoas.find(p=>p.matricula===m).celulas.find(c=>c.data===d).feriadoOrigem==='2027-01-20',{m:mat440,d:data440});
   assert.equal(await p.evaluate(()=>JSON.stringify(estadoFinalMes.moavi.pessoas.map(p=>p.celulas.filter(c=>c.tipo==='FOLGA')))),dsr440);
-  assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="'+mat440+'"][data-moavi-data="'+data440+'"]').innerText(),'FOLGA FER.');
+  assert.equal(await p.locator('#previaTabelaFolgas td[data-moavi-mat="'+mat440+'"][data-moavi-data="'+data440+'"]').innerText(),'F20');
   assert.equal(await card440.evaluate(el=>el.open),true);
   await p.evaluate(()=>window.v45GotoStep(5,false));
   // Native preview and the main table have the identical edited cell.
@@ -363,4 +366,34 @@ test('V438: conta os domingos anteriores e as folgas da semana que atravessa jan
  assert.equal(audit.coberturaDepois.length,31);
  assert.equal(audit.pessoas[0].celulas.length,31);
  assert.equal(audit.pessoas[0].contextoAnterior.at(-1).data,'2026-12-31');
+});
+
+
+test('V441: CF no PDF é uma compensação de feriado, não DSR; outros códigos continuam pendentes',async()=>{
+ const server=await servir(),url='http://127.0.0.1:'+server.address().port,b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();
+  await p.route('**/*',r=>r.request().url().startsWith(url)||r.request().url().startsWith('blob:')?r.continue():r.abort());
+  await p.goto(url+'/setores/index.html');
+  const res=await p.evaluate(async bytes=>{
+   const pdfjs=await import('/setores/moavi/vendor/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='/setores/moavi/vendor/pdf.worker.min.mjs';
+   const {lerMoavi,combinarMoavi}=await import('/setores/moavi/leitor.mjs');
+   const {matricularMoavi,auditarMoavi}=await import('/setores/moavi/otimizador.mjs');
+   const {criarHistorico,sugerirCompensacoesMoavi}=await import('/setores/moavi/historico.mjs');
+   const ler=async a=>lerMoavi(new Uint8Array(a),pdfjs,(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;});
+   const valid=await ler(bytes[0]),invalid=await ler(bytes[1]);
+   const dados=matricularMoavi(combinarMoavi([valid]),[{matricula:'1000',nome:'PESSOA FICTICIA 0',cargo:'Repositor',horario:'06:00-14:20'}]);
+   const cel=dados.pessoas[0].celulas[4];
+   if(dados.problemas.length)return {problemas:dados.problemas.length,cel};
+   const h=criarHistorico(dados,{feriados:['2027-01-04'],balancos:[]},'Mercearia');
+   const prop=sugerirCompensacoesMoavi(h);
+   const audit=auditarMoavi(dados,h.opcoes);
+   return {problemas:dados.problemas.length,cel,origem:h.pessoas[0].celulas[4].feriadoOrigem,invalid:invalid.problemas.length,invalidTipo:invalid.pessoas[0].celulas[4].tipo,prop,audit:audit.coberturaDepois[4]};
+  },[Array.from(pdfFixture([0],'0005',false,'2027-01-04','2027-01-31',false,{'0|4':'CF'})),Array.from(pdfFixture([0],'0005',false,'2027-01-04','2027-01-31',false,{'0|4':'ZZ'}))]);
+  assert.equal(res.problemas,0);
+  assert.deepEqual(res.cel,{data:'2027-01-08',tipo:'FERIADO',codigoMoavi:'CF'});
+  assert.equal(res.invalid,1);assert.equal(res.invalidTipo,'INDEFINIDA');
+  assert.equal(res.origem,'2027-01-04');assert.ok(res.prop.some(x=>x.tipo==='confirmada'&&x.data==='2027-01-08'));
+  assert.equal(res.audit.total,0);assert.equal(res.audit.folgas,0);assert.equal(res.audit.compensatorias,1);
+ }finally{await b.close();await new Promise(r=>server.close(r));}
 });

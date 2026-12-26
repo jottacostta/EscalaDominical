@@ -1,10 +1,11 @@
 import {lerMoavi,combinarMoavi} from './leitor.mjs';
 import {matricularMoavi} from './otimizador.mjs';
+import {vincularCF,rotuloCompensacao} from './historico.mjs';
 import * as pdfjs from './vendor/pdf.min.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.min.mjs',import.meta.url).href;
 const e=(tag,txt)=>{const a=document.createElement(tag);if(txt!=null)a.textContent=txt;return a;};
 const add=(p,tag,txt)=>{const a=e(tag,txt);p.append(a);return a;};
-const fmt=c=>c.tipo==='TRABALHA'?c.inicio+'–'+c.fim:({FOLGA:'DSR / FOLGA',FERIAS:'FÉRIAS',FERIADO:'FOLGA FERIADO',AF:'AF',INDEFINIDA:'CONFERIR'})[c.tipo]||c.tipo;
+const fmt=c=>c.tipo==='TRABALHA'?c.inicio+'–'+c.fim:c.tipo==='FERIADO'?rotuloCompensacao(c):({FOLGA:'DSR / FOLGA',FERIAS:'FÉRIAS',FERIADO:'FOLGA FERIADO',AF:'AF',INDEFINIDA:'CONFERIR'})[c.tipo]||c.tipo;
 const br=d=>d.slice(8,10)+'/'+d.slice(5,7);
 const norm=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
 function csv(rows){
@@ -94,6 +95,7 @@ export function abrirMoavi(getContext,abrirHistorico){
     if(dados.pessoas.some(p=>p.cargoPendente||p.horarioPendente)){mostrar('Informe o cargo e horário que faltam antes de gerar.');return;}
     if(!abertura.value||!fim.value||!fimDom.value){mostrar('Informe os horários de cobertura da loja.');return;}
     const opcoes={abertura:abertura.value,fechamento:fim.value,fechamentoDomingo:fimDom.value,horariosDomingo:ctx.horariosDomingo,balancos:controles.filter(x=>x.x.value==='balanco').map(x=>x.data),feriados:controles.filter(x=>x.x.value==='feriado').map(x=>x.data)};
+    vincularCF(dados,opcoes);
     return opcoes;
    }
    importar.onclick=async()=>{try{const opcoes=preparar();if(!opcoes)return;if(await abrirHistorico?.(dados,opcoes))close();}catch(err){mostrar(err.message);}};
