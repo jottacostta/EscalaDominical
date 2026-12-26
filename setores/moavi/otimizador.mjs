@@ -10,7 +10,15 @@ const ativo=p=>!p.bloqueado;
 const descanso=c=>c.tipo==='FOLGA';
 const trabalho=c=>c.tipo==='TRABALHA';
 const mesma=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const q=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false;};
+// V444: não trocar cobertura ou direitos por equilíbrio; após eliminar
+// triplas, equilibrar a carga diária sem criar casadas por pequenas diferenças.
+const q=(a,b)=>{
+ for(let i=0;i<=6;i++)if(a[i]!==b[i])return a[i]<b[i];
+ const x=a[8]+60*a[7],y=b[8]+60*b[7];
+ if(x!==y)return x<y;
+ if(a[7]!==b[7])return a[7]<b[7];
+ return a[9]<b[9];
+};
 const agrupar=(xs,k)=>{const m=new Map();for(const x of xs){const s=k(x);if(!m.has(s))m.set(s,[]);m.get(s).push(x);}return m;};
 const isLider=c=>/ENCARREGADO|SUBENCARREGADO|\bENC\.?\b|\bSUB\.?\b|LIDER/.test(norm(c));
 const isCPD=c=>/\bCPD\b/.test(norm(c));
@@ -61,10 +69,26 @@ function horarioDom(p,i,ctx){
  const h=lista.filter(x=>minutos(x.inicio)!=null&&minutos(x.fim)!=null).sort((a,b)=>Math.abs(minutos(a.inicio)-minutos(p.habitual.inicio))-Math.abs(minutos(b.inicio)-minutos(p.habitual.inicio)))[0];
  return h?{data,tipo:'TRABALHA',inicio:h.inicio,fim:h.fim,sugerido:true}:null;
 }
-function aTrabalho(p,i,ctx){return dia(ctx.datas[i])===0?horarioDom(p,i,ctx):p.habitual?{data:ctx.datas[i],tipo:'TRABALHA',...p.habitual,sugerido:true}:null;}
-function aFolga(p,i){return {data:p.celulas[i].data,tipo:'FOLGA'};}
+function aTrabalho(p,i,ctx){
+ const c=p.celulas[i];
+ if(ctx.feriadosFlex.has(c.data))return c.trabalhoFeriado?structuredClone(c.trabalhoFeriado):null;
+ return dia(ctx.datas[i])===0?horarioDom(p,i,ctx):p.habitual?{data:ctx.datas[i],tipo:'TRABALHA',...p.habitual,sugerido:true}:null;
+}
+function aFolga(p,i,ctx){const c=p.celulas[i];return {data:c.data,tipo:'FOLGA',...(ctx.feriadosFlex.has(c.data)?{sugerido:true,trabalhoFeriado:structuredClone(c)}:{})};}
+// Somente realocar DSR: preserva folga de feriado, compensações existentes,
+// horários importados, fechamentos, escolhas manuais e férias.
 function podeMover(p,i,ctx){
- const c=p.celulas[i];return ativo(p)&&!c.manual&&['FOLGA','TRABALHA'].includes(c.tipo)&&!ctx.travadas.has(c.data)&&!p.fixas.includes(dia(c.data))&&ctx.semanaCompleta.has(i)&&!(dia(c.data)===0&&p.domingoInapto);
+ const c=p.celulas[i];
+ if(!ativo(p)||c.manual||!['FOLGA','TRABALHA'].includes(c.tipo)||ctx.travadas.has(c.data)||p.fixas.includes(dia(c.data))||!ctx.semanaCompleta.has(i)||(dia(c.data)===0&&p.domingoInapto))return false;
+ if(!ctx.feriadosFlex.has(c.data))return true;
+ if((p.lider||p.cpd)&&i>0&&ctx.balancos.has(ctx.datas[i-1])&&trabalho(c))return false;
+ if(descanso(c))return !!c.trabalhoFeriado; // apenas desfazer DSR sugerido pelo motor
+ if(p.celulas.some(a=>a.tipo==='FERIADO'&&(a.feriadoOrigem===c.data||!a.feriadoOrigem&&a.data>c.data&&(Date.parse(a.data)-Date.parse(c.data))/86400000<=20)))return false;
+ return ctx.pessoas.filter(x=>ativo(x)&&descanso(x.celulas[i])).length<limiteFeriado(ctx.pessoas,i);
+}
+function limiteFeriado(pessoas,i){
+ const apt=pessoas.filter(x=>ativo(x)&&['TRABALHA','FOLGA','FERIADO'].includes(x.celulas[i].tipo));
+ return Math.max(1,Math.floor(apt.length*.2)); // poucas pessoas, mínimo de 1 se houver cobertura
 }
 function violacoes(p,ctx){
  let faltas=0,seguidos=0,pico=0,intervalos=0,fixas=0;
@@ -153,7 +177,10 @@ function custoDia(pessoas,i,ctx){
   for(const g of agrupar(aptas,p=>norm(p.cargo)+'|'+p.habitual.inicio).values())if(g.length>=2)
    r[4]+=dist(g.filter(p=>trabalho(p.celulas[i])).length,g.length);
  }else{
-  r[8]=(dia(d.data)===5||dia(d.data)===6?3:1)*(d.folgas+d.compensatorias)**2; // V440: compartilhar a carga diária com as folgas de feriado
+  // Dias de pico têm menos folgas, mas não ao custo de concentrá-las
+  // na segunda/terça. Feriado recebe poucos DSR quando a semana precisa.
+  const peso=ctx.feriadosFlex.has(d.data)?22:dia(d.data)===5||dia(d.data)===6?16:10;
+  r[8]=peso*(d.folgas+d.compensatorias)**2+(ctx.feriadosFlex.has(d.data)?20*d.folgas:0);
   const ontem=i>0?ctx.datas[i-1]:null;if(ontem&&ctx.balancos.has(ontem))r[2]+=pessoas.filter(p=>(p.lider||p.cpd)&&descanso(p.celulas[i])).length;
  }
  return r;
@@ -162,6 +189,7 @@ const restricoes=p=>[p[0],p[1],p[2],p[3],p[5]];
 function construirCusto(pessoas,ctx){
  const mv=new Map(pessoas.map(p=>[p.matricula,restricoes(violacoes(p,ctx))]));
  const mp=new Map(pessoas.map(p=>[p.matricula,custoPessoa(p,ctx)])),md=new Map(ctx.datas.map((_,i)=>[i,custoDia(pessoas,i,ctx)]));
+ const mf=new Map(ctx.datas.flatMap((d,i)=>ctx.feriadosFlex.has(d)?[[i,cobertura(pessoas,i,ctx)]]:[]));
  let total=ZERO();
  for(const v of [...mp.values(),...md.values()])total=total.map((n,j)=>n+v[j]);
  function avaliar(ps,ds,guardar=false){
@@ -172,6 +200,12 @@ function construirCusto(pessoas,ctx){
    const old=mp.get(p.matricula),n=custoPessoa(p,ctx);r=r.map((x,j)=>x-old[j]+n[j]);if(guardar)mp.set(p.matricula,n);
   }
   for(const i of new Set(ds)){
+   // Planos simultâneos também respeitam o teto e não criam lacuna no feriado.
+   if(mf.has(i)){
+    const a=mf.get(i),b=cobertura(pessoas,i,ctx);
+    if(!guardar&&(b.folgas>Math.max(a.folgas,limiteFeriado(pessoas,i))||b.faltas.some(x=>!a.faltas.includes(x))||b.postos.some(x=>!a.postos.includes(x))))return [total[0]+1000000,...total.slice(1)];
+    if(guardar)mf.set(i,b);
+   }
    const old=md.get(i),n=custoDia(pessoas,i,ctx);r=r.map((x,j)=>x-old[j]+n[j]);if(guardar)md.set(i,n);
   }
   if(guardar)total=r;
@@ -182,12 +216,16 @@ function construirCusto(pessoas,ctx){
 function movimento(p,i,j,ctx){
  if(!podeMover(p,i,ctx)||!podeMover(p,j,ctx)||!descanso(p.celulas[i])||!trabalho(p.celulas[j]))return null;
  const tr=aTrabalho(p,i,ctx);if(!tr)return null;
- const orig=[p.celulas[i],p.celulas[j]];
- p.celulas[i]=tr;p.celulas[j]=aFolga(p,j);
- return ()=>{p.celulas[i]=orig[0];p.celulas[j]=orig[1];};
+ const orig=[p.celulas[i],p.celulas[j]],feriado=ctx.feriadosFlex.has(ctx.datas[j]),antes=feriado?cobertura(ctx.pessoas,j,ctx):null;
+ p.celulas[i]=tr;p.celulas[j]=aFolga(p,j,ctx);
+ const desfazer=()=>{p.celulas[i]=orig[0];p.celulas[j]=orig[1];};
+ if(feriado){const depois=cobertura(ctx.pessoas,j,ctx);
+  if(depois.faltas.some(x=>!antes.faltas.includes(x))||depois.postos.some(x=>!antes.postos.includes(x))){desfazer();return null;}
+ }
+ return desfazer;
 }
 // V435: se o PDF trouxe menos de duas folgas, tenta completar a semana
-// sem trocar feriado/balanço, criar lacuna nova nem mudar a seleção de domingo.
+// sem trocar balanço, criar lacuna nova nem mudar a seleção de domingo.
 function completarFolgas(pessoas,ctx,nota,avaliador){
  for(const p of pessoas)for(const w of ctx.semanas){
   if(w.at(-1)<ctx.inicioAlvo||!ativo(p)||w.length!==7||w.some(i=>['AF','FERIAS','INDEFINIDA'].includes(p.celulas[i].tipo)))continue;
@@ -197,7 +235,7 @@ function completarFolgas(pessoas,ctx,nota,avaliador){
     if(dia(ctx.datas[i])===0||!trabalho(p.celulas[i])||!podeMover(p,i,ctx))continue;
     if((p.lider||p.cpd)&&i>0&&ctx.balancos.has(ctx.datas[i-1]))continue;
     const antigo=p.celulas[i],antes=cobertura(pessoas,i,ctx);
-    p.celulas[i]=aFolga(p,i);
+    p.celulas[i]=aFolga(p,i,ctx);
     const depois=cobertura(pessoas,i,ctx);
     const seguro=depois.faltas.every(x=>antes.faltas.includes(x))&&depois.postos.every(x=>antes.postos.includes(x));
     const n=seguro?avaliador.avaliar([p],[i]):null;
@@ -359,7 +397,10 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  const anteriores=dados.datasContexto||[],inicioAlvo=anteriores.length,datas=[...anteriores,...dados.datas];
  const pessoas=structuredClone(dados.pessoas).map(p=>({...p,celulas:[...anteriores.map(d=>p.contextoAnterior?.find(c=>c.data===d)||{data:d,tipo:'INDEFINIDA'}),...p.celulas]})),original=structuredClone(pessoas);
  const bs=new Set(opcoes.balancos||[]),hs=new Set(opcoes.feriados||[]),herdados=domingosHerdados(dados);
- const sem=semanas(datas),ctx={datas,inicioAlvo,original,originalMap:new Map(original.map(p=>[p.matricula,p])),balancos:bs,travadas:new Set([...bs,...hs,...anteriores,...herdados]),semanas:sem,semanaCompleta:new Set(sem.filter(w=>w.length===7&&dia(datas[w[0]])===1&&dia(datas[w.at(-1)])===0).flat()),abertura:minutos(opcoes.abertura||'07:00'),fechamento:minutos(opcoes.fechamento||'22:00'),fechamentoDomingo:minutos(opcoes.fechamentoDomingo||'20:20'),horariosDomingo:opcoes.horariosDomingo||[]};
+ // Só feriados úteis com operação no PDF podem receber DSR. Dias
+ // fechados, contexto anterior e balanços continuam integralmente travados.
+ const feriadosFlex=new Set([...hs].filter(d=>{const i=datas.indexOf(d);return i>=inicioAlvo&&dia(d)!==0&&!bs.has(d)&&!herdados.includes(d)&&original.some(p=>ativo(p)&&trabalho(p.celulas[i]));}));
+ const sem=semanas(datas),ctx={datas,inicioAlvo,original,pessoas,feriadosFlex,originalMap:new Map(original.map(p=>[p.matricula,p])),balancos:bs,travadas:new Set([...bs,...[...hs].filter(d=>!feriadosFlex.has(d)),...anteriores,...herdados]),semanas:sem,semanaCompleta:new Set(sem.filter(w=>w.length===7&&dia(datas[w[0]])===1&&dia(datas[w.at(-1)])===0).flat()),abertura:minutos(opcoes.abertura||'07:00'),fechamento:minutos(opcoes.fechamento||'22:00'),fechamentoDomingo:minutos(opcoes.fechamentoDomingo||'20:20'),horariosDomingo:opcoes.horariosDomingo||[]};
  const antes=construirCusto(pessoas,ctx).atual(),coberturaAntes=datas.map((_,i)=>cobertura(pessoas,i,ctx));
  // V442: em históricos abertos antes da proteção, restaurar o domingo
  // encerrado a partir da célula ORIGINAL do PDF, apenas ao otimizar.
