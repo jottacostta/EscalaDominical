@@ -80,8 +80,8 @@ function aFolga(p,i,ctx){const c=p.celulas[i];return {data:c.data,tipo:'FOLGA',.
 function podeMover(p,i,ctx){
  const c=p.celulas[i];
  if(!ativo(p)||c.manual||!['FOLGA','TRABALHA'].includes(c.tipo)||ctx.travadas.has(c.data)||p.fixas.includes(dia(c.data))||!ctx.semanaCompleta.has(i)||(dia(c.data)===0&&p.domingoInapto))return false;
+ if((p.lider||p.cpd)&&i>0&&ctx.balancos.has(ctx.datas[i-1])&&trabalho(c))return false; // V445: vale também fora de feriado
  if(!ctx.feriadosFlex.has(c.data))return true;
- if((p.lider||p.cpd)&&i>0&&ctx.balancos.has(ctx.datas[i-1])&&trabalho(c))return false;
  if(descanso(c))return !!c.trabalhoFeriado; // apenas desfazer DSR sugerido pelo motor
  if(p.celulas.some(a=>a.tipo==='FERIADO'&&(a.feriadoOrigem===c.data||!a.feriadoOrigem&&a.data>c.data&&(Date.parse(a.data)-Date.parse(c.data))/86400000<=20)))return false;
  return ctx.pessoas.filter(x=>ativo(x)&&descanso(x.celulas[i])).length<limiteFeriado(ctx.pessoas,i);
@@ -248,6 +248,61 @@ function completarFolgas(pessoas,ctx,nota,avaliador){
  }
  return nota;
 }
+// V445: a semana pode ter duas folgas e ainda esconder oito dias de
+// trabalho entre duas semanas. Conferir a linha contínua, inclusive balanço.
+function jornadasLongas(p,ctx){
+ const out=[];let inicio=-1;
+ for(let i=0;i<=p.celulas.length;i++){
+  const c=p.celulas[i];
+  if(c&&trabalho(c)){
+   if(inicio<0)inicio=i;
+   continue;
+  }
+  if(inicio>=0&&i-inicio>=7&&i-1>=ctx.inicioAlvo)
+   out.push({matricula:p.matricula,nome:p.nome,inicio:ctx.datas[inicio],fim:ctx.datas[i-1],dias:i-inicio});
+  inicio=-1;
+ }
+ return out;
+}
+// Antes de equilibrar a carga, procure uma troca de DSR dentro da própria
+// semana que interrompa a sequência. Se o posto ficar vazio, tente permutar
+// a folga com um colega do mesmo cargo e horário, sem alterar os domingos.
+function repararJornadas(pessoas,ctx,nota,avaliador){
+ const grupos=agrupar(pessoas.filter(ativo),p=>norm(p.cargo)+'|'+p.habitual?.inicio+'|'+p.habitual?.fim);
+ for(let rodada=0;rodada<5;rodada++){
+  let mudou=false;
+  for(const p of pessoas.filter(ativo)){
+   if(!jornadasLongas(p,ctx).length)continue;
+   const grupo=grupos.get(norm(p.cargo)+'|'+p.habitual?.inicio+'|'+p.habitual?.fim)||[],base=violacoes(p,ctx)[2];
+   let melhor=null;
+   for(const w of ctx.semanas){
+    if(w.length!==7||!w.some(i=>ctx.inicioAlvo<=i))continue;
+    const uteis=w.filter(i=>dia(ctx.datas[i])!==0);
+    for(const a of uteis.filter(i=>descanso(p.celulas[i])&&podeMover(p,i,ctx)))for(const b of uteis.filter(i=>trabalho(p.celulas[i])&&podeMover(p,i,ctx))){
+     const antes=[cobertura(pessoas,a,ctx),cobertura(pessoas,b,ctx)];
+     const apagar=movimento(p,a,b,ctx);if(!apagar)continue;
+     if(violacoes(p,ctx)[2]>=base){apagar();continue;}
+     const avaliar=colega=>{
+      const depois=[cobertura(pessoas,a,ctx),cobertura(pessoas,b,ctx)];
+      if(depois.some((d,j)=>d.faltas.some(x=>!antes[j].faltas.includes(x))||d.postos.some(x=>!antes[j].postos.includes(x))))return;
+      const n=avaliador.avaliar(colega?[p,colega]:[p],[a,b]);
+      if(q(n,nota)&&(!melhor||q(n,melhor.n)))melhor={a,b,colega,n,p:[p.celulas[a],p.celulas[b]],c:colega?[colega.celulas[a],colega.celulas[b]]:null};
+     };
+     avaliar(null);
+     for(const c of grupo){if(c===p)continue;const desfazer=movimento(c,b,a,ctx);if(!desfazer)continue;avaliar(c);desfazer();}
+     apagar();
+    }
+   }
+   if(melhor){
+    const {a,b,colega,c}=melhor;[p.celulas[a],p.celulas[b]]=melhor.p;
+    if(colega)[colega.celulas[a],colega.celulas[b]]=c;
+    nota=avaliador.guardar(colega?[p,colega]:[p],[a,b]);mudou=true;
+   }
+  }
+  if(!mudou)break;
+ }
+ return nota;
+}
 function auditarProposta(pessoas,ctx,depois){
  const cobertura=depois.slice(ctx.inicioAlvo).flatMap(d=>d.faltas.length||d.postos.length?[{data:d.data,protegido:ctx.travadas.has(d.data),faltas:[...d.faltas,...d.postos.map(x=>'Cargo / horário: '+x)]}]:[]);
  const folgas=[];
@@ -259,7 +314,8 @@ function auditarProposta(pessoas,ctx,depois){
  const irregular=pessoas.some(p=>{const v=violacoes(p,ctx);return v[0]||v[2]||v[3]||v[5];});
  const lacunas=pessoas.flatMap(p=>p.celulas.slice(ctx.inicioAlvo).filter(c=>c.tipo==='INDEFINIDA').map(c=>({matricula:p.matricula,data:c.data})));
  const casadas=pessoas.filter(ativo).flatMap(p=>{const [triplas,pares]=contarCasadas(p,ctx);return pares?[{matricula:p.matricula,triplas,pares}]:[];});
- return {cobertura,folgas,lacunas,casadas,pronta:!cobertura.length&&!folgas.length&&!irregular&&!lacunas.length};
+ const jornadas=pessoas.filter(ativo).flatMap(p=>jornadasLongas(p,ctx));
+ return {cobertura,folgas,lacunas,casadas,jornadas,pronta:!cobertura.length&&!folgas.length&&!irregular&&!lacunas.length};
 }
 function trocasDomingo(pessoas,ctx,nota,avaliador){
  // Troca domingo trabalhado por folga entre duas pessoas da mesma função/horário,
@@ -415,6 +471,7 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  let nota=avaliador.atual();
  for(let rodada=0;!somenteAuditar&&rodada<5;rodada++){
   const inicial=nota;
+  nota=repararJornadas(pessoas,ctx,nota,avaliador);
   nota=trocarDomingosEmConjunto(pessoas,ctx,nota,avaliador);
   nota=trocasDomingo(pessoas,ctx,nota,avaliador);
   nota=equilibrarTimes(pessoas,ctx,nota,avaliador);
@@ -433,6 +490,7 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
   }
   nota=completarFolgas(pessoas,ctx,nota,avaliador);
   nota=separarCasadas(pessoas,ctx,nota,avaliador);
+  nota=repararJornadas(pessoas,ctx,nota,avaliador);
   if(!q(nota,inicial))break;
  }
  const alteracoes=[];
@@ -447,6 +505,7 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  if(nota[1]>0)avisos.push('Ainda há intervalos entre horários para conferir com o RH.');
  if(auditoria.cobertura.length)avisos.push('Há datas sem cobertura de turno, cargo ou horário. Veja a lista abaixo.');
  if(auditoria.lacunas.length)avisos.push('Há dias sem registro nos PDFs. Eles ficam em branco; confira antes de replicar.');
+ if(auditoria.jornadas.length)avisos.push('Há sequências de sete ou mais dias trabalhados. Corrija antes de replicar na Moavi.');
  if(auditoria.folgas.length)avisos.push('Há semanas com quantidade de folgas diferente de duas. Veja os funcionários abaixo.');
  if(nota[6]>0||nota[7]>0)avisos.push('Ainda há folgas consecutivas que não puderam ser separadas sem prejudicar as regras prioritárias; confira.');
  if(nota[4]>0||nota[5]>0)avisos.push('O rodízio 1×1 tem exceções por quadro, cobertura ou dias travados; confira.');

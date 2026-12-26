@@ -563,3 +563,32 @@ test('V444: só usa feriado aberto, não desfaz DSR manual ou compensação e n�
  assert.ok(r2.coberturaDepois[2].folgas<=2);
  assert.deepEqual(r2.pessoas[0].celulas[2],p[0].celulas[2]);
 });
+
+test('V445: auditoria indica sequência de 21 a 28 e motor troca DSR sem mexer no balanço',async()=>{
+ const {otimizarMoavi,auditarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ // Caso sintético: duas folgas por semana, mas oito dias consecutivos na virada.
+ const dados=fixtureAuditoria(Array.from({length:12},(_,i)=>{
+  const h=[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']][i%3];
+  return [...h,j=>i===0?[0,2,11,13].includes(j):j%7===(i%5)||j%7===(i%2?6:(i+2)%5)];
+ }),'2027-01-18',14);
+ const ops={balancos:['2027-01-24'],feriados:['2027-01-20'],fechamentoDomingo:'20:20'};
+ const a=auditarMoavi(dados,ops);
+ assert.deepEqual(a.auditoria.jornadas.find(x=>x.matricula==='1'),{matricula:'1',nome:'Fictício 1',inicio:'2027-01-21',fim:'2027-01-28',dias:8});
+ assert.equal(a.auditoria.pronta,false);
+ const r=otimizarMoavi(dados,ops);
+ assert.equal(r.auditoria.jornadas.length,0);
+ for(const p of r.pessoas)for(let i=0;i<14;i+=7)assert.equal(p.celulas.slice(i,i+7).filter(c=>c.tipo==='FOLGA').length,2);
+ assert.deepEqual(r.pessoas.map(p=>p.celulas[6]),dados.pessoas.map(p=>p.celulas[6]));
+ assert.equal(r.auditoria.cobertura.length,0);
+});
+
+test('V445: sequência protegida não é escondida nem marcada pronta',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria([['06:00','14:20',j=>[0,2,11,13].includes(j)]],'2027-01-18',14);
+ for(const c of dados.pessoas[0].celulas)c.manual=true;
+ const r=otimizarMoavi(dados,{balancos:['2027-01-24']});
+ assert.equal(r.auditoria.pronta,false);
+ assert.equal(r.auditoria.jornadas[0].dias,8);
+ assert.deepEqual(r.pessoas,dados.pessoas);
+ assert.ok(r.avisos.some(x=>x.includes('sete')));
+});

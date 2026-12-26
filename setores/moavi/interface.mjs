@@ -111,9 +111,10 @@ export function abrirMoavi(getContext,abrirHistorico){
  function renderResultado(r){
   resultado.replaceChildren();add(resultado,'h3','3. Cobertura: antes e depois');
   if(r.avisos.length){const al=add(resultado,'div');al.className='moavi-warn';add(al,'strong','⚠️ Confira antes de replicar');const ul=add(al,'ul');for(const a of r.avisos)add(ul,'li',a);}
-  if(r.auditoria.cobertura.length||r.auditoria.folgas.length){
+  if(r.auditoria.cobertura.length||r.auditoria.folgas.length||r.auditoria.jornadas?.length){
    const pend=add(resultado,'section');add(pend,'h3','Pendências da auditoria');
    if(r.auditoria.cobertura.length)tabela(pend,['Dia','Cobertura a completar','Situação'],r.auditoria.cobertura.map(x=>[br(x.data),x.faltas.join('; '),x.protegido?'Dia protegido: confira a operação':'Revise a cobertura']));
+   if(r.auditoria.jornadas?.length)tabela(pend,['Funcionário','Início','Fim','Dias seguidos'],r.auditoria.jornadas.map(x=>[x.nome,br(x.inicio),br(x.fim),x.dias]));
    if(r.auditoria.folgas.length)tabela(pend,['Funcionário','Semana','Folgas antes','Folgas propostas','Meta'],r.auditoria.folgas.map(x=>[x.nome,br(x.inicio)+' a '+br(x.fim),x.antes,x.total,2]));
   }
   tabela(resultado,['Dia','Equipe antes','Equipe proposta','Abertura antes','Abertura proposta','Intermediário antes','Intermediário proposta','Fechamento antes','Fechamento proposta','Folgas antes','Folgas propostas'],r.coberturaDepois.map((d,i)=>{const a=r.coberturaAntes[i];return [br(d.data),a.total,d.total,a.abertura,d.abertura,a.intermediario,d.intermediario,a.fechamento,d.fechamento,a.folgas,d.folgas];}));
