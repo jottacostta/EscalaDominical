@@ -226,6 +226,18 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await sugestao440.waitFor({timeout:10000});
   const mat440=await sugestao440.getAttribute('data-moavi-comp'),data440=await sugestao440.getAttribute('data-moavi-sugestao');
   const dsr440=await p.evaluate(()=>JSON.stringify(estadoFinalMes.moavi.pessoas.map(p=>p.celulas.filter(c=>c.tipo==='FOLGA'))));
+  // V445: a proposta deve estar visível na prévia, mas não na tabela final.
+  const alvoComp=p.locator('#previaTabelaFolgas td[data-moavi-mat="'+mat440+'"][data-moavi-data="'+data440+'"]');
+  await alvoComp.waitFor();
+  assert.match((await alvoComp.innerText()).trim(),/Sug. F20/);assert.equal(await alvoComp.getAttribute('data-moavi-previa-comp'),'2027-01-20');
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="'+mat440+'"][data-moavi-data="'+data440+'"]').innerText(),'');
+  await alvoComp.evaluate(el=>el.click());
+  const editorComp=p.locator('.moavi-edit-dialog');
+  await editorComp.waitFor();
+  assert.equal(await editorComp.locator('select').inputValue(),'COMP:2027-01-20');
+  assert.match(await editorComp.locator('select').innerText(),/Folga de feriado F20/);
+  await editorComp.getByRole('button',{name:'Cancelar'}).click();
+
   await sugestao440.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
   await sugestao440.click();
   await p.waitForFunction(({m,d})=>estadoFinalMes.moavi.pessoas.find(p=>p.matricula===m).celulas.find(c=>c.data===d).feriadoOrigem==='2027-01-20',{m:mat440,d:data440});
@@ -562,4 +574,53 @@ test('V444: só usa feriado aberto, não desfaz DSR manual ou compensação e n�
  const r2=otimizarMoavi({...dados,pessoas:r.pessoas},{feriados:[d,fechado],fechamentoDomingo:'22:00'});
  assert.ok(r2.coberturaDepois[2].folgas<=2);
  assert.deepEqual(r2.pessoas[0].celulas[2],p[0].celulas[2]);
+});
+
+test('V445: auditoria indica sequência de 21 a 28 e motor troca DSR sem mexer no balanço',async()=>{
+ const {otimizarMoavi,auditarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ // Caso sintético: duas folgas por semana, mas oito dias consecutivos na virada.
+ const dados=fixtureAuditoria(Array.from({length:12},(_,i)=>{
+  const h=[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']][i%3];
+  return [...h,j=>i===0?[0,2,11,13].includes(j):j%7===(i%5)||j%7===(i%2?6:(i+2)%5)];
+ }),'2027-01-18',14);
+ const ops={balancos:['2027-01-24'],feriados:['2027-01-20'],fechamentoDomingo:'20:20'};
+ const a=auditarMoavi(dados,ops);
+ assert.deepEqual(a.auditoria.jornadas.find(x=>x.matricula==='1'),{matricula:'1',nome:'Fictício 1',inicio:'2027-01-21',fim:'2027-01-28',dias:8});
+ assert.equal(a.auditoria.pronta,false);
+ const r=otimizarMoavi(dados,ops);
+ assert.equal(r.auditoria.jornadas.length,0);
+ for(const p of r.pessoas)for(let i=0;i<14;i+=7)assert.equal(p.celulas.slice(i,i+7).filter(c=>c.tipo==='FOLGA').length,2);
+ assert.deepEqual(r.pessoas.map(p=>p.celulas[6]),dados.pessoas.map(p=>p.celulas[6]));
+ assert.equal(r.auditoria.cobertura.length,0);
+});
+
+test('V445: sequência protegida não é escondida nem marcada pronta',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria([['06:00','14:20',j=>[0,2,11,13].includes(j)]],'2027-01-18',14);
+ for(const c of dados.pessoas[0].celulas)c.manual=true;
+ const r=otimizarMoavi(dados,{balancos:['2027-01-24']});
+ assert.equal(r.auditoria.pronta,false);
+ assert.equal(r.auditoria.jornadas[0].dias,8);
+ assert.deepEqual(r.pessoas,dados.pessoas);
+ assert.ok(r.avisos.some(x=>x.includes('sete')));
+});
+
+test('V445: liderança da Moavi forma dois grupos 1×1, de uma até cinco pessoas',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ for(const n of [1,2,3,4,5]){
+  const dados=fixtureAuditoria(Array.from({length:12+n},(_,i)=>{
+   const lider=i>=12,h=[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']][lider?0:Math.floor(i/4)];
+   const offDom=!lider&&i%2===0;
+   return [...h,j=>j%7===6?offDom:j%7===i%5||!offDom&&j%7===(i+2)%5];
+  }));
+  dados.pessoas.forEach((p,i)=>{if(i>=12){p.lider=true;p.cargo=['Encarregado','Subencarregado','Líder'][i%3];}});
+  const antes=JSON.stringify(dados),r=otimizarMoavi(dados,{horariosDomingo:[['06:00','14:20'],['10:00','18:20'],['14:00','22:20']]});
+  const times=[6,13,20,27].map(i=>r.pessoas.filter(p=>p.lider&&p.celulas[i].tipo==='TRABALHA').map(p=>p.matricula));
+  for(const t of times)assert.ok(t.length>=Math.floor(n/2)&&t.length<=Math.ceil(n/2),JSON.stringify({n,times}));
+  assert.equal(times[0].length+times[1].length,n);
+  assert.ok(times[0].every(x=>!times[1].includes(x)),JSON.stringify({n,times}));
+  assert.deepEqual(times[0],times[2]);assert.deepEqual(times[1],times[3]);
+  assert.equal(r.auditoria.cobertura.length,0);assert.equal(r.auditoria.folgas.length,0);
+  assert.equal(JSON.stringify(dados),antes);
+ }
 });

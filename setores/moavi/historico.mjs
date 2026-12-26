@@ -29,18 +29,32 @@ export function criarHistorico(dados,opcoes,setor){
  const original=vincularCF({pessoas:copia(dados.pessoas)},opcoes).pessoas;
  return {schema:1,filial:dados.filial,setor,mes,inicio:dados.inicio,fim:dados.fim,datas:copia(dados.datas),datasContexto:copia(dados.datasContexto||[]),domingosHerdados:domingosHerdados(dados),original,pessoas:copia(original),ausentes:copia(dados.ausentes),opcoes:copia(opcoes)};
 }
+// V445: dias úteis trabalhados podem receber uma compensação de feriado
+// anterior, sem eliminar DSR, repetir direito ou inventar a origem.
+export function origensCompensacaoMoavi(h,mat,data){
+ const p=h.pessoas.find(x=>matricula(x.matricula)===matricula(mat)),i=h.datas.indexOf(data);
+ if(!p||i<0||!['TRABALHA','FERIADO'].includes(p.celulas[i]?.tipo)||h.opcoes.balancos.includes(data)||h.opcoes.feriados.includes(data)||dow(data)===0)return [];
+ if(p.fixas?.includes(dow(data)))return [];
+ const dias=[...(p.contextoAnterior||[]),...p.celulas];
+ return h.opcoes.feriados.filter(origem=>{
+  if(diasEntre(origem,data)<=0||diasEntre(origem,data)>20||!dias.some(c=>c.data===origem&&c.tipo==='TRABALHA'))return false;
+  return !dias.some(c=>c.data!==data&&c.tipo==='FERIADO'&&(c.feriadoOrigem===origem||!c.feriadoOrigem&&!h.opcoes.feriados.includes(c.data)&&diasEntre(origem,c.data)>0&&diasEntre(origem,c.data)<=20));
+ });
+}
 export function editarCelula(h,mat,data,tipo,horas={}){
  const p=h.pessoas.find(x=>matricula(x.matricula)===matricula(mat)),i=h.datas.indexOf(data);
  if(!p||i<0)throw Error('Dia não importado.');
  const antiga=p.celulas[i];
  if(['AF','FERIAS','INDEFINIDA'].includes(antiga.tipo)||h.opcoes.balancos.includes(data)||domingosHerdados(h).includes(data))throw Error('Férias, afastamentos, balanços e domingo herdado do mês anterior são protegidos.');
- if(!['TRABALHA','FOLGA','FERIADO'].includes(tipo)||tipo==='FERIADO'&&!h.opcoes.feriados.includes(data)&&antiga.tipo!=='FERIADO')throw Error('Escolha uma situação válida.');
+ const origem=tipo==='FERIADO'?(horas.feriadoOrigem||antiga.feriadoOrigem):null;
+ if(!['TRABALHA','FOLGA','FERIADO'].includes(tipo)||tipo==='FERIADO'&&!origem&&!h.opcoes.feriados.includes(data)&&antiga.tipo!=='FERIADO')throw Error('Escolha uma situação válida.');
+ if(origem&&!origensCompensacaoMoavi(h,mat,data).includes(origem)&&origem!==antiga.feriadoOrigem)throw Error('Este feriado não tem compensação disponível nesta data.');
  if(tipo==='TRABALHA'){
   const re=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
   if(!re.test(horas.inicio)||!re.test(horas.fim)||horas.inicio===horas.fim)throw Error('Informe os horários de entrada e saída.');
   if(new Date(data+'T12:00:00Z').getUTCDay()===0&&p.domingoInapto)throw Error('Funcionário não apto ao domingo.');
  }
- p.celulas[i]={data,tipo,...(tipo==='TRABALHA'?{inicio:horas.inicio,fim:horas.fim}:{}),manual:true};
+ p.celulas[i]={data,tipo,...(tipo==='TRABALHA'?{inicio:horas.inicio,fim:horas.fim}:{}),...(origem?{feriadoOrigem:origem}:{}),manual:true};
  return p.celulas[i];
 }
 export function dadosHistorico(h){
