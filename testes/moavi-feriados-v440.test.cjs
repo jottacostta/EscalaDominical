@@ -73,3 +73,34 @@ test('V445: editor de 22/01 oferece compensação F20 sem converter DSR nem dupl
  assert.deepEqual(origensCompensacaoMoavi(h,'2',data),[],'DSR no feriado não gera compensação');
  assert.throws(()=>editarCelula(h,'2',data,'FERIADO',{feriadoOrigem:ori}));
 });
+
+test('V446: edição da origem e restauração não deixam F20 órfã',async()=>{
+ const {editarCelula,restaurarCelula}=await import('../setores/moavi/historico.mjs');
+ const h=exemplo();
+ const p=h.pessoas[0],origem='2027-01-20',data='2027-01-22';
+ const io=h.datas.indexOf(origem),id=h.datas.indexOf(data);
+ p.celulas[io]={data:origem,tipo:'TRABALHA',...p.habitual};
+ p.celulas[id]={data,tipo:'TRABALHA',...p.habitual};
+ h.original=structuredClone(h.pessoas);
+ h.original[0].celulas[io]={data:origem,tipo:'FERIADO'};
+ editarCelula(h,p.matricula,data,'FERIADO',{feriadoOrigem:origem});
+ assert.throws(()=>editarCelula(h,p.matricula,origem,'FERIADO'),/compensação vinculada/);
+ assert.throws(()=>restaurarCelula(h,p.matricula,origem),/compensação vinculada/);
+ editarCelula(h,p.matricula,data,'TRABALHA',p.habitual);
+ assert.equal(restaurarCelula(h,p.matricula,origem).tipo,'FERIADO');
+});
+
+test('V446: origem de feriado do mês anterior aparece nas sugestões e aceita sem duplicar',async()=>{
+ const {sugerirCompensacoesMoavi,aceitarCompensacaoMoavi}=await import('../setores/moavi/historico.mjs');
+ const h=exemplo();const origem='2026-12-25';
+ h.datasContexto=[origem];h.opcoes.feriados=[origem];
+ for(const p of h.pessoas)p.contextoAnterior=[{data:origem,tipo:'TRABALHA',...p.habitual}];
+ // O fixture começa em 18/jan: adapte as datas para o início de janeiro.
+ const datas=h.datas.map((_,i)=>'2027-01-'+String(i+1).padStart(2,'0'));
+ for(const p of h.pessoas)p.celulas.forEach((c,i)=>c.data=datas[i]);
+ h.datas=datas;h.opcoes.balancos=[];
+ const sug=sugerirCompensacoesMoavi(h).find(x=>x.tipo==='sugestao'&&x.origem===origem);
+ assert.ok(sug);
+ assert.equal(aceitarCompensacaoMoavi(h,sug).feriadoOrigem,origem);
+ assert.ok(sugerirCompensacoesMoavi(h).some(x=>x.tipo==='confirmada'&&x.matricula===sug.matricula&&x.origem===origem));
+});

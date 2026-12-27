@@ -78,8 +78,8 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(await p.evaluate(()=>JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado])===window.antesMoavi),true);
   assert.deepEqual(externo,[],'Nenhuma requisição externa durante importação e proposta');
   // O PWA instala os módulos de PDF e o worker localmente para acesso offline.
-  await p.waitForFunction(async()=>!!(await caches.match(location.origin+'/setores/moavi/vendor/pdf.worker.min.mjs')),{},{timeout:15000});
-  assert.ok(await p.evaluate(async()=>!!(await caches.match(location.origin+'/setores/moavi/interface.mjs'))));
+  // A cópia só é considerada pronta depois da ativação do pacote completo.
+  await p.waitForFunction(async()=>!!navigator.serviceWorker.controller&&!!(await caches.match(location.origin+'/setores/moavi/vendor/pdf.worker.min.mjs'))&&!!(await caches.match(location.origin+'/setores/moavi/interface.mjs')),{},{timeout:15000});
 
   await dlg.getByRole('button',{name:/Limpar arquivos/}).click();
   await input.setInputFiles([pdf('a.pdf',pdfFixture([0,1,2,3,4])),pdf('b.pdf',pdfFixture([4,5,6,7,8],'0006'))]);
@@ -623,4 +623,91 @@ test('V445: liderança da Moavi forma dois grupos 1×1, de uma até cinco pessoa
   assert.equal(r.auditoria.cobertura.length,0);assert.equal(r.auditoria.folgas.length,0);
   assert.equal(JSON.stringify(dados),antes);
  }
+});
+
+test('V446: auditoria identifica 1×1, pós-balanço, Fxx inválida, e mantém pendência mesmo com folgas e cobertura válidas',async()=>{
+ const {auditarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria(Array.from({length:8},(_,i)=>{
+  const h=i<4?['06:00','14:20']:['14:00','22:20'],folgas=[[0,3],[1,4],[2,5],[0,4]][i%4];
+  return [...h,j=>folgas.includes(j%7)];
+ }),'2027-01-04',14);
+ dados.pessoas.forEach(p=>p.celulas.forEach(c=>c.manual=true));
+ const op={balancos:[],feriados:[]};
+ const a=auditarMoavi(dados,op).auditoria;
+ assert.equal(a.pronta,false);assert.equal(a.folgas.length,0);assert.equal(a.cobertura.length,0);
+ assert.ok(a.pendencias.some(x=>x.tipo==='rodizio'&&x.motivo.includes('fora da divisão 1×1')));
+ assert.ok(a.pendencias.some(x=>x.tipo==='rodizio'&&x.nome));
+ const p=dados.pessoas[0];p.cargo='Auxiliar de Processamento de Dados';
+ const pos=auditarMoavi(dados,{...op,balancos:['2027-01-10']}).auditoria;
+ assert.ok(pos.pendencias.some(x=>x.tipo==='pos-balanco'&&x.data==='2027-01-11'&&x.matricula===p.matricula));
+ // F5 existente sem trabalho em 05/01 é erro obrigatório mesmo com 2 DSR.
+ p.celulas[1]={data:'2027-01-05',tipo:'FERIADO',manual:true};
+ p.celulas[2]={data:'2027-01-06',tipo:'FERIADO',feriadoOrigem:'2027-01-05',manual:true};
+ const conf=auditarMoavi(dados,{...op,feriados:['2027-01-05']}).auditoria;
+ assert.ok(conf.pendencias.some(x=>x.tipo==='compensacao'&&x.data==='2027-01-06'));
+ assert.equal(conf.pronta,false);
+});
+
+test('V446: importação usa as mesmas famílias funcionais de liderança e CPD',async()=>{
+ const {matricularMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const cargos=['Auxiliar de Processamento de Dados','Assistente de CPD','Auxiliar de CPD','Caixa Geral','Auxiliar de Caixa Geral','ENC.DE COZINHA','SUB ENC DE LATICINIOS'];
+ const quadro=cargos.map((cargo,i)=>({matricula:String(i+1),nome:'Pessoa '+i,cargo,horario:'06:00-14:20'}));
+ const entrada={problemas:[],pessoas:quadro.map(p=>({matricula:p.matricula,nome:p.nome,celulas:[{data:'2027-01-04',tipo:'TRABALHA',inicio:'06:00',fim:'14:20'}]}))};
+ const p=matricularMoavi(entrada,quadro).pessoas;
+ assert.deepEqual(p.map(x=>x.lider),[true,true,true,true,false,true,true]);
+ assert.deepEqual(p.map(x=>x.cpd),[true,true,true,false,false,false,false]);
+});
+
+test('V446: motor pode corrigir trabalho em folga fixa sem mudar as duas folgas da semana',async()=>{
+ const {otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria(Array.from({length:8},(_,i)=>{
+  const h=i<4?['06:00','14:20']:['14:00','22:20'],f=[[0,3],[1,4],[2,5],[0,4]][i%4];
+  return [...h,j=>{const w=j%7,folgaDom=i%2===Math.floor(j/7);return w===6?folgaDom:f.slice(0,folgaDom?1:2).includes(w);}];
+ }),'2027-01-04',14);
+ dados.pessoas[0].fixas=[3];
+ const r=otimizarMoavi(dados,{feriados:[],balancos:[]});
+ assert.equal(r.pessoas[0].celulas[2].tipo,'FOLGA');assert.equal(r.pessoas[0].celulas[9].tipo,'FOLGA');
+ assert.equal(r.auditoria.folgas.length,0);
+ assert.equal(r.auditoria.pendencias.some(x=>x.tipo==='folga-fixa'),false);
+});
+
+test('V446: manutenção com quadro pequeno aceita um por domingo; feriado fechado não exige cobertura',async()=>{
+ const {auditarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const dados=fixtureAuditoria([['06:00','14:20',j=>j%7===1||j===6||j===10],['14:00','22:20',j=>j%7===2||j===4||j===13]],'2027-01-04',14);
+ dados.setor='Manutenção';
+ dados.pessoas.forEach(p=>p.celulas[7]={data:'2027-01-11',tipo:'FERIADO'});
+ const op={feriados:['2027-01-11'],feriadosFechados:['2027-01-11'],balancos:[]};
+ const r=auditarMoavi(dados,op);
+ for(const d of ['2027-01-10','2027-01-17','2027-01-11'])assert.equal(r.auditoria.cobertura.some(x=>x.data===d),false);
+ assert.equal(r.coberturaDepois.find(x=>x.data==='2027-01-10').total,1);
+ const aberto=auditarMoavi(dados,{...op,feriadosFechados:[]});
+ assert.ok(aberto.auditoria.cobertura.some(x=>x.data==='2027-01-11'));
+ const outro=auditarMoavi({...dados,setor:'Mercearia'},op);
+ assert.ok(outro.auditoria.cobertura.some(x=>x.data==='2027-01-10'));
+});
+
+test('V447: A da Moavi é afastamento apenas naquele dia, inclusive no domingo herdado',async()=>{
+ const server=await servir(),url='http://127.0.0.1:'+server.address().port,b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('**/*',r=>r.request().url().startsWith(url)||r.request().url().startsWith('blob:')?r.continue():r.abort());
+  await p.goto(url+'/setores/index.html');
+  const res=await p.evaluate(async bytes=>{
+   const pdfjs=await import('/setores/moavi/vendor/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='/setores/moavi/vendor/pdf.worker.min.mjs';
+   const {lerMoavi,combinarMoavi}=await import('/setores/moavi/leitor.mjs');
+   const {matricularMoavi}=await import('/setores/moavi/otimizador.mjs');
+   const {criarHistorico,conferirHistorico,otimizarHistorico}=await import('/setores/moavi/historico.mjs');
+   const ler=async a=>lerMoavi(new Uint8Array(a),pdfjs,(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;});
+   const old=await ler(bytes[0]),next=await ler(bytes[1]),unknown=await ler(bytes[2]);
+   const dados=matricularMoavi(combinarMoavi([old,next]),[0,1,2,3].map(i=>({matricula:String(1000+i),nome:'PESSOA FICTICIA '+i,cargo:'Repositor',horario:'06:00-14:20',domingoInapto:i===0})));
+   if(dados.problemas.length)return {problemas:dados.problemas};
+   const op={feriados:[],balancos:['2027-01-24'],abertura:'06:00',fechamento:'14:00',fechamentoDomingo:'14:00'};
+   const h=criarHistorico(dados,op,'Mercearia'),pes=h.pessoas[0],audit=conferirHistorico(h),prop=otimizarHistorico(h);
+   return {problemas:dados.problemas,af:pes.celulas.filter(c=>c.tipo==='AF').map(c=>c.data),contexto:pes.contextoAnterior.filter(c=>c.tipo==='AF').map(c=>c.data),retorno:pes.celulas.find(c=>c.data==='2027-01-04').tipo,bloqueado:pes.bloqueado,inapto:pes.domingoInapto,divergencias:dados.divergencias.map(d=>d.motivo),pend:audit.auditoria.pendencias.filter(x=>x.tipo==='domingo-inapto').length,pronta:audit.auditoria.pronta,propAF:prop.pessoas[0].celulas.filter(c=>c.tipo==='AF').map(c=>c.data),unknown:unknown.problemas.length};
+  },[Array.from(pdfFixture([0,1,2,3],'0005',false,'2026-12-28','2027-01-03',false,{'0|1':'A','0|6':'A'})),Array.from(pdfFixture([0,1,2,3],'0005',false,'2027-01-04','2027-01-31',false,{'0|7':'A'})),Array.from(pdfFixture([0],'0005',false,'2027-01-04','2027-01-31',false,{'0|4':'ZZ'}))]);
+  assert.deepEqual(res.problemas,[]);
+  assert.deepEqual(res.af,['2027-01-03','2027-01-11']);assert.deepEqual(res.contexto,['2026-12-29']);
+  assert.equal(res.retorno,'TRABALHA');assert.equal(res.bloqueado,false);
+  assert.equal(res.inapto,true);assert.ok(res.divergencias.some(x=>/restrição dominical/.test(x)));assert.ok(res.pend>0);assert.equal(res.pronta,false);
+  assert.deepEqual(res.propAF,res.af);assert.equal(res.unknown,1);
+ }finally{await b.close();await new Promise(r=>server.close(r));}
 });

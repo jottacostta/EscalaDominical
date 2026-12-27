@@ -8,6 +8,11 @@ const add=(p,tag,txt)=>{const a=e(tag,txt);p.append(a);return a;};
 const fmt=c=>c.tipo==='TRABALHA'?(new Date(c.data+'T12:00:00Z').getUTCDay()===0?c.inicio+'–'+c.fim:''):c.tipo==='FERIADO'?rotuloCompensacao(c):({FOLGA:'DSR / FOLGA',FERIAS:'FÉRIAS',FERIADO:'FOLGA FERIADO',AF:'AF',INDEFINIDA:'CONFERIR'})[c.tipo]||c.tipo;
 const br=d=>d.slice(8,10)+'/'+d.slice(5,7);
 const norm=v=>String(v??'').trim().replace(/^0+(?=\d)/,'');
+const MAX_PDFS=16,MAX_LOTE_PDF=100*1024*1024,MAX_PAGINAS_LOTE=128;
+function validarLote(arquivos){
+ if(arquivos.length>MAX_PDFS||arquivos.reduce((n,f)=>n+f.size,0)>MAX_LOTE_PDF)throw Error('Selecione até 16 PDFs, com no máximo 100 MB ao todo. Importe um setor por vez.');
+ if(arquivos.some(f=>f.size>25*1024*1024))throw Error('PDF acima de 25 MB. Divida o arquivo.');
+}
 function csv(rows){
  const cel=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replaceAll('"','""')+'"';};
  return '\ufeff'+rows.map(r=>r.map(cel).join(';')).join('\r\n');
@@ -48,12 +53,26 @@ export function abrirMoavi(getContext,abrirHistorico){
  function limparTudo(){geracao++;cancelWorker();arquivos=[];dados=null;ctx=null;input.value='';lista.textContent='Nenhum PDF selecionado.';pre.replaceChildren();resultado.replaceChildren();mostrar('Aguardando os arquivos.');ler.disabled=false;}
  function close(){cancelWorker();geracao++;d.close();d.remove();painel=null;}
  fechar.onclick=close;d.addEventListener('cancel',ev=>{ev.preventDefault();close();});limpar.onclick=limparTudo;
- input.onchange=()=>{for(const f of input.files)if(!arquivos.some(a=>a.name===f.name&&a.size===f.size&&a.lastModified===f.lastModified))arquivos.push(f);input.value='';lista.textContent=arquivos.map(x=>x.name).join(' • ')||'Nenhum PDF selecionado.';};
+ input.onchange=()=>{
+  const candidatos=[...arquivos];
+  for(const f of input.files)if(!candidatos.some(a=>a.name===f.name&&a.size===f.size&&a.lastModified===f.lastModified))candidatos.push(f);
+  input.value='';
+  try{validarLote(candidatos);arquivos=candidatos;lista.textContent=arquivos.map(x=>x.name).join(' • ')||'Nenhum PDF selecionado.';}
+  catch(err){mostrar(err.message);}
+ };
  ler.onclick=async()=>{
   if(!arquivos.length){mostrar('Selecione ao menos um PDF da Moavi.');return;}
   const token=++geracao;cancelWorker();dados=null;resultado.replaceChildren();pre.replaceChildren();ler.disabled=true;
   try{
-   const arr=[];for(const [i,arquivo] of arquivos.entries()){if(arquivo.size>25*1024*1024)throw Error('PDF acima de 25 MB. Divida o arquivo.');mostrar('Lendo arquivo '+(i+1)+' de '+arquivos.length+'…');arr.push(await lerMoavi(new Uint8Array(await arquivo.arrayBuffer()),pdfjs,(w,h)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a;}));if(token!==geracao)return;}
+   validarLote(arquivos);
+   const arr=[];let paginas=0;
+   for(const [i,arquivo] of arquivos.entries()){
+    if(paginas>=MAX_PAGINAS_LOTE)throw Error('O lote passou de 128 páginas. Importe um setor por vez.');
+    mostrar('Lendo arquivo '+(i+1)+' de '+arquivos.length+'…');
+    const lido=await lerMoavi(new Uint8Array(await arquivo.arrayBuffer()),pdfjs,(w,h)=>{const a=document.createElement('canvas');a.width=w;a.height=h;return a;},{maxPaginas:MAX_PAGINAS_LOTE-paginas});
+    if(token!==geracao)return;
+    paginas+=lido.paginas;arr.push(lido);
+   }
    const importacao=combinarMoavi(arr);
    ctx=await getContext(importacao);if(token!==geracao)return;
    if(!ctx?.filial||norm(ctx.filial)!==norm(importacao.filial))throw Error('Importe a FPRE815 da filial '+importacao.filial+' e selecione o setor correto antes de continuar.');
@@ -63,6 +82,7 @@ export function abrirMoavi(getContext,abrirHistorico){
    if(dados.datasContexto?.length)add(pre,'p','Mês aberto: '+dados.inicio.slice(0,7)+'. Os dias anteriores ('+br(dados.datasContexto[0])+' a '+br(dados.datasContexto.at(-1))+') são usados só para conferir folgas e domingos.');
    if(dados.pessoas.some(p=>p.celulas.some(c=>c.tipo==='INDEFINIDA'))){const w=add(pre,'p','Algumas pessoas não aparecem em todos os PDFs. Os dias sem leitura ficam em branco, sem inventar horários ou folgas.');w.className='moavi-warn';}
    if(dados.problemas.length){const w=add(pre,'p','Confira os registros abaixo. Corrija a equipe ou importe os PDFs certos antes de otimizar.');w.className='moavi-warn';tabela(pre,['Matrícula','Data','Motivo'],dados.problemas.map(x=>[x.matricula||'—',x.data?br(x.data):'—',x.motivo]));return;}
+   if(dados.divergencias.some(x=>x.tipo==='restricao-domingo')){const w=add(pre,'p','A Moavi tem domingo trabalhado por pessoa marcada como inapta. Abra a escala para revisar: Gabriel mantém essa restrição e aponta a divergência na auditoria.');w.className='moavi-warn';}
    if(dados.divergencias.length){
     const aviso=add(pre,'p','O PDF prevalece. Quem aparece apenas na FPRE815 fica AF nesta proposta. Confira se importou todas as páginas do setor.');aviso.className='moavi-warn';
     const dif=add(pre,'details');add(dif,'summary','Conferir '+dados.divergencias.length+' diferenças com a FPRE815');
@@ -81,10 +101,11 @@ export function abrirMoavi(getContext,abrirHistorico){
    }
    if(campos.size)add(pre,'p','Preencha somente os cargos ou horários que os documentos não informam. Vale apenas para esta proposta.');
 
-   add(pre,'h3','2. Confirmar dias protegidos');add(pre,'p','Marque feriados e balanços: Gabriel não muda quem trabalha nem os horários nessas datas.');
+   add(pre,'h3','2. Confirmar dias protegidos');add(pre,'p','Marque feriados e balanços. Em feriado aberto, Gabriel pode redistribuir poucos DSR; feriado fechado e balanço são protegidos.');
    const herdados=domingosHerdados(dados);if(herdados.length)add(pre,'p','Domingo '+herdados.map(br).join(', ')+' já fechado no PDF do mês anterior; permanece exatamente como na Moavi.');
    const area=add(pre,'div');area.className='moavi-datas moavi-no-print';
-   const controles=dados.datas.map(data=>{const l=add(area,'label');add(l,'span',br(data));const x=add(l,'select');x.setAttribute('aria-label','Proteção de '+br(data));for(const [v,t] of [['','Livre'],['feriado','Feriado'],['balanco','Balanço']]){const opt=add(x,'option',t);opt.value=v;}x.value=(ctx.balancos||[]).includes(data)?'balanco':(ctx.feriados||[]).includes(data)?'feriado':'';return {data,x};});
+   const controles=dados.datas.map(data=>{const l=add(area,'label');add(l,'span',br(data));const x=add(l,'select');x.setAttribute('aria-label','Proteção de '+br(data));for(const [v,t] of [['','Livre'],['feriado','Feriado aberto'],['fechado','Feriado fechado'],['balanco','Balanço']]){const opt=add(x,'option',t);opt.value=v;}x.value=(ctx.balancos||[]).includes(data)?'balanco':(ctx.feriados||[]).includes(data)?(dados.pessoas.some(p=>p.celulas.find(c=>c.data===data)?.tipo==='TRABALHA')?'feriado':'fechado'):'';return {data,x};});
+   const anteriores=(dados.datasContexto||[]).filter(d=>(ctx.feriados||[]).includes(d)).map(data=>{const l=add(area,'label');const x=add(l,'input');x.type='checkbox';x.checked=true;add(l,'span',br(data)+' · feriado anterior (somente origem de compensação)');return {data,x};});
    add(pre,'p','Confira os horários mínimos de cobertura da loja.');
    const hbox=add(pre,'div');hbox.className='moavi-datas moavi-no-print';
    const hinput=(titulo,valor)=>{const l=add(hbox,'label');add(l,'span',titulo);const x=add(l,'input');x.type='time';x.value=valor;x.required=true;return x;};
@@ -96,7 +117,7 @@ export function abrirMoavi(getContext,abrirHistorico){
     dados=matricularMoavi(importacao,ctx.quadro,complementos);
     if(dados.pessoas.some(p=>p.cargoPendente||p.horarioPendente)){mostrar('Informe o cargo e horário que faltam antes de gerar.');return;}
     if(!abertura.value||!fim.value||!fimDom.value){mostrar('Informe os horários de cobertura da loja.');return;}
-    const opcoes={abertura:abertura.value,fechamento:fim.value,fechamentoDomingo:fimDom.value,horariosDomingo:ctx.horariosDomingo,balancos:controles.filter(x=>x.x.value==='balanco').map(x=>x.data),feriados:controles.filter(x=>x.x.value==='feriado').map(x=>x.data)};
+    const opcoes={setor:ctx.setor,abertura:abertura.value,fechamento:fim.value,fechamentoDomingo:fimDom.value,horariosDomingo:ctx.horariosDomingo,balancos:[...controles.filter(x=>x.x.value==='balanco').map(x=>x.data),...(ctx.balancos||[]).filter(d=>(dados.datasContexto||[]).includes(d))],feriados:[...controles.filter(x=>['feriado','fechado'].includes(x.x.value)).map(x=>x.data),...anteriores.filter(x=>x.x.checked).map(x=>x.data)],feriadosFechados:controles.filter(x=>x.x.value==='fechado').map(x=>x.data)};
     vincularCF(dados,opcoes);
     return opcoes;
    }
@@ -111,10 +132,11 @@ export function abrirMoavi(getContext,abrirHistorico){
  function renderResultado(r){
   resultado.replaceChildren();add(resultado,'h3','3. Cobertura: antes e depois');
   if(r.avisos.length){const al=add(resultado,'div');al.className='moavi-warn';add(al,'strong','⚠️ Confira antes de replicar');const ul=add(al,'ul');for(const a of r.avisos)add(ul,'li',a);}
-  if(r.auditoria.cobertura.length||r.auditoria.folgas.length||r.auditoria.jornadas?.length){
+  if(r.auditoria.cobertura.length||r.auditoria.folgas.length||r.auditoria.jornadas?.length||r.auditoria.pendencias?.length){
    const pend=add(resultado,'section');add(pend,'h3','Pendências da auditoria');
    if(r.auditoria.cobertura.length)tabela(pend,['Dia','Cobertura a completar','Situação'],r.auditoria.cobertura.map(x=>[br(x.data),x.faltas.join('; '),x.protegido?'Dia protegido: confira a operação':'Revise a cobertura']));
    if(r.auditoria.jornadas?.length)tabela(pend,['Funcionário','Início','Fim','Dias seguidos'],r.auditoria.jornadas.map(x=>[x.nome,br(x.inicio),br(x.fim),x.dias]));
+   if(r.auditoria.pendencias?.length)tabela(pend,['Funcionário / grupo','Dia','Pendência obrigatória'],r.auditoria.pendencias.map(x=>[x.nome||'Equipe',br(x.data),x.motivo]));
    if(r.auditoria.folgas.length)tabela(pend,['Funcionário','Semana','Folgas antes','Folgas propostas','Meta'],r.auditoria.folgas.map(x=>[x.nome,br(x.inicio)+' a '+br(x.fim),x.antes,x.total,2]));
   }
   tabela(resultado,['Dia','Equipe antes','Equipe proposta','Abertura antes','Abertura proposta','Intermediário antes','Intermediário proposta','Fechamento antes','Fechamento proposta','Folgas antes','Folgas propostas'],r.coberturaDepois.map((d,i)=>{const a=r.coberturaAntes[i];return [br(d.data),a.total,d.total,a.abertura,d.abertura,a.intermediario,d.intermediario,a.fechamento,d.fechamento,a.folgas,d.folgas];}));

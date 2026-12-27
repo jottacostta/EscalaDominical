@@ -7,9 +7,9 @@ const agrupar=(itens,tol=1)=>{const grupos=[];for(const it of itens.sort((a,b)=>
 const corp=(r,g,b)=>r>210&&g>55&&g<180&&b<130?'FERIAS':r>65&&b>110&&b>g*1.15&&r>g*1.05?'FERIADO':b>150&&g>85&&g>b*.35&&r<100&&g>r?'FOLGA':'INDEFINIDA';
 // Usa cor predominante do retângulo ao redor da letra, não a cor branca da letra F.
 function corCelula(ctx,x,y,scale,larg){
- const x0=Math.round((x-larg*.30)*scale), x1=Math.round((x+larg*.30)*scale);
- const y0=Math.round((y-5)*scale), y1=Math.round((y+1)*scale);
- const w=x1-x0,h=y1-y0;if(w<1||h<1)return 'INDEFINIDA';
+ const x0=Math.max(0,Math.round((x-larg*.30)*scale)), x1=Math.min(ctx.canvas.width,Math.round((x+larg*.30)*scale));
+ const y0=Math.max(0,Math.round((y-5)*scale)), y1=Math.min(ctx.canvas.height,Math.round((y+1)*scale));
+ const w=x1-x0,h=y1-y0;if(!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1)return 'INDEFINIDA';
  const arr=ctx.getImageData(x0,y0,w,h).data, freq={};
  for(let i=0;i<arr.length;i+=4){const c=corp(arr[i],arr[i+1],arr[i+2]);if(c!=='INDEFINIDA')freq[c]=(freq[c]||0)+1;}
  return Object.entries(freq).sort((a,b)=>b[1]-a[1])[0]?.[0]||'INDEFINIDA';
@@ -24,14 +24,21 @@ function horarioCelula(ts,data){
  // Preserva os dois blocos originais, sem confundir a saída para refeição com o fim do expediente.
  return {data,tipo:'TRABALHA',inicio:horas[0],fim:horas[3],intervalos:[{inicio:horas[0],fim:horas[1]},{inicio:horas[2],fim:horas[3]}]};
 }
-export async function lerMoavi(bytes,pdfjs,canvasFactory){
- const loader=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true,disableAutoFetch:true,disableStream:true,disableRange:true});
+// V446: limites de memória e trabalho aplicados também ao leitor chamado diretamente.
+export async function lerMoavi(bytes,pdfjs,canvasFactory,limites={}){
+ if(!bytes||bytes.byteLength>25*1024*1024)throw Error('PDF acima de 25 MB. Divida o arquivo.');
+ const maxPaginas=Math.min(64,limites.maxPaginas??64), maxPixels=16*1024*1024;
+ const loader=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true,disableAutoFetch:true,disableStream:true,disableRange:true,maxImageSize:maxPixels,canvasMaxAreaInBytes:4*maxPixels});
  try{
-  const doc=await loader.promise;if(doc.numPages>64)throw Error('O PDF tem muitas páginas. Divida os arquivos por setor.');
+  const doc=await loader.promise;if(!Number.isInteger(doc.numPages)||doc.numPages<1||doc.numPages>maxPaginas)throw Error('O PDF tem muitas páginas. Divida os arquivos por setor.');
   let meta=null;const pessoas=[],problemas=[];
   for(let p=1;p<=doc.numPages;p++){
-   const page=await doc.getPage(p),v=page.getViewport({scale:1});
-   const itens=(await page.getTextContent()).items.filter(q=>q.str?.trim()).map(q=>{const [x,y]=v.convertToViewportPoint(q.transform[4],q.transform[5]);return {t:q.str.trim(),x,y,cx:x+q.width/2,h:q.height};});
+   const page=await doc.getPage(p),v=page.getViewport({scale:1}),v2=page.getViewport({scale:3});
+   const w=Math.ceil(v2.width),h=Math.ceil(v2.height);
+   if(!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1||w>8192||h>8192||w*h>maxPixels)throw Error('Página '+p+': tamanho de página acima do limite. Divida o PDF em folhas menores.');
+   const conteudo=(await page.getTextContent()).items;
+   if(conteudo.length>40000||conteudo.reduce((n,x)=>n+(x.str?.length||0),0)>2000000)throw Error('Página '+p+': conteúdo acima do limite de leitura.');
+   const itens=conteudo.filter(q=>q.str?.trim()).map(q=>{const [x,y]=v.convertToViewportPoint(q.transform[4],q.transform[5]);return {t:q.str.trim(),x,y,cx:x+q.width/2,h:q.height};});
    const topo=itens.filter(t=>t.y<70).map(q=>q.t).join(' ');
    const periodo=topo.match(/Per[ií]odo\s*:\s*(\d{2}\/\d{2}\/\d{4})\s*[-–]\s*(\d{2}\/\d{2}\/\d{4})/i);
    const filial=topo.match(/Empresa\s*:\s*(\d+)\s*\|/i);
@@ -46,7 +53,8 @@ export async function lerMoavi(bytes,pdfjs,canvasFactory){
    const assin=nomes.filter(g=>/^Ass\s*:/i.test(g.t));
    const rows=nomes.filter(g=>/^\d{3,10}\s*\|/.test(g.t));
    if(!rows.length||assin.length!==rows.length)throw Error('Página '+p+': linhas de funcionários incompletas.');
-   const v2=page.getViewport({scale:3}),canvas=canvasFactory(Math.ceil(v2.width),Math.ceil(v2.height)),ctx=canvas.getContext('2d',{willReadFrequently:true});
+   const canvas=canvasFactory(w,h),ctx=canvas.getContext('2d',{willReadFrequently:true});
+   try{
    await page.render({canvasContext:ctx,viewport:v2,canvas}).promise;
    for(const [j,row] of rows.entries()){
     const mt=row.t.match(/^(\d{3,10})\s*\|\s*(.+)$/),ass=assin.find(a=>a.y>=row.y&&a.y<row.y+15);
@@ -59,7 +67,8 @@ export async function lerMoavi(bytes,pdfjs,canvasFactory){
      if(horas.length===0&&codes.length===1){
       const t=codes[0],v=norm(t.t);let tipo;
       if(v==='F')tipo=corCelula(ctx,t.cx,t.y,3,passo);
-      else if(v==='AF')tipo='AF';else if(['FERIAS','FE'].includes(v))tipo='FERIAS';else if(['DSR','F DOM'].includes(v))tipo='FOLGA';else if(['FER','F FER','FH','CF'].includes(v))tipo='FERIADO';else tipo='INDEFINIDA';
+      else if(['A','AF'].includes(v))tipo='AF'; // V447: A verde é afastamento na Moavi, somente neste dia.
+      else if(['FERIAS','FE'].includes(v))tipo='FERIAS';else if(['DSR','F DOM'].includes(v))tipo='FOLGA';else if(['FER','F FER','FH','CF'].includes(v))tipo='FERIADO';else tipo='INDEFINIDA';
       if(tipo!=='INDEFINIDA')return {data,tipo,...(v==='CF'?{codigoMoavi:'CF'}:{})};
      }
      problemas.push({pagina:p,matricula:normalizarMatricula(mt[1]),data,motivo:'Dia sem leitura inequívoca'});
@@ -67,9 +76,9 @@ export async function lerMoavi(bytes,pdfjs,canvasFactory){
     });
     pessoas.push({matricula:normalizarMatricula(mt[1]),nome:mt[2],grupo:label,celulas});
    }
-   canvas.width=canvas.height=1;
+   }finally{canvas.width=canvas.height=1;}
   }
-  return {...meta,pessoas,problemas};
+  return {...meta,pessoas,problemas,paginas:doc.numPages};
  }finally{await loader.destroy();}
 }
 // V438: junta os PDFs pela matrícula e pela data real. O mês do PDF mais
