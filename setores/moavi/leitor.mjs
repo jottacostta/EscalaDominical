@@ -67,7 +67,8 @@ export async function lerMoavi(bytes,pdfjs,canvasFactory,limites={}){
      if(horas.length===0&&codes.length===1){
       const t=codes[0],v=norm(t.t);let tipo;
       if(v==='F')tipo=corCelula(ctx,t.cx,t.y,3,passo);
-      else if(v==='AF')tipo='AF';else if(['FERIAS','FE'].includes(v))tipo='FERIAS';else if(['DSR','F DOM'].includes(v))tipo='FOLGA';else if(['FER','F FER','FH','CF'].includes(v))tipo='FERIADO';else tipo='INDEFINIDA';
+      else if(['A','AF'].includes(v))tipo='AF'; // V447: A verde é afastamento na Moavi, somente neste dia.
+      else if(['FERIAS','FE'].includes(v))tipo='FERIAS';else if(['DSR','F DOM'].includes(v))tipo='FOLGA';else if(['FER','F FER','FH','CF'].includes(v))tipo='FERIADO';else tipo='INDEFINIDA';
       if(tipo!=='INDEFINIDA')return {data,tipo,...(v==='CF'?{codigoMoavi:'CF'}:{})};
      }
      problemas.push({pagina:p,matricula:normalizarMatricula(mt[1]),data,motivo:'Dia sem leitura inequívoca'});

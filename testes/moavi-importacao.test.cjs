@@ -685,3 +685,29 @@ test('V446: manutenção com quadro pequeno aceita um por domingo; feriado fecha
  const outro=auditarMoavi({...dados,setor:'Mercearia'},op);
  assert.ok(outro.auditoria.cobertura.some(x=>x.data==='2027-01-10'));
 });
+
+test('V447: A da Moavi é afastamento apenas naquele dia, inclusive no domingo herdado',async()=>{
+ const server=await servir(),url='http://127.0.0.1:'+server.address().port,b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('**/*',r=>r.request().url().startsWith(url)||r.request().url().startsWith('blob:')?r.continue():r.abort());
+  await p.goto(url+'/setores/index.html');
+  const res=await p.evaluate(async bytes=>{
+   const pdfjs=await import('/setores/moavi/vendor/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='/setores/moavi/vendor/pdf.worker.min.mjs';
+   const {lerMoavi,combinarMoavi}=await import('/setores/moavi/leitor.mjs');
+   const {matricularMoavi}=await import('/setores/moavi/otimizador.mjs');
+   const {criarHistorico,conferirHistorico,otimizarHistorico}=await import('/setores/moavi/historico.mjs');
+   const ler=async a=>lerMoavi(new Uint8Array(a),pdfjs,(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;});
+   const old=await ler(bytes[0]),next=await ler(bytes[1]),unknown=await ler(bytes[2]);
+   const dados=matricularMoavi(combinarMoavi([old,next]),[0,1,2,3].map(i=>({matricula:String(1000+i),nome:'PESSOA FICTICIA '+i,cargo:'Repositor',horario:'06:00-14:20',domingoInapto:i===0})));
+   if(dados.problemas.length)return {problemas:dados.problemas};
+   const op={feriados:[],balancos:['2027-01-24'],abertura:'06:00',fechamento:'14:00',fechamentoDomingo:'14:00'};
+   const h=criarHistorico(dados,op,'Mercearia'),pes=h.pessoas[0],audit=conferirHistorico(h),prop=otimizarHistorico(h);
+   return {problemas:dados.problemas,af:pes.celulas.filter(c=>c.tipo==='AF').map(c=>c.data),contexto:pes.contextoAnterior.filter(c=>c.tipo==='AF').map(c=>c.data),retorno:pes.celulas.find(c=>c.data==='2027-01-04').tipo,bloqueado:pes.bloqueado,inapto:pes.domingoInapto,divergencias:dados.divergencias.map(d=>d.motivo),pend:audit.auditoria.pendencias.filter(x=>x.tipo==='domingo-inapto').length,pronta:audit.auditoria.pronta,propAF:prop.pessoas[0].celulas.filter(c=>c.tipo==='AF').map(c=>c.data),unknown:unknown.problemas.length};
+  },[Array.from(pdfFixture([0,1,2,3],'0005',false,'2026-12-28','2027-01-03',false,{'0|1':'A','0|6':'A'})),Array.from(pdfFixture([0,1,2,3],'0005',false,'2027-01-04','2027-01-31',false,{'0|7':'A'})),Array.from(pdfFixture([0],'0005',false,'2027-01-04','2027-01-31',false,{'0|4':'ZZ'}))]);
+  assert.deepEqual(res.problemas,[]);
+  assert.deepEqual(res.af,['2027-01-03','2027-01-11']);assert.deepEqual(res.contexto,['2026-12-29']);
+  assert.equal(res.retorno,'TRABALHA');assert.equal(res.bloqueado,false);
+  assert.equal(res.inapto,true);assert.ok(res.divergencias.some(x=>/restrição dominical/.test(x)));assert.ok(res.pend>0);assert.equal(res.pronta,false);
+  assert.deepEqual(res.propAF,res.af);assert.equal(res.unknown,1);
+ }finally{await b.close();await new Promise(r=>server.close(r));}
+});

@@ -82,6 +82,7 @@ export function abrirMoavi(getContext,abrirHistorico){
    if(dados.datasContexto?.length)add(pre,'p','Mês aberto: '+dados.inicio.slice(0,7)+'. Os dias anteriores ('+br(dados.datasContexto[0])+' a '+br(dados.datasContexto.at(-1))+') são usados só para conferir folgas e domingos.');
    if(dados.pessoas.some(p=>p.celulas.some(c=>c.tipo==='INDEFINIDA'))){const w=add(pre,'p','Algumas pessoas não aparecem em todos os PDFs. Os dias sem leitura ficam em branco, sem inventar horários ou folgas.');w.className='moavi-warn';}
    if(dados.problemas.length){const w=add(pre,'p','Confira os registros abaixo. Corrija a equipe ou importe os PDFs certos antes de otimizar.');w.className='moavi-warn';tabela(pre,['Matrícula','Data','Motivo'],dados.problemas.map(x=>[x.matricula||'—',x.data?br(x.data):'—',x.motivo]));return;}
+   if(dados.divergencias.some(x=>x.tipo==='restricao-domingo')){const w=add(pre,'p','A Moavi tem domingo trabalhado por pessoa marcada como inapta. Abra a escala para revisar: Gabriel mantém essa restrição e aponta a divergência na auditoria.');w.className='moavi-warn';}
    if(dados.divergencias.length){
     const aviso=add(pre,'p','O PDF prevalece. Quem aparece apenas na FPRE815 fica AF nesta proposta. Confira se importou todas as páginas do setor.');aviso.className='moavi-warn';
     const dif=add(pre,'details');add(dif,'summary','Conferir '+dados.divergencias.length+' diferenças com a FPRE815');

@@ -59,7 +59,7 @@ export function matricularMoavi(importacao,quadro,complementos={}){
   if(f&&norm(f.nome)!==norm(p.nome))divergencias.push({matricula:k,motivo:'Nome diferente: prevalece o PDF.'});
   if(pdf&&cadastro&&!mesma(pdf,cadastro))divergencias.push({matricula:k,motivo:'Horário diferente: prevalece o PDF.'});
   if((sit==='AF'||sit==='EP')&&p.celulas.some(trabalho))divergencias.push({matricula:k,motivo:'Situação antiga da FPRE815: prevalece a presença do PDF.'});
-  if(f?.domingoInapto&&p.celulas.some(c=>dia(c.data)===0&&trabalho(c)))problemas.push({matricula:k,motivo:'O PDF tem domingo trabalhado apesar de uma restrição dominical explícita. Confira antes de otimizar.'});
+  if(f?.domingoInapto&&p.celulas.some(c=>dia(c.data)===0&&trabalho(c)))divergencias.push({matricula:k,tipo:'restricao-domingo',motivo:'O PDF tem domingo trabalhado apesar de uma restrição dominical explícita. A restrição permanece; confira a pendência da auditoria.'});
   return {...structuredClone(p),matricula:k,nome:p.nome,cargo,habitual,turno:'',fixas:[...fixadas(f)],domingoInapto:!!f?.domingoInapto,bloqueado,lider:isLider(cargo),cpd:isCPD(cargo),cargoPendente,horarioPendente};
  });
  return {...importacao,pessoas,problemas,divergencias,ausentes};

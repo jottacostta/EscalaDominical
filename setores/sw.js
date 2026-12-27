@@ -1,5 +1,5 @@
 // PWA: pacote estático completo por versão; rede primeiro, cache íntegro offline.
-const CACHE='escala-setores-v446';
+const CACHE='escala-setores-v447';
 const ANTIGOS=/^escala-setores-v\d+$/;
 const ASSETS=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./moavi/historico.mjs','./moavi/interface.mjs','./moavi/leitor.mjs','./moavi/otimizador.mjs','./moavi/worker.mjs','./moavi/vendor/pdf.min.mjs','./moavi/vendor/pdf.worker.min.mjs'];
 const arquivos=new Set(ASSETS.map(a=>new URL(a,self.registration.scope).href));
@@ -55,7 +55,7 @@ function estatico(req){
   if(url.origin!==self.location.origin)return null;
   if(arquivos.has(url.href))return url.href;
   if(req.mode==='navigate'&&url.href===raiz)return documento;
-  // Links de versão da interface podem carregar ?v=446-hash; só o
+  // Links de versão da interface podem carregar ?v=447-hash; só o
   // documento estático é usado offline, jamais um URL com sessão/consulta.
   if(req.mode==='navigate'&&url.searchParams.size===1&&url.searchParams.has('v')&&
      /^[a-z0-9_-]{1,80}$/i.test(url.searchParams.get('v'))){

@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V446</title>
+<title>Escala de Setores — V447</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V447 [ChatGPT] — IMPORTAÇÃO MOAVI: reconhece A como afastamento por dia; permite abrir a escala com divergência de aptidão dominical sinalizada, sem retirar a restrição nem aprovar pendências.
 V446 [ChatGPT] — BANCA DE AUDITORIA: corrige pendências de rodízio, compensações, folgas fixas e cobertura; protege o histórico e a importação, reforça autorização por filial e cache offline.
 V445 [ChatGPT] — JORNADA NA VIRADA E FERIADO: verifica sete ou mais dias trabalhados, redistribui DSR sem perder cobertura e mostra sugestões de compensação na prévia, com escolha explícita do feriado no editor; lideranças importadas alternam em dois grupos 1×1 (inclusive liderança única).
 V444 [ChatGPT] — DSR DISTRIBUÍDO: reduz a concentração de folgas nos dias úteis; permite poucos DSR no feriado aberto, preservando 5×2, cobertura, compensações e balanço.
@@ -3293,7 +3294,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V446 · Auditoria, segurança e offline</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V447 · Importação Moavi e auditoria</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
