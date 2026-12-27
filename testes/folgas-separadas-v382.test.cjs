@@ -168,7 +168,7 @@ test('V382: feriado como DSR desempata só quando evita desequilibrar abertura e
   const trecho=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
   const dias=[1,2,3].map(d=>new Date(2027,0,d+3,12));
   const chave=d=>String(d.getDate()),feriado=d=>d===dias[2];
-  const contexto={Date,window:{},SETORES:true,dataKey:chave,dataGerenciada:()=>true,candidatoBase:(_i,d)=>!feriado(d),
+  const contexto={Date,window:{},SETORES:true,dataHojeMes:()=>({ano:2027,mes:0}),dataKey:chave,dataGerenciada:()=>true,candidatoBase:(_i,d)=>!feriado(d),
     feriadoDeFolga:(_i,d)=>feriado(d),ehCompensatoria:()=>false,sequencia:()=>({excesso:0,final:0}),
     equipeAtual:()=>[{}],turnoDaFolga:()=>'ABERTURA',riscoLideranca:()=>0,riscoPostos:()=>({vazios:0,concentracao:0,pressao:0}),
     dataDe:k=>dias.find(d=>chave(d)===k),descansoMemo:()=>false,vizinha:()=>false,pontuar:(_i,d)=>feriado(d)?9000:0};

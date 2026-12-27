@@ -13,7 +13,10 @@ const mesma=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // V444: não trocar cobertura ou direitos por equilíbrio; após eliminar
 // triplas, equilibrar a carga diária sem criar casadas por pequenas diferenças.
 const q=(a,b)=>{
- for(let i=0;i<=6;i++)if(a[i]!==b[i])return a[i]<b[i];
+ for(let i=0;i<=5;i++)if(a[i]!==b[i])return a[i]<b[i];
+ // Equidade mensal só desempata após a jornada, cobertura e 1×1.
+ if(a[10]!==b[10])return a[10]<b[10];
+ if(a[6]!==b[6])return a[6]<b[6];
  const x=a[8]+60*a[7],y=b[8]+60*b[7];
  if(x!==y)return x<y;
  if(a[7]!==b[7])return a[7]<b[7];
@@ -118,7 +121,7 @@ function violacoes(p,ctx){
   faltas+=deficitFolgas(p,w);
  }
  let seq=0;for(let i=0;i<p.celulas.length;i++){
-  const c=p.celulas[i];if(i>=ctx.inicioAlvo&&trabalho(c)&&(p.fixas.includes(dia(c.data))||dia(c.data)===0&&p.domingoInapto))fixas++;if(trabalho(c)){seq++;if(i>=ctx.inicioAlvo){pico=Math.max(pico,seq);if(seq>=7)seguidos++;}if(seq===6&&dia(c.data)!==0&&dia(c.data)!==1){/* seis na virada é conferido abaixo */}}
+  const c=p.celulas[i];if(i>=ctx.inicioAlvo&&trabalho(c)&&(p.fixas.includes(dia(c.data))||dia(c.data)===0&&p.domingoInapto))fixas++;if(trabalho(c)){seq++;if(i>=ctx.inicioAlvo){pico=Math.max(pico,seq);if(seq>=6)seguidos++;}}
   else seq=0;
   if(i>=Math.max(1,ctx.inicioAlvo)&&trabalho(c)&&trabalho(p.celulas[i-1])){
    const ant=p.celulas[i-1],ini=minutos(c.inicio),fim=minutos(ant.fim),iniAnt=minutos(ant.inicio);
@@ -177,7 +180,7 @@ function cobertura(pessoas,i,ctx){
 }
 // V442: cobertura, 5×2 e rodízio vêm primeiro; evitar triplas e casadas
 // antes de minimizar a dispersão numérica das folgas ou a quantidade de mudanças.
-const ZERO=()=>[0,0,0,0,0,0,0,0,0,0];
+const ZERO=()=>[0,0,0,0,0,0,0,0,0,0,0];
 const folgaOperacional=c=>c&&['FOLGA','FERIADO'].includes(c.tipo);
 function contarCasadas(p,ctx){
  let pares=0,triplas=0,seq=0,ant=null;
@@ -194,6 +197,13 @@ function custoPessoa(p,ctx){
  const r=ZERO();if(!ativo(p))return r;
  const v=violacoes(p,ctx);r[0]=v[0]*100+v[1]*10+v[2]+v[5]*10;r[1]=v[3];
  [r[6],r[7]]=contarCasadas(p,ctx);
+ // Dias do próprio mês, incluindo balanço e herdado; contexto anterior
+ // serve ao rodízio, mas não entra na contagem mensal de oportunidades.
+ if(!p.domingoInapto&&!p.fixas.includes(0)){
+  const ds=p.celulas.slice(ctx.inicioAlvo).filter(c=>c.data.startsWith(ctx.mesAlvo+'-')&&dia(c.data)===0&&['TRABALHA','FOLGA'].includes(c.tipo));
+  const n=ds.filter(trabalho).length;
+  r[10]=(2*n-ds.length)**2;
+ }
  let ant=null;for(let i=0;i<ctx.datas.length;i++){
   if(dia(ctx.datas[i])===0&&!ctx.balancos.has(ctx.datas[i])&&['TRABALHA','FOLGA'].includes(p.celulas[i].tipo)){
    const n=trabalho(p.celulas[i]);if(i>=ctx.inicioAlvo&&ant!==null&&n===ant&&!p.fixas.includes(0)&&!p.domingoInapto&&!ctx.balancos.has(ctx.datas[i]))r[5]++;ant=n;
@@ -298,7 +308,7 @@ function jornadasLongas(p,ctx){
    if(inicio<0)inicio=i;
    continue;
   }
-  if(inicio>=0&&i-inicio>=7&&i-1>=ctx.inicioAlvo)
+  if(inicio>=0&&i-inicio>=6&&i-1>=ctx.inicioAlvo)
    out.push({matricula:p.matricula,nome:p.nome,inicio:ctx.datas[inicio],fim:ctx.datas[i-1],dias:i-inicio});
   inicio=-1;
  }
@@ -545,7 +555,7 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
   return apt.length>0&&apt.every(p=>p.celulas[i].tipo==='FERIADO');
  })).filter(d=>hs.has(d)));
  for(const d of fechados)feriadosFlex.delete(d);
- const sem=semanas(datas),ctx={datas,inicioAlvo,original,pessoas,feriadosFlex,feriadosFechados:fechados,feriados:hs,setor:dados.setor||opcoes.setor||'',originalMap:new Map(original.map(p=>[p.matricula,p])),balancos:bs,travadas:new Set([...bs,...[...hs].filter(d=>!feriadosFlex.has(d)),...anteriores,...herdados]),semanas:sem,semanaCompleta:new Set(sem.filter(w=>w.length===7&&dia(datas[w[0]])===1&&dia(datas[w.at(-1)])===0).flat()),abertura:minutos(opcoes.abertura||'07:00'),fechamento:minutos(opcoes.fechamento||'22:00'),fechamentoDomingo:minutos(opcoes.fechamentoDomingo||'20:20'),horariosDomingo:opcoes.horariosDomingo||[]};
+ const sem=semanas(datas),ctx={datas,inicioAlvo,mesAlvo:dados.datas[0]?.slice(0,7),original,pessoas,feriadosFlex,feriadosFechados:fechados,feriados:hs,setor:dados.setor||opcoes.setor||'',originalMap:new Map(original.map(p=>[p.matricula,p])),balancos:bs,travadas:new Set([...bs,...[...hs].filter(d=>!feriadosFlex.has(d)),...anteriores,...herdados]),semanas:sem,semanaCompleta:new Set(sem.filter(w=>w.length===7&&dia(datas[w[0]])===1&&dia(datas[w.at(-1)])===0).flat()),abertura:minutos(opcoes.abertura||'07:00'),fechamento:minutos(opcoes.fechamento||'22:00'),fechamentoDomingo:minutos(opcoes.fechamentoDomingo||'20:20'),horariosDomingo:opcoes.horariosDomingo||[]};
  const turnosHabitual=[...new Set(original.filter(ativo).map(p=>p.habitual?.inicio+'|'+p.habitual?.fim))];
  ctx.expedienteUnico=turnosHabitual.length===1&&original.filter(ativo).every(p=>minutos(p.habitual?.fim)!=null&&minutos(p.habitual.fim)<Math.min(ctx.fechamento,ctx.fechamentoDomingo)&&!p.celulas.some(c=>trabalho(c)&&!bs.has(c.data)&&minutos(c.fim)!=null&&minutos(c.fim)>=(dia(c.data)===0?ctx.fechamentoDomingo:ctx.fechamento)));
  const antes=construirCusto(pessoas,ctx).atual(),coberturaAntes=datas.map((_,i)=>cobertura(pessoas,i,ctx));
@@ -592,11 +602,10 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  const auditoria=auditarProposta(pessoas,ctx,depois);
  const avisos=[];
  if(nota[0]>0)avisos.push('Ainda há semanas, folgas fixas ou jornadas consecutivas para conferir.');
- if(pessoas.some(p=>violacoes(p,ctx)[4]===6))avisos.push('Há seis dias consecutivos na virada de semanas; confira a jornada.');
  if(nota[1]>0)avisos.push('Ainda há intervalos entre horários para conferir com o RH.');
  if(auditoria.cobertura.length)avisos.push('Há datas sem cobertura de turno, cargo ou horário. Veja a lista abaixo.');
  if(auditoria.lacunas.length)avisos.push('Há dias sem registro nos PDFs. Eles ficam em branco; confira antes de replicar.');
- if(auditoria.jornadas.length)avisos.push('Há sequências de sete ou mais dias trabalhados. Corrija antes de replicar na Moavi.');
+ if(auditoria.jornadas.length)avisos.push('Há sequências de seis ou mais dias trabalhados (máximo cinco, inclusive na virada). Corrija antes de replicar na Moavi.');
  if(auditoria.folgas.length)avisos.push('Há semanas com quantidade de folgas diferente de duas. Veja os funcionários abaixo.');
  if(nota[6]>0||nota[7]>0)avisos.push('Ainda há folgas consecutivas que não puderam ser separadas sem prejudicar as regras prioritárias; confira.');
  if(auditoria.pendencias.length)avisos.push('Há '+auditoria.pendencias.length+' pendência(s) obrigatória(s) de rodízio, folga fixa, compensação ou jornada. Confira antes de publicar.');

@@ -270,8 +270,8 @@ test('V422 deixa menos folgas por dia na sexta e no sábado, mantendo fixas e o 
    $('mes').value='2'; $('ano').value='2027'; $('modoGeracao').value='motor';
    equipe=Array.from({length:24},(_,i)=>({nome:'Pessoa fictícia '+i,matricula:'991'+i,cargo:'Operador',
     turno:i%2?'FECHAMENTO':'ABERTURA',horario:i%2?'14:00-22:20':'06:00-14:20',
-    setor:'Frente de Loja',situacao:'A',folgaFixa:i===0?5:i===1?6:null,folgaPendente:i>1}));
-   trabalhoDomingo=Object.fromEntries([7,14,21,28].map((d,j)=>[d,equipe.map((_,i)=>i).filter(i=>i%4<2=== (j%2===0))]));
+    setor:'Frente de Loja',situacao:'A',folgaFixa:i===0?5:i===1?6:null,folgaFixaExtra:i===1?0:null,folgaPendente:i>1}));
+   trabalhoDomingo=Object.fromEntries([7,14,21,28].map((d,j)=>[d,equipe.map((_,i)=>i).filter(i=>i!==1&&(i%4<2)===(j%2===0))]));
    trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
    const plano=window.motor5x2.construir();
    const semana=['08','09','10','11','12','13'].map(d=>'2027-03-'+d);

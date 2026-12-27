@@ -42,12 +42,14 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 
 ## 1. Estado atual
 
+- **V450 (proposta):** limite de cinco dias consecutivos no Setores inclusive na virada de semana e mês; 6+3 desativado e auditoria exige correção antes de aprovar. Preserva a escala anterior e a V449 de impressão múltipla; prioriza a menor carga de domingos do mês entre candidatos elegíveis, com histórico para desempate.
+
 - **V427 / PR #244 (candidata):** cobertura de domingo considera a disponibilidade de quem pode entrar até 07h; mantém preferência pelas 06h, vagas por cargo e escolhas confirmadas. V426 é a versão em produção; publicação da V427 autorizada após todos os checks verdes.
 - **V426 (branch `chatgpt/setores-v426-cobertura-por-cargo`):** correção da V425 (#242, main `0c11744`). Gerente autorizou atualizar documentação, corrigir, testar e publicar somente depois de CI verde. PRs antigas #210/#211/#212/#215 permanecem abertas, fora deste escopo.
 
 | App | Versão atual (arquivo na raiz) | Link fixo |
 |---|---|---|
-| Escala de Setores | `Escala_de_Setores_V449.html` | `setores/index.html` (cópia idêntica) |
+| Escala de Setores | `Escala_de_Setores_V450.html` | `setores/index.html` (cópia idêntica) |
 | Escala 2×1 de Encarregados | `Escala_2x1_encarregados_V237.html` | `encarregados/index.html` (cópia idêntica) |
 
 - **Testes no GitHub:** `.github/workflows/testes.yml` roda a suíte rápida (inclui 50 diálogos/250 turnos por app, com classificação de intenção interna/externa/ambígua/desconhecida), a completa de 12 meses e a bateria exploratória Gabriel de **100 perguntas (50 por app)** via `npm run test:gabriel-100`. O relatório ativo é `testes/relatorio-gabriel-100.json`; `testes/relatorio-gabriel-500.json` é histórico e não representa a bateria atual. Em cada PR, push no `main` e execução manual, o workflow mantém um único job com timeout de 60 minutos e cancelamento de execução obsoleta; após instalar o Playwright, as três etapas continuam mesmo se uma reprovar, para preservar o diagnóstico e o relatório. O resultado aparece na aba **Checks** do PR.

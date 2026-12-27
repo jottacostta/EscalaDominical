@@ -170,7 +170,17 @@ async function testarSetores(browser){
     `V282: filtros de função e ordenação ficam depois de “Funcionários por tempo de serviço” (${homeOrder.join(' → ')})`);
   await p.click('#comeceFechar').catch(() => {});
   await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
-  await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(1500);
+  // V450: os ensaios de salvar e reabrir precisam de horários factíveis.
+  // Neste fluxo genérico, permita que o motor distribua as folgas na virada,
+  // preservando todas as demais fixas, inclusive a regressão de 01/05/2023.
+  // A fixture original continua disponível para os testes específicos de folgas
+  // fixas, inclusive o caso de sábado impossível no rodízio 1×1.
+  const fixtureFL=fs.readFileSync(path.join(DADOS,'setores_frente_de_loja_50.txt'),'utf8');
+  const fixtureFLFactivel=fixtureFL.split(/\r?\n/).map(l=>{
+    if(!/^\d+;/.test(l))return l;
+    const c=l.split(';');if(/^s[áa]bado$/i.test(c[7]))c[7]='';return c.join(';');
+  }).join('\n');
+  await p.setInputFiles('#arquivoTxt',{name:'Equipe_Frente_de_Loja.txt',mimeType:'text/plain',buffer:Buffer.from(fixtureFLFactivel)}); await p.waitForTimeout(1500);
   const nSet = fs.readFileSync(path.join(DADOS, 'setores_frente_de_loja_50.txt'), 'utf8').split(/\r?\n/).filter(l => /^\d+;/.test(l)).length;
   ok(await p.evaluate(() => equipe.length) === nSet, `equipe fictícia carregada (${nSet} pessoas)`);
   {   // V221: quem não está afastado é apto ao domingo (exceto jovem aprendiz) e não tem folga fixa no domingo
@@ -205,6 +215,9 @@ async function testarSetores(browser){
       return { mes: mes + 1, dom: doms.map(d => (trabalhoDomingo[d] || []).length).join('/'), status: document.getElementById('statusBadge')?.textContent, viol };
     });
     ok(!r.viol.length, `${String(r.mes).padStart(2, '0')}/${ANO}: domingos ${r.dom} | ${r.status}${r.viol.length ? ' → ' + r.viol.slice(0, 3).join('; ') : ''}`);
+    if(Number(path.basename(APP_SETORES).match(/V(\d+)/)?.[1])>=450)
+      ok(await p.evaluate(()=>!!ultimaEscala&&window.motor5x2?.plano()?.auditoria?.ok===true),
+        `${String(r.mes).padStart(2,'0')}/${ANO}: fixture de histórico tem escala 5×2 aprovada antes de salvar`);
   }
 
   // lembrete de guardar o histórico (V217)
@@ -784,6 +797,8 @@ async function testarBalancos(browser, app, nome, v, chave){
   else await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'encarregados_15_pares.txt'));
   await p.waitForTimeout(2500);
   await mudarMes(p, 2, ano); await p.waitForTimeout(900);
+  // A exportação de histórico precisa de uma escala válida, sem sábado fixo incompatível.
+  if(setores&&+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   const balManual=setores && Number(app.match(/V(\d+)\.html$/)?.[1])>=403;
   let selecionada=null;
   if(balManual){
@@ -796,6 +811,7 @@ async function testarBalancos(browser, app, nome, v, chave){
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800);
+  if(setores&&+app.match(/V(\d+)\.html$/)[1]>=450)ok(await p.evaluate(()=>!!ultimaEscala&&window.motor5x2?.plano()?.auditoria?.ok===true),'fixture de datas de balanço tem escala 5×2 aprovada');
   await p.evaluate(() => window.v266Horarios?.confirmar?.());   /* V266: confirma o horário de domingo antes de guardar */ const dl = await guardarHistoricoNoTeste(p, () => p.evaluate(() => document.getElementById('btnHistorico').click()));
   const arq = path.join(require('os').tmpdir(), `teste_bal_${v}_` + dl.suggestedFilename()); await dl.saveAs(arq);
   const j = JSON.parse(fs.readFileSync(arq, 'utf8')), dbJ = j?.planejamento?.datasBalanco;
@@ -1274,6 +1290,7 @@ async function testarAssistenteEstresse(browser, app, nome, abrir){
   { const { p, ctx } = await nova(); await p.evaluate(APOIO, enc);
     await p.evaluate(() => window.v262Assistente.juntar(__mk({ ZR: { nome: 'TESTE IDA E VOLTA', esc: 7, rec: 2, ace: 3, hor: { '07:00-15:20': 4 }, dm: { '2026-02': 2 } } })));
     const gerarEGuardar = async (p, rot) => {
+      if(nome==='Setores'&&+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
       await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
       for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
       await p.waitForTimeout(800);
@@ -1340,11 +1357,15 @@ async function testarHorarioDomingoAuto(browser, app){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 266) return;
   console.log('\n▶ Setores — ⏰ confirmar o horário de domingo (escala automática)');
   const { p, erros } = await novaPagina(browser); await p.goto('file://' + app); await p.waitForTimeout(1200); await abrirSetoresFL(p);
+  // Este teste confere a exportação após confirmar horário; sábado fixo
+  // com domingos alternados não permite um plano 5×2 de cinco dias seguidos.
+  if(+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); const s = $('modoGeracao'); s.value = 'motor'; s.dispatchEvent(new Event('change', { bubbles: true })); try{ if(liderVarias()) definirLiderVarias(true, 2); sugerirLiderancaDomingo(); }catch(e){} });
   await p.waitForTimeout(400);
   await p.evaluate(() => { window.v45GotoStep?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 160; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(1500);
+  if(+app.match(/V(\d+)\.html$/)[1]>=450)ok(await p.evaluate(()=>!!ultimaEscala&&window.motor5x2?.plano()?.auditoria?.ok===true),'fixture de confirmação de horários tem escala 5×2 aprovada');
   const a = await p.evaluate(() => { const P = v266Horarios.pendentes(); const n = Object.values(P).reduce((t, l) => t + l.length, 0), tot = Object.values(trabalhoDomingo).reduce((t, l) => t + l.length, 0);
     return { precisa: v266Horarios.precisa(), conf: v266Horarios.confirmado(), quadro: !!document.querySelector('#v266Horarios:not([hidden])'), selects: document.querySelectorAll('#v266Horarios select').length, n, tot }; });
   ok(a.precisa && !a.conf && a.quadro && a.selects === a.n && a.n === a.tot, `depois de gerar no Automático aparece o quadro “⏰ Horário de domingo” com uma lista de horário para cada pessoa escalada (${a.selects} de ${a.tot}), ainda sem confirmar`);
@@ -1377,6 +1398,8 @@ async function testarHorarioPorFuncao(browser, app){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < 267) return;
   console.log('\n▶ Setores — ⏰ horário por função no “Por cargo”');
   const { p, erros } = await novaPagina(browser); await p.goto('file://' + app); await p.waitForTimeout(1200); await abrirSetoresFL(p);
+  // O histórico de horários requer escala válida, sem a incompatibilidade de sábado fixo.
+  if(+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   const k = await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); const s = $('modoCobertura'); s.value = 'funcao'; s.dispatchEvent(new Event('change', { bubbles: true })); renderConfigFuncao();
     return funcoesDoSetor().find(f => /operador/.test(f.chave)).chave; });
   // pela tela: adicionar 3 horários e acertar as quantidades
@@ -1392,6 +1415,7 @@ async function testarHorarioPorFuncao(browser, app){
   await p.evaluate(() => { try{ if(liderVarias()) definirLiderVarias(true, 2); sugerirLiderancaDomingo(); }catch(e){} window.v45GotoStep?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 160; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(1200);
+  if(+app.match(/V(\d+)\.html$/)[1]>=450)ok(await p.evaluate(()=>!!ultimaEscala&&window.motor5x2?.plano()?.auditoria?.ok===true),'fixture de horários por função tem escala 5×2 aprovada');
   const r = await p.evaluate(k => { const bal = balancoDoMes(+$('ano').value, +$('mes').value), out = [];
     Object.keys(trabalhoDomingo).map(Number).filter(d => d !== bal).forEach(d => { const ps = trabalhoDomingo[d].filter(i => chaveFuncaoDistribuicao(i) === k && !ehLiderancaDomingo(equipe[i]));
       const hs = ps.map(i => String(horarioDomingoSelecionado(d, i)).split('-')[0]).sort();
@@ -1770,6 +1794,8 @@ async function testarRodizio2x1Automatico(browser, app, nome, abrir){
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: cenário legado explícito. */ await abrir(p); await p.waitForTimeout(400);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
+  // V450: o teste do rodízio 2×1 precisa de folgas factíveis na semana.
+  if(so5x2(app)&&+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   // mês passado: 1/3 trabalhou os 2 últimos domingos, 1/3 só o último, 1/3 nenhum
   const grupos = await p.evaluate(integrada => {
     const ops = equipe.map((f, i) => i).filter(i => !foraDom(equipe[i]) && (integrada || !ehLiderancaDomingo(equipe[i]))), g = { dois: [], ult: [], nada: [] };
@@ -2084,6 +2110,9 @@ async function testarConcordoCenarioLimpar(browser, app, nome){   // V318: conco
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Açougue"]'); await p.waitForTimeout(400); await p.click('.is-abrir').catch(() => {}); await p.waitForTimeout(300);
   await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_acougue_cargos_25.txt')); await p.waitForTimeout(2500);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(600);
+  // A aceitação de cenário exige plano viável; sábado fixo não pode ser
+  // mantido no 2×1 quando o domingo trabalhado é seguido por domingo de descanso.
+  if(+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   await p.evaluate(() => { const c = $('modoCobertura'); c.value = 'funcao'; c.dispatchEvent(new Event('change', { bubbles: true }));
     coberturaFuncao.base = {}; aceitosFuncao = {}; funcoesDoSetor().forEach(fn => { coberturaFuncao.base[fn.chave] = /acougueiro/.test(fn.chave) ? 5 : /camara/.test(fn.chave) ? 5 : 1; }); salvarCfgFuncao();
     document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); window.v45GotoStep?.(5, false); });
@@ -2099,6 +2128,7 @@ async function testarConcordoCenarioLimpar(browser, app, nome){   // V318: conco
   await p.evaluate(() => document.getElementById('v318Voltar').click()); await p.waitForTimeout(500);
   ok(!(await p.evaluate(() => !!document.getElementById('v318Janela'))) && !(await tem()), nome + ': “↩️ Voltar e mudar os números” fecha a janela sem gerar');
   await p.evaluate(() => { $('btnGerar').click(); document.getElementById('v318Concordo').click(); }); await esperar();
+  if(+app.match(/V(\d+)\.html$/)[1]>=450)ok(await p.evaluate(()=>!!ultimaEscala&&window.motor5x2?.plano()?.auditoria?.ok===true),'fixture de aceitar cenário tem escala 5×2 aprovada');
   const f1 = await foto();
   ok(await tem(), nome + ': “✅ Concordo, gerar assim” gera a escala (não bloqueia)');
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] >= 319) ok(await p.evaluate(() => !!document.getElementById('v318Limpar') && !!document.getElementById('v318Aceitar')), nome + ': já no 1º 🚀 Gerar aparecem os botões “🧹 Limpar escala” e “✅ Aceitar cenário” (V319)');
@@ -2153,6 +2183,10 @@ async function testarFeriadoNaoEDsr(browser, app, nome, abrir, versaoMin, ensaio
   const { p, erros } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(600);
   await mudarMes(p, 3, 2027); await p.waitForTimeout(700);
+  // V450: o objetivo aqui é distinguir DSR e feriado, não testar o
+  // conflito matemático de sábado fixo com a alternância dominical.
+  // Mantemos as demais fixas; sábado fica livre só nesta fixture.
+  if(nome==='Setores'&&+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 160; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => !!window.motor5x2?.plano?.())) break; }
   await p.waitForTimeout(400);
@@ -3309,7 +3343,8 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     const n4 = ops.filter(i => ciclo[i] === 4).length, n3 = ops.length - n4;
     const esperado = Math.round(n3 * 2 / 3 + n4 * 0.5);
     const plano=window.motor5x2?.plano?.();
-    return { coberturaAvisada: $('validacao').textContent.includes('Folgas do 5×2 conferidas') && /\d+ de \d+ pessoas/.test($('validacao').textContent), planoOk:plano?.auditoria?.ok===true&&plano.periodo===`${ano}-${String(mes+1).padStart(2,'0')}`, dom: doms.map(d => (trabalhoDomingo[d] || []).length).join('/'), status: document.getElementById('statusBadge')?.textContent, viol3, viol2x2, covOps, esperado, nOps: ops.length };
+    const semLiderExecutivo=doms.filter(d=>d!==bal&&!(trabalhoDomingo[d]||[]).some(i=>['enc','sub'].includes(tipoLiderancaDomingo(equipe[i]))));
+    return { semLiderExecutivo, coberturaAvisada: $('validacao').textContent.includes('Folgas do 5×2 conferidas') && /\d+ de \d+ pessoas/.test($('validacao').textContent), planoOk:plano?.auditoria?.ok===true&&plano.periodo===`${ano}-${String(mes+1).padStart(2,'0')}`, dom: doms.map(d => (trabalhoDomingo[d] || []).length).join('/'), status: document.getElementById('statusBadge')?.textContent, viol3, viol2x2, covOps, esperado, nOps: ops.length };
   });
   // ── 2×2: todos trabalham 2 e folgam 2 ──
   { const { p, erros } = await novaPagina(browser);
@@ -3317,6 +3352,9 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     ok(await p.evaluate(() => !!window.v341Regime), nome + ': o regime de domingo (window.v341Regime) existe');
     await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
     await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
+    // V450: sábado fixo não admite a transição domingo trabalhado → domingo de folga
+    // mantendo exatamente dois descansos; o cenário de rodízio usa quarta fixa no lugar de sábado.
+    if(+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=3;f.folgaPendente=false;}));
     const sel = await p.evaluate(() => { window.v341Regime.definir('2x2', 0); return { n: window.v341Regime.set2x2().size, ops: window.v341Regime.operacionais().length }; });
     ok(sel.n === sel.ops, nome + ': 2×2 põe todos os operacionais no ciclo de 4 (' + sel.n + '/' + sel.ops + ')');
     await gerarMes(p, 9, 2027); await gerarMes(p, 10, 2027);
@@ -3331,6 +3369,9 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     await p.goto('file://' + app); await p.waitForTimeout(1200);
     await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
     await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(2500);
+    // V450: sábado fixo não admite a transição domingo trabalhado → domingo de folga
+    // mantendo exatamente dois descansos; o cenário de rodízio usa quarta fixa no lugar de sábado.
+    if(+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=3;f.folgaPendente=false;}));
     const sel = await p.evaluate(() => { window.v341Regime.definir('misto', 16); return { n: window.v341Regime.set2x2().size, ops: window.v341Regime.operacionais().length }; });
     ok(sel.n === Math.min(16, sel.ops), nome + ': Misto coloca a quantidade pedida no 2×2 (' + sel.n + ' de ' + sel.ops + ')');
     await gerarMes(p, 9, 2027); await gerarMes(p, 10, 2027);
@@ -3338,6 +3379,7 @@ async function testarRegimeDomingo(browser, app, nome){   // V341: regime de dom
     const avisoValido=LIDER_NA_EQUIPE(app)&&r.status==='Revisar escala'&&r.planoOk&&r.coberturaAvisada
       && r.covOps.every(c=>Math.abs(c-r.esperado)<=1);
     ok((/pronta|validada/i.test(r.status || '')||avisoValido) && !r.viol3 && !r.viol2x2 && (+app.match(/V(\d+)\.html$/)[1]<371||r.planoOk), nome + ': Misto gera escala válida, cada um no seu ciclo (domingos ' + r.dom + ' | 3 seguidos=' + r.viol3 + ' | quebra 2×2=' + r.viol2x2 + ')');
+    if(+app.match(/V(\d+)\.html$/)[1]>=450)ok(r.semLiderExecutivo.length===0,nome+': Misto mantém encarregado ou subencarregado em todos os domingos elegíveis ('+r.semLiderExecutivo.join(',')+')');
     ok(r.covOps.every(c => Math.abs(c - r.esperado) <= 3), nome + ': Misto trabalha o meio-termo por domingo (operacionais ' + r.covOps.join('/') + ', esperado ~' + r.esperado + ')');
     ok(!erros.length, nome + ': Misto sem erro de JavaScript' + (erros.length ? ': ' + erros[0] : ''));
     await p.close();
@@ -4441,7 +4483,10 @@ async function testarFolgasHorarioEnxuto(browser, app){
   await p.goto('file://' + app); await p.waitForTimeout(1200);
   await p.click('#comeceFechar').catch(() => {}); await p.click('[data-home-setor="Frente de Loja"]'); await p.waitForTimeout(400); await p.click('.is-abrir'); await p.waitForTimeout(300);
   await p.setInputFiles('#arquivoTxt', path.join(DADOS, 'setores_frente_de_loja_50.txt')); await p.waitForTimeout(1800);
+  // O cartão é medido em uma escala aprovada, não na proposta impossível com sábado fixo.
+  if(+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   await p.evaluate(() => { v45GotoStep(5, false); document.getElementById('btnGerar').click(); }); await p.waitForTimeout(3500);
+  if(+app.match(/V(\d+)\.html$/)[1]>=450)await p.waitForFunction(()=>!!ultimaEscala&&window.motor5x2?.plano()?.auditoria?.ok===true);
   const r = await p.evaluate(() => { const c = document.querySelector('#painelMes .v243-folgas-card'), cards = [...document.querySelectorAll('#painelMes .pm-card')];
     return { tem: !!c, pos: cards.indexOf(c), itens: document.querySelectorAll('#painelMes .v243-folgas-item').length, alt: c ? c.getBoundingClientRect().height : 0, fer: (window.v243FolgasHorario.auditar(ultimaEscala.ano, ultimaEscala.mes, ultimaEscala.bal) || []).some(a => a.pessoas.some(x => /feriado/.test(x.status))) }; });
   ok(r.tem && r.pos === 1, 'o cartão “Folgas por horário” vem logo depois dos números do mês');
@@ -4631,6 +4676,9 @@ async function testarFolgaMoavi(browser, app, nome, abrir){   // V365: distribui
   await p.goto('file://' + app); await p.waitForTimeout(1200); await p.evaluate(() => window.v341Regime?.definir('2x1',0)); /* V433: comparação da flag histórica com a escala original. */ await abrir(p); await p.waitForTimeout(300);
   await mudarMes(p, 0, 2027);   // jan/2027: 5×2, com semanas que misturam venda forte (28–07) e fraca (08–27)
   await p.waitForTimeout(300);
+  // Compara apenas a sazonalidade em dois planos factíveis; sábado fixo
+  // não permite a alternância estrita sem seis dias consecutivos.
+  if(+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   await p.evaluate(() => window.gerarSetores && window.gerarSetores()); await p.waitForTimeout(2500);
   const r = await p.evaluate(() => {
     const out = {}, S = window.v365Sazonalidade;
@@ -5273,7 +5321,8 @@ async function testarMotoresPorData(browser, app, nome, versaoMin){
   const legado=await p.evaluate(()=>{ window.v274Regime?.configurar({ativo:true,regime:'5x2',maxSeguidos:5}); const x=window.escalaMotor.motorParaData('2026-12-11'); window.v274Regime?.restaurar(); return x; });
   ok(legado==='6x1','uma configuração legada V274 não antecipa o motor 5×2');
   }
-  const escopo6x3=!enc&&+path.basename(app).match(/V(\d+)\.html$/)[1]>=368;
+  const estrito=!enc&&+path.basename(app).match(/V(\d+)\.html$/)[1]>=450;
+  const escopo6x3=!enc&&+path.basename(app).match(/V(\d+)\.html$/)[1]>=368&&!estrito;
   if(escopo6x3)await mudarMes(p,0,2027);
   const cct=await p.evaluate(escopo6x3=>{
     const api=window.motor5x2;
@@ -5297,12 +5346,15 @@ async function testarMotoresPorData(browser, app, nome, versaoMin){
     const snapshot=window.v147MontarProjeto?.()||null;
     return {inicial,ligada,salvo,invalida,texto,snapshot,semFilial,outraFilial,outroMes,confirmado,restauracao:!!(window.v147RestaurarProjeto||window.v290RestaurarProjeto||window.v194RestaurarProjeto||window.v289RestaurarProjeto||window.v193RestaurarProjeto)};
   },escopo6x3);
+  if(estrito)ok(cct.inicial?.cctMensal===false&&cct.ligada?.cctMensal===false&&/cinco dias trabalhados consecutivos/i.test(cct.texto), 'Setores: 6+3 desativado, regra estrita de cinco dias');
+  else{
   ok(cct.inicial?.cctMensal===false&&cct.ligada?.cctMensal===true&&cct.ligada?.geracaoPendente===true,
     `${nome}: compensação mensal começa desligada e mudar a opção exige nova geração`);
   if(escopo6x3)ok(cct.semFilial&&cct.confirmado&&cct.outraFilial===false&&cct.outroMes===false&&/RH ou a gerência.*acordo coletivo/i.test(cct.texto),
     'Setores: a confirmação do 6+3 fica guardada só para a filial e o mês definidos');
   else ok(cct.salvo?.cctMensal===true&&/somente com CCT|CCT aprovada/i.test(cct.texto),
     `${nome}: CCT fica guardada offline e a tela avisa que só deve ser usada com CCT`);
+  }
   ok(cct.invalida?.cctMensal===false && cct.restauracao && (!cct.snapshot || cct.snapshot.config?.motor5x2?.domingoPolicy),
     `${nome}: configuração inválida não liga CCT e o histórico/restauração expõe a política dominical`);
   ok(!erros.length,'sem erro de JavaScript' + (erros.length ? ': '+erros[0] : ''));
@@ -5317,6 +5369,8 @@ async function testarMotor5x2Nucleo(browser, app, nome, abrir, versaoMin){
   const {p,erros,ctx}=await novaPagina(browser);
   await p.goto('file://'+app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(1000);
   await mudarMes(p,11,2026); await p.waitForTimeout(700);
+  // O núcleo verifica uma virada factível; sábado fixo + domingo trabalhado, seguido de domingo de descanso, força seis dias.
+  if(so5x2(app)&&+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   const v303=+path.basename(app).match(/V(\d+)\.html$/)[1]>=(nome==='Setores'?303:199); // V303/V199: domingo de folga conta como 1 dos 2 descansos
   const dec=await p.evaluate(({v303,unico})=>{
     const ns=window.v265Chat?.interno?.APP==='setores'?'escalaSetores':'enc';
@@ -5406,10 +5460,13 @@ async function testarDomingos5x2(browser, app, nome, abrir, versaoMin){
 /* V303/V199 — 📏 motor parametrizado 6×1/5×2: domingo de folga conta como descanso, ≤5 dias seguidos, compensatória à parte */
 async function testarRegimeParametrizado(browser, app, nome, abrir, versaoMin){
   if(+path.basename(app).match(/V(\d+)\.html$/)[1] < versaoMin) return;
-  console.log(`\n▶ ${nome} — 📏 motor 5×2 oficial: 2 descansos por semana; no Setores, 6 dias na virada só com aviso`);
+  const estrito=nome==='Setores'&&+path.basename(app).match(/V(\d+)\.html$/)[1]>=450;
+  console.log(`\n▶ ${nome} — 📏 motor 5×2 oficial: 2 descansos por semana; máximo ${estrito?5:6} dias seguidos`);
   const {p,erros,ctx}=await novaPagina(browser);
   await p.goto('file://'+app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(1000);
   await mudarMes(p,0,2027); await p.waitForTimeout(700);
+  // A razão desta fixture é verificar dias e descansos na tela, não o caso impossível de sábado fixo.
+  if(estrito)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   if(nome==='Encarregados') await p.evaluate(()=>{ try{ window.motor5x2?.configurar?.({umaFolgaSemana:false}); window.__v323Manual=true; window.v323Folga2?.sugerir?.(equipe.slice()); }catch(e){} });   // V229: este teste confere o 5×2 (2 folgas); por padrão o Encarregados usa 1 folga (6×1). umaFolgaSemana controla a quantidade, sem ligar a validação.
   const gerar=async()=>{
     await p.evaluate(()=>{ document.querySelectorAll('.settings-backdrop').forEach(x=>x.hidden=true); (window.v45GotoStep||window.v80GotoStep)?.(5,false); document.getElementById('btnGerar').click(); });
@@ -5417,7 +5474,7 @@ async function testarRegimeParametrizado(browser, app, nome, abrir, versaoMin){
     await p.waitForTimeout(300);
   };
   // Confere pelo que a tela mostra (status do dia), não pela conta interna do motor.
-  const medir=()=>p.evaluate(()=>{
+  const medir=()=>p.evaluate(estrito=>{
     const st=typeof statusDiaSet==='function'?statusDiaSet:statusDiaEnc, plano=window.motor5x2.plano(), aud=plano?window.motor5x2.auditar(plano):{erros:['sem plano']};
     const trabalha=x=>['trab','dom','bal','ftrab'].includes(x), dias=new Date(2027,1,0).getDate();
     const setores=typeof statusDiaSet==='function';
@@ -5430,7 +5487,7 @@ async function testarRegimeParametrizado(browser, app, nome, abrir, versaoMin){
         if(trabalha(st(i,dt,0,2027,0))){
           seq++; if(seq>maior){ maior=seq; quem=f.nome+' '+d+'/01'; }
           const iso='2027-01-'+String(d).padStart(2,'0');
-          if(seq>=7||seq===6&&(!setores||dt.getDay()<1||dt.getDay()>5||!(aud.avisosJornada||[]).some(x=>x.startsWith(f.nome+': 6 dias consecutivos')&&x.includes(iso)))) sequenciasInvalidas.push(f.nome+' '+iso+': '+seq);
+          if(seq>=7||seq===6&&(estrito||!setores||dt.getDay()<1||dt.getDay()>5||!(aud.avisosJornada||[]).some(x=>x.startsWith(f.nome+': 6 dias consecutivos')&&x.includes(iso)))) sequenciasInvalidas.push(f.nome+' '+iso+': '+seq);
         }else seq=0;
       }
       (plano?.pessoas?.[String(i)]?.semanas||[]).forEach(w=>{
@@ -5443,17 +5500,17 @@ async function testarRegimeParametrizado(browser, app, nome, abrir, versaoMin){
       });
     });
     return {ok:!!plano&&aud.erros.length===0, erros:aud.erros.slice(0,3), maior, quem, domTrabErrado, domFolgaTres, domFolgaUm, domFolgaErrado, alvoDivergente, semanaCompletaErrada, sequenciasInvalidas};
-  });
+  },estrito);
   await gerar();
   const r1=await medir();
   ok(r1.ok,`${nome}: Gerar janeiro/2027 monta e aceita o plano 5×2 (${r1.erros.join(' | ')||'sem erros'})`);
   ok(r1.alvoDivergente===0,`${nome}: o plano usa os domingos da escala gerada (${r1.alvoDivergente} semana(s) com domingo diferente)`);
   ok(r1.domTrabErrado===0,`${nome}: quem trabalha o domingo tem 2 folgas de segunda a sábado (${r1.domTrabErrado} semana(s) fora)`);
   ok(r1.domFolgaUm>0&&(nome==='Setores'?r1.semanaCompletaErrada===0:r1.domFolgaUm>=3*r1.domFolgaTres&&r1.domFolgaErrado===0),`${nome}: quem folga o domingo tira só 1 folga na semana (${r1.domFolgaUm} semana(s) com 1; ${r1.domFolgaTres} com 1 a mais só para não passar de 5 dias)`);
-  ok(r1.maior>0&&r1.maior<=(nome==='Setores'?6:5)&&r1.sequenciasInvalidas.length===0,`${nome}: sequências na tela respeitam o limite e a virada avisada (máximo ${r1.maior}; inválidas: ${r1.sequenciasInvalidas.join(', ')||'nenhuma'})`);
+  ok(r1.maior>0&&r1.maior<=(nome==='Setores'&&!estrito?6:5)&&r1.sequenciasInvalidas.length===0,`${nome}: sequências na tela respeitam o limite inclusive na virada (máximo ${r1.maior}; inválidas: ${r1.sequenciasInvalidas.join(', ')||'nenhuma'})`);
   await gerar();
   const r2=await medir();
-  ok(r2.ok&&r2.maior<=(nome==='Setores'?6:5)&&r2.sequenciasInvalidas.length===0&&(nome!=='Setores'||r2.semanaCompletaErrada===0)&&r2.alvoDivergente===0,`${nome}: gerar de novo refaz o plano do mês sem folga “fantasma” do plano anterior (maior sequência: ${r2.maior})`);
+  ok(r2.ok&&r2.maior<=(nome==='Setores'&&!estrito?6:5)&&r2.sequenciasInvalidas.length===0&&(nome!=='Setores'||r2.semanaCompletaErrada===0)&&r2.alvoDivergente===0,`${nome}: gerar de novo refaz o plano do mês sem folga “fantasma” do plano anterior (maior sequência: ${r2.maior})`);
   const extra=await p.evaluate(()=>{
     const api=window.motor5x2, par={a:api.parametros('6x1'),b:api.parametros('5x2')};
     const save=JSON.stringify(folgasCompensatorias||{}), plano=api.plano(), sems=plano.pessoas['0'].semanas, w=sems.find(x=>x.inicio==='2027-01-11');
@@ -5475,9 +5532,12 @@ async function testarConversa275(browser, app, nome, abrir, versaoMin){
   const { p, erros, ctx } = await novaPagina(browser);
   await p.goto('file://' + app); await p.waitForTimeout(1200); await abrir(p); await p.waitForTimeout(1000);
   await mudarMes(p, 10, 2026); await p.waitForTimeout(800);
+  // V450: esta bateria consulta uma escala válida, não testa a impossibilidade de sábado fixo.
+  if(!enc&&+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800);
+  if(!enc&&+app.match(/V(\d+)\.html$/)[1]>=450)ok(await p.evaluate(()=>!!ultimaEscala&&window.motor5x2?.plano()?.auditoria?.ok===true),'Gabriel consulta uma escala sintética 5×2 aprovada');
   const R = async (qs, sab = true) => p.evaluate(([qs, sab]) => { if(sab) window.v270Gabriel.relogio = () => new Date(2026, 10, 14, 10, 30); window.v270Gabriel.reset(); return qs.map(q => String(window.v265Chat.responder(q))); }, [qs, sab]);
   const antes = await p.evaluate(() => JSON.stringify([trabalhoDomingo, equipe.length]));
   const info = await p.evaluate(() => { const at = equipe.map((f, i) => i).filter(i => String(equipe[i].situacao || 'A').toUpperCase() === 'A'); const dom15 = (trabalhoDomingo[15] || []).filter(i => at.includes(i));
@@ -5704,6 +5764,9 @@ async function testarMemoria273(browser, app, nome, abrir, versaoMin){
   // 5) o histórico guardado leva a memória (campo memoriaGabriel)
   const hist = await p.evaluate(() => { try{ const pj = (typeof montarProjeto === 'function') ? montarProjeto() : null; return { auto: pj ? !!pj.memoriaGabriel : null }; }catch(e){ return { auto: null }; } });
   ok(hist.auto !== true, 'o rascunho automático NÃO carrega a memória (só o botão de guardar histórico)');
+  // A prova de histórico requer uma escala factível; a fixa sábado impede
+  // 5×2 estrito na transição de domingo trabalhado para domingo de folga.
+  if(nome==='Setores'&&+app.match(/V(\d+)\.html$/)[1]>=450)await p.evaluate(()=>equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;}));
   await p.evaluate(() => { document.querySelectorAll('.settings-backdrop').forEach(x => x.hidden = true); (window.v45GotoStep || window.v80GotoStep)?.(5, false); document.getElementById('btnGerar').click(); });
   for(let w = 0; w < 240; w++){ await p.waitForTimeout(250); if(await p.evaluate(() => Object.values(trabalhoDomingo || {}).some(a => a && a.length))) break; }
   await p.waitForTimeout(800); await p.evaluate(() => window.v266Horarios?.confirmar?.());

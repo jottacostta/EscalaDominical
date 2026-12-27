@@ -1,5 +1,7 @@
 # EscalaDominical
 
+**V450 (proposta):** 5×2 estrito, máximo de cinco dias consecutivos mesmo na virada; duas folgas por semana, sem 6+3. — *ChatGPT*
+
 **V427 (proposta):** cobertura dominical prioriza quem é das 06h e considera pessoas habilitadas para uma entrada oficial até 07h quando necessário, sem alterar vagas por cargo ou escolhas confirmadas. — *ChatGPT*
 
 **V426 (produção, #243):** `Escala_de_Setores_V426.html` corrige a regressão V425: no modo Por cargo, a cobertura mínima usa as vagas já configuradas, troca somente pessoas elegíveis da mesma função quando necessário e não sobrescreve horários explícitos da V267. Mantém escolhas confirmadas, 5×2, rodízio e cobertura mínima dos demais modos. CI e GitHub Pages confirmados.
@@ -25,7 +27,7 @@ As versões V292/V196 também têm uma área 🧪 para simular o 5×2 em memóri
 
 | Arquivo | O que é |
 |---|---|
-| `Escala_de_Setores_V449.html` | **Versão neste branch** da Escala de Setores |
+| `Escala_de_Setores_V450.html` | **Versão neste branch** da Escala de Setores |
 | `Escala_2x1_encarregados_V237.html` | **Versão atual** da Escala de Encarregados |
 | [`versoes_anteriores/`](versoes_anteriores/) | versões anteriores (V204–V448 e V150–V236), guardadas para comparação |
 | [`CHANGELOG.md`](CHANGELOG.md) | o que mudou em cada versão |

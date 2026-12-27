@@ -227,6 +227,23 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   const snapshot=await p.evaluate(()=>window.v147MontarProjeto());
   assert.equal(snapshot.resultado.estadoFinalMes.moavi.original[0].celulas[1].tipo,'FOLGA');
   assert.equal(snapshot.resultado.estadoFinalMes.moavi.pessoas[0].celulas[1].tipo,'TRABALHA');
+  // V450: um histórico anterior pode conter um falso verde e seis jornadas.
+  const antiga=JSON.parse(JSON.stringify(snapshot)),hAntigo=antiga.resultado.estadoFinalMes.moavi;
+  for(const c of hAntigo.pessoas[0].celulas.filter(c=>c.data>='2027-01-11'&&c.data<='2027-01-16')){
+    c.tipo='TRABALHA';c.inicio='06:00';c.fim='14:20';
+  }
+  hAntigo.auditoria={pronta:true,pendencias:[],jornadas:[],folgas:[],cobertura:[]};
+  const reaberta=await p.evaluate(s=>{
+    const antes=JSON.stringify(s.resultado.estadoFinalMes.moavi.pessoas);
+    window.escalaSyncAdapter.restaurar(s);window.v437AutorizarAutoMoavi();
+    return {auto:window.v437AutoMoavi(),texto:$('validacao').textContent,
+      intacto:antes===JSON.stringify(estadoFinalMes.moavi.pessoas)};
+  },antiga);
+  assert.equal(reaberta.auto,false);
+  assert.match(reaberta.texto,/Ainda não conferida/);
+  assert.equal(reaberta.intacto,true);
+  await p.waitForFunction(()=>estadoFinalMes.moavi.auditoria?.jornadas?.some(j=>j.dias>=6));
+  assert.equal(await p.evaluate(()=>window.v437AutoMoavi()),false);
   await p.evaluate(s=>window.escalaSyncAdapter.restaurar(s),snapshot);
   assert.equal(await cell.innerText(),'');
   assert.deepEqual(await p.evaluate(()=>{const c=estadoFinalMes.moavi.pessoas[0].celulas.find(c=>c.data==='2027-01-05');return [c.inicio,c.fim];}),['06:00','14:20']);
@@ -641,7 +658,7 @@ test('V445: sequência protegida não é escondida nem marcada pronta',async()=>
  assert.equal(r.auditoria.pronta,false);
  assert.equal(r.auditoria.jornadas[0].dias,8);
  assert.deepEqual(r.pessoas,dados.pessoas);
- assert.ok(r.avisos.some(x=>x.includes('sete')));
+ assert.ok(r.avisos.some(x=>x.includes('seis ou mais')));
 });
 
 test('V445: liderança da Moavi forma dois grupos 1×1, de uma até cinco pessoas',async()=>{

@@ -60,7 +60,7 @@ test('Setores: domingo de folga conta como descanso, preservando a fixa sem acre
     const aplicado=motor5x2.aplicar(plano);
     renderTabela(0,2027,null);
     const dias=[...$('tabelaEscala').querySelector('tbody tr').children].slice(3);
-    return {domingo:w.domingoFolga,folgas:w.folgas,aplicado,erros:plano.auditoria.erros,avisos:plano.auditoria.avisos,
+    return {domingo:w.domingoFolga,folgas:w.folgas,aplicado,emRevisao:motor5x2.emRevisaoDsr(),planoAprovado:!!motor5x2.plano(),erros:plano.auditoria.erros,avisos:plano.auditoria.avisos,
       domingo24:dias[23].className,tabela:dias.slice(24,31).flatMap((c,n)=>c.classList.contains('f')?[25+n]:[])};
    });
   });
@@ -72,9 +72,10 @@ test('Setores: domingo de folga conta como descanso, preservando a fixa sem acre
   assert.deepEqual(resultados[1].folgas,['2027-01-28']);
   assert.deepEqual(resultados[2].folgas,['2027-01-29']);
   assert.deepEqual(resultados[3].folgas,['2027-01-30']);
-  assert.equal(resultados[3].aplicado,true,JSON.stringify(resultados[3].erros));
-  assert.deepEqual(resultados[3].tabela,[30,31]);
-  assert.ok(resultados[3].avisos.some(s=>s.includes('6 dias consecutivos')));
+  assert.equal(resultados[3].aplicado,false,'Sábado fixo após domingo trabalhado não permite seis consecutivos');
+  assert.ok(resultados[3].erros.some(s=>s.includes('6 dias seguidos')));
+  assert.equal(resultados[3].emRevisao,true,'a prévia segue editável sem publicar');
+  assert.equal(resultados[3].planoAprovado,false);
  }finally{await b.close();}
 });
 
@@ -119,16 +120,16 @@ test('Setores: fim de dezembro sem histórico não inventa jornada; com históri
     $('hist_ult_0').checked=true;
     trabalhoDomingo={3:[],10:[0],17:[],24:[],31:[]};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
     const chave='escalaSetores.motor5x2.planos';
-    function plano(comSemanaAnterior){
+    function plano(comSemanaAnterior,exatamenteSeis=false){
       motor5x2.configurar({});
       const semanas=[{regime:'5x2',inicio:'2026-12-28',fim:'2027-01-03',folgas:['2026-12-29']}];
       // Histórico sintético com trabalho já registrado de terça a domingo.
-      if(comSemanaAnterior)semanas.unshift({regime:'5x2',inicio:'2026-12-21',fim:'2026-12-27',folgas:['2026-12-21']});
+      if(comSemanaAnterior)semanas.unshift({regime:'5x2',inicio:'2026-12-21',fim:'2026-12-27',folgas:exatamenteSeis?['2026-12-21','2026-12-22']:['2026-12-21']});
       localStorage.setItem(chave,JSON.stringify({'2026-12':{pessoas:{0:{chave:'m:99988',semanas}}}}));
       return motor5x2.construir();
     }
-    const semHistorico=plano(false),comHistorico=plano(true);
-    return {sem:semHistorico.auditoria,com:comHistorico.auditoria,folgas:semHistorico.pessoas[0].semanas[0].folgas,domingo:semHistorico.pessoas[0].semanas[0].domingoFolga};
+    const semHistorico=plano(false),comHistorico=plano(true),seis=plano(true,true);
+    return {sem:semHistorico.auditoria,com:comHistorico.auditoria,seis:seis.auditoria,folgas:semHistorico.pessoas[0].semanas[0].folgas,domingo:semHistorico.pessoas[0].semanas[0].domingoFolga};
   });
   assert.equal(r.sem.ok,true,JSON.stringify(r.sem.erros));
   assert.ok(r.sem.avisosJornada.some(s=>s.includes('histórico de jornada incompleto')));
@@ -136,6 +137,8 @@ test('Setores: fim de dezembro sem histórico não inventa jornada; com históri
   assert.equal(r.domingo,true);
   assert.equal(r.com.ok,false);
   assert.ok(r.com.erros.some(s=>s.includes('7 dias seguidos na fronteira 2026-12-28')));
+  assert.equal(r.seis.ok,false);
+  assert.ok(r.seis.erros.some(s=>s.includes('6 dias seguidos na fronteira 2026-12-28')),JSON.stringify(r.seis.erros));
  }finally{await b.close();}
 });
 
@@ -333,5 +336,189 @@ test('V430: replanejamento conjunto recupera liderança na segunda sem sacrifica
   assert.ok(r.antes.erros.some(e=>e.includes('sem cobertura em 2027-01-18')),JSON.stringify(r));
   assert.equal(r.novo.ok,true,JSON.stringify(r));assert.deepEqual(r.folgas.map(x=>x.length),[2,2]);
   assert.ok(!r.folgas[0].some(k=>r.folgas[1].includes(k)));assert.equal(r.travado,false);assert.equal(r.preservou,true);
+ }finally{await b.close();}
+});
+
+test('V450: impasse de sábado fixo não interrompe reparo das outras jornadas',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa '+i,matricula:String(99970+i),cargo:'Padeiro',setor:'Padaria',turno:i<4?'Abertura':'Fechamento',horario:i<4?'06:00-14:20':'14:00-22:20',situacao:'A',folgaFixa:i===0?6:null,folgaPendente:i!==0}));
+   trabalhoDomingo={3:[],10:[0,1],17:[],24:[0,1],31:[]};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   const plano=motor5x2.construir(),pessoa=plano.pessoas[1],fixa=JSON.stringify(plano.pessoas[0]),domingos=JSON.stringify(trabalhoDomingo);
+   for(const [ini,dias] of [['2027-01-04',['2027-01-04','2027-01-05']],['2027-01-11',['2027-01-15']]]){
+    const w=pessoa.semanas.find(x=>x.inicio===ini);
+    for(const k of w.folgas){
+      plano.designadas[k]=(plano.designadas[k]||[]).filter(i=>i!==1);
+      if(!plano.designadas[k].length)delete plano.designadas[k];
+    }
+    w.folgas=dias;w.designadas=dias.slice();dias.forEach(k=>(plano.designadas[k]||=[]).push(1));
+   }
+   pessoa.folgas=pessoa.semanas.flatMap(x=>x.folgas);
+   for(const [k,d] of Object.entries(plano.equilibrioTurnos)){
+    d.folgas.ABERTURA=(plano.designadas[k]||[]).filter(i=>i<4).length;
+    d.folgas.FECHAMENTO=(plano.designadas[k]||[]).filter(i=>i>=4).length;
+   }
+   plano.auditoria=motor5x2.auditar(plano);
+   const reparado=motor5x2.repararJornada(plano);
+   return {antes:plano.auditoria.infracoesJornada.map(x=>x.i),depois:reparado.auditoria.infracoesJornada.map(x=>x.i),
+     fixa:fixa===JSON.stringify(reparado.pessoas[0]),domingos:domingos===JSON.stringify(trabalhoDomingo),
+     contagem:reparado.pessoas[1].semanas.map(w=>w.folgas.length),alvo:reparado.pessoas[1].semanas.map(w=>w.alvo)};
+  });
+  assert.ok(r.antes.includes(0)&&r.antes.includes(1),JSON.stringify(r));
+  assert.ok(r.depois.includes(0)&&!r.depois.includes(1),JSON.stringify(r));
+  assert.equal(r.fixa,true);assert.equal(r.domingos,true);assert.deepEqual(r.contagem,r.alvo);
+ }finally{await b.close();}
+});
+
+test('V450: virada preserva sexta fixa e descanso consolidado sem acrescentar DSR retroativo',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='11';$('ano').value='2027';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa '+i,matricula:String(9970+i),cargo:'Repositor',setor:'Mercearia',
+     turno:i<4?'ABERTURA':'FECHAMENTO',horario:i<4?'06:00-14:20':'14:00-22:20',situacao:'A',folgaFixa:i<2?5:null,folgaPendente:i>=2}));
+   datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};
+   montarHistoricoManual();
+   const h={pessoas:Object.fromEntries([0,1].map(i=>[i,{chave:'m:'+equipe[i].matricula,semanas:[
+      {regime:'5x2',inicio:'2027-11-22',fim:'2027-11-28',folgas:['2027-11-26']},
+      {regime:'5x2',inicio:'2027-11-29',fim:'2027-12-05',folgas:['2027-11-30','2027-12-03']}
+   ]}]))};
+   const key='escalaSetores.motor5x2.planos';
+   localStorage.setItem(key,JSON.stringify({'2027-11':h}));
+   // Uma sugestão automática antiga não é descanso cumprido de segunda.
+   descansosDomingo={'2027-11-29':[{i:0},{i:1}]};
+   trabalhoDomingo={5:[0,1,4,5],12:[0,4,6,7],19:[1,2,4,5],26:[0,3,6,7]};
+   const plano=motor5x2.construir();
+   return {folgas:[0,1].map(i=>plano.pessoas[i].semanas[0].folgas),
+     erros:plano.auditoria.erros,infra:plano.auditoria.infracoesJornada,
+     guardou:JSON.stringify(JSON.parse(localStorage.getItem(key))['2027-11'])===JSON.stringify(h)};
+  });
+  assert.deepEqual(r.folgas,[['2027-11-30','2027-12-03'],['2027-11-30','2027-12-03']]);
+  assert.equal(r.guardou,true);
+  assert.ok(!r.infra.some(x=>x.i===0&&x.dia<='2027-12-12'),JSON.stringify(r));
+  assert.ok(r.infra.some(x=>x.i===1&&x.dia==='2027-12-09'),JSON.stringify(r));
+  assert.ok(!r.erros.some(x=>x.includes('faltou respeitar a folga fixa em 2027-12-03')));
+ }finally{await b.close();}
+});
+
+test('V450: previsão do primeiro domingo futuro protege a próxima virada 1×1 sem inventar seleção',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='10';$('ano').value='2027';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa '+i,matricula:String(9970+i),cargo:'Repositor',setor:'Mercearia',
+     turno:i<4?'ABERTURA':'FECHAMENTO',horario:i<4?'06:00-14:20':'14:00-22:20',situacao:'A',folgaFixa:i===0?5:null,folgaPendente:i!==0}));
+   window.v341Regime.definir('1x1',0);datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   montarHistoricoManual();
+   trabalhoDomingo={7:[0,1,4,5],14:[2,3,6,7],21:[0,1,4,5],28:[2,3,6,7]};
+   estadoFinalMes={previsaoProximo:{data:'2027-12-05',pessoas:[0,1,4,5].map(i=>({matricula:equipe[i].matricula}))}};
+   const antes=JSON.stringify([trabalhoDomingo,estadoFinalMes]);
+   const plano=motor5x2.construir(),sem=plano.pessoas[0].semanas.at(-1);
+   return {sem,erro:plano.auditoria.erros,igual:antes===JSON.stringify([trabalhoDomingo,estadoFinalMes])};
+  });
+  assert.deepEqual(r.sem.folgas,['2027-12-03','2027-12-04'],JSON.stringify(r));
+  assert.equal(r.sem.domingoFolga,false);assert.equal(r.igual,true);
+ }finally{await b.close();}
+});
+
+test('V450: projeção de junho não impede folga viável em julho com sexta fixa',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='6';$('ano').value='2027';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa '+i,matricula:String(9950+i),cargo:'Repositor',setor:'Mercearia',
+     turno:i<4?'ABERTURA':'FECHAMENTO',horario:i<4?'06:00-14:20':'14:00-22:20',situacao:'A',folgaFixa:i===0?5:null,folgaPendente:i!==0}));
+   window.v341Regime.definir('1x1',0);datasBalanco=[];trabalhoFeriado={};folgasCompensatorias={};
+   montarHistoricoManual();
+   trabalhoDomingo={4:[0,1,4,5],11:[2,3,6,7],18:[0,1,4,5],25:[2,3,6,7]};
+   descansosDomingo={'2027-06-28':[{i:0,origem:4,tipo:'ANTERIOR'}]};
+   const antes=JSON.stringify([trabalhoDomingo,descansosDomingo]);
+   const plano=motor5x2.construir(),p=plano.pessoas[0];
+   return {folgas:p.semanas.slice(0,2).map(w=>w.folgas),erros:plano.auditoria.erros,ok:plano.auditoria.ok,
+     intacto:antes===JSON.stringify([trabalhoDomingo,descansosDomingo]),semHistorico:!localStorage.getItem('escalaSetores.motor5x2.planos')};
+  });
+  assert.deepEqual(r.folgas,[['2027-07-02','2027-07-03'],['2027-07-09']],JSON.stringify(r));
+  assert.equal(r.ok,true,JSON.stringify(r.erros));assert.equal(r.intacto,true);assert.equal(r.semHistorico,true);
+ }finally{await b.close();}
+});
+
+test('V450: rodízio legado 2×1 repara dois blocos semanais simultaneamente sem mexer nas fixas',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  await p.evaluate(()=>window.v341Regime.definir('2x1',0));
+  await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
+  await p.locator('[data-home-setor="Frente de Loja"]').click();await p.locator('.is-abrir:visible').first().click();
+  const txt=require('node:fs').readFileSync(path.join(__dirname,'dados','setores_frente_de_loja_50.txt'),'utf8').split('\n').map(l=>{
+   if(!/^\d+;/.test(l))return l;const c=l.split(';');if(/^s[áa]bado$/i.test(c[7]))c[7]='';return c.join(';');
+  }).join('\n');
+  await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Frente_de_Loja.txt',mimeType:'text/plain',buffer:Buffer.from(txt)});
+  // V221 normaliza os dois domingos do arquivo de forma assíncrona; aguarde
+  // a normalização real, não o primeiro frame em que 50 pessoas existem.
+  await p.waitForFunction(()=>equipe.length===50&&equipe.every(f=>f.folgaPendente||Number(f.folgaFixa)!==0));
+  const fixasImportadas=await p.evaluate(()=>equipe.filter(f=>!f.folgaPendente).map(f=>[f.matricula,Number(f.folgaFixa)]));
+  assert.equal(fixasImportadas.length,41);
+  await p.evaluate(()=>{
+   $('ano').value='2026';$('ano').dispatchEvent(new Event('change',{bubbles:true}));
+   $('mes').value='10';$('mes').dispatchEvent(new Event('change',{bubbles:true}));
+  });await p.waitForTimeout(600);
+  const r=await p.evaluate(()=>{
+   const ops=equipe.map((f,i)=>i).filter(i=>!foraDom(equipe[i]));
+   ops.forEach((i,k)=>{const cp=$('hist_pen_'+i),cu=$('hist_ult_'+i);if(cp)cp.checked=k%3===0;if(cu)cu.checked=k%3!==2;});
+   $('modoCobertura').value='50';$('modoCobertura').dispatchEvent(new Event('change',{bubbles:true}));
+   $('modoGeracao').value='motor';$('modoGeracao').dispatchEvent(new Event('change',{bubbles:true}));
+   const inicio=performance.now();gerarSetoresCore();const ms=performance.now()-inicio;
+   const plano=motor5x2.plano(),ds=domingosDoMes(2026,10);
+   return {ms,ok:plano?.auditoria.ok,erros:motor5x2.estado().auditoria?.erros,
+     fixas:equipe.filter(f=>!f.folgaPendente).map(f=>[f.matricula,Number(f.folgaFixa)]),
+     cobertura:ds.map(d=>(trabalhoDomingo[d]||[]).map(i=>turnoDivisao(i))),
+     errosFixas:plano&&Object.values(plano.pessoas).flatMap((p,i)=>p.semanas.filter(w=>!(w.folgas.length===w.alvo&&(
+       w.inicio<'2026-11-01'||equipe[i].folgaPendente||equipe[i].folgaFixa==null||w.folgas.some(k=>new Date(k+'T12:00:00').getDay()===Number(equipe[i].folgaFixa))||Object.keys(feriados(2026,10)).some(d=>{const k='2026-11-'+String(d).padStart(2,'0');return k>=w.inicio&&k<=w.fim&&new Date(k+'T12:00:00').getDay()===Number(equipe[i].folgaFixa)&&!(trabalhoFeriado[d]||[]).includes(i);})))).map(w=>({nome:p.nome,fixa:equipe[i].folgaFixa,folgas:w.folgas,alvo:w.alvo,inicio:w.inicio}))),
+     selecao:ds.map(d=>trabalhoDomingo[d]||[])};
+  });
+  console.log('V450 2×1 50 pessoas: '+Math.round(r.ms)+' ms');assert.ok(r.ms<20000);
+  assert.equal(r.ok,true,JSON.stringify(r.erros));
+  assert.equal(r.fixas.length,41);assert.deepEqual(r.fixas,fixasImportadas);assert.deepEqual(r.errosFixas,[]);
+  assert.ok(r.cobertura.every(ds=>ds.includes('ABERTURA')&&ds.includes('FECHAMENTO')));
+  for(let k=2;k<r.selecao.length;k++)for(const i of r.selecao[k])assert.ok(!r.selecao[k-1].includes(i)||!r.selecao[k-2].includes(i));
+ }finally{await b.close();}
+});
+
+
+test('V450: reparo automático do 2×1 preserva projeção consolidada de dezembro e escolhas fixas',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa '+i,matricula:String(9920+i),cargo:'Repositor',setor:'Mercearia',
+     turno:i<4?'ABERTURA':'FECHAMENTO',horario:i<4?'06:00-14:20':'14:00-22:20',situacao:'A',folgaFixa:i===0?5:null,folgaPendente:i!==0}));
+   window.v341Regime.definir('2x1',0);datasBalanco=[];trabalhoFeriado={1:[]};folgasCompensatorias={};descansosDomingo={};
+   montarHistoricoManual();
+   trabalhoDomingo={3:[0,1,4,5],10:[0,2,4,6],17:[1,3,5,7],24:[0,2,4,6],31:[0,1,4,5]};
+   const h={pessoas:{0:{chave:'m:9920',semanas:[{regime:'5x2',inicio:'2026-12-28',fim:'2027-01-03',folgas:['2026-12-29','2026-12-31']}]}}};
+   const key='escalaSetores.motor5x2.planos',texto=JSON.stringify({'2026-12':h});
+   localStorage.setItem(key,texto);
+   const antes=JSON.stringify(trabalhoDomingo),plano=motor5x2.construir(),pp=plano.pessoas[0];
+   return {folgas:pp.semanas.slice(0,3).map(w=>w.folgas),erros:plano.auditoria.erros,
+     infra:plano.auditoria.infracoesJornada,ok:plano.auditoria.ok,
+     intacto:antes===JSON.stringify(trabalhoDomingo)&&localStorage.getItem(key)===texto};
+  });
+  assert.deepEqual(r.folgas[0],['2026-12-29','2026-12-31'],JSON.stringify(r));
+  assert.ok(r.folgas[1].includes('2027-01-08')&&r.folgas[2].includes('2027-01-15'));
+  assert.equal(r.intacto,true);assert.equal(r.ok,false,JSON.stringify(r));
+  assert.ok(r.infra.some(x=>x.i===0),JSON.stringify(r));
  }finally{await b.close();}
 });
