@@ -50,6 +50,10 @@ async function verificar(browser){
     assert.equal(r.segmentos[0].motor,'6x1');
     assert.equal(r.imutavel,true);
     const gerou=await p.evaluate(()=>{
+      // Para o teste de migração 5×2, use folga fixa compatível com 1×1:
+      // sábado fixo conflita com domingo trabalhado → domingo de folga (seis dias).
+      if(window.motor5x2.limiteDias('2026-11-10')===5)
+        equipe.filter(f=>Number(f.folgaFixa)===6).forEach(f=>{f.folgaFixa=null;f.folgaPendente=true;});
       gerarSetoresCore();
       const api=window.motor5x2,plano=api.plano();
       const dados=plano&&Object.values(plano.pessoas);

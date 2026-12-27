@@ -188,15 +188,16 @@ function escalaTesteCobertura(setor,cargo,ajustar=()=>{}){
   return c.motor5x2.construir();
 }
 
-test('V409: semana de segunda a domingo, fixa de sábado preservada e seis dias na virada só com aviso',()=>{
+test('V450: semana de segunda a domingo, fixa de sábado preservada e seis dias na virada bloqueados',()=>{
   let ctx;
   const plano=escalaTesteCobertura('PADARIA','Padeiro',c=>{
     ctx=c;
     c.equipe=[{matricula:'teste-01',nome:'Pessoa fictícia',folgaFixa:6,folgaPendente:false,turno:'ABERTURA',cargo:'Padeiro',situacao:'A'}];
     c.trabalhoDomingo={3:[],10:[0],17:[],24:[0],31:[]};
   });
-  assert.equal(plano.auditoria.ok,true,JSON.stringify(plano.auditoria.erros));
-  assert.ok(plano.auditoria.avisosJornada.some(e=>e.includes('6 dias consecutivos')));
+  assert.equal(plano.auditoria.ok,false,JSON.stringify(plano.auditoria.erros));
+  assert.ok(plano.auditoria.erros.some(e=>e.includes('6 dias seguidos')));
+  assert.equal(ctx.motor5x2.aplicar(plano),false);
   const semanas=plano.pessoas[0].semanas.filter(w=>w.inicio.startsWith('2027-01')&&w.fim.startsWith('2027-01'));
   for(const w of semanas){
     assert.equal(w.folgas.length+Number(w.domingoFolga),2);
@@ -285,33 +286,20 @@ test('5×2 avisa quando folgas fixas deixam um cargo sem cobertura, sem mudar as
 });
 
 
-test('6+3 escolhe a próxima semana de segunda a domingo, sem mexer no domingo',()=>{
+test('V450: o motor não propõe 6+3 mesmo quando o mecanismo antigo tinha uma possibilidade',()=>{
   const c=vm.createContext({});
   vm.runInContext(select('  function proporCompensacaoDias(', '  function moverRepouso('),c);
   const base=new Set([2,3,6,9,13,16,18,20,27,31]);
-  const fabricar=(repousos=base)=>Array.from({length:31},(_,i)=>{
-    const n=i+1,repouso=repousos.has(n);
+  const dias=Array.from({length:31},(_,i)=>{
+    const n=i+1,repouso=base.has(n);
     return {data:'2027-01-'+String(n).padStart(2,'0'),repouso,trabalha:!repouso,movivel:n===13,recebe:!repouso&&n%7!==3,
       disponiveis:n===13?0:(n>=11&&n<=17?1:3),falta:n===13,vendaForte:false};
   });
-  const dias=fabricar(),json=JSON.stringify(dias);
-  const p=c.proporCompensacaoDias(dias,'2027-01-11');
-  assert.deepEqual(JSON.parse(JSON.stringify(p)),{semana:'2027-01-11',seguinte:'2027-01-18',inicio:'2027-01-10',fim:'2027-01-15',
-    adiada:'2027-01-13',compensada:'2027-01-19',folgasSeguintes:['2027-01-18','2027-01-19','2027-01-20']});
+  const json=JSON.stringify(dias);
+  assert.equal(c.proporCompensacaoDias(dias,'2027-01-11'),null);
   assert.equal(JSON.stringify(dias),json);
-  const outro=fabricar(new Set([...base].filter(n=>n!==18&&n!==20).concat([21,23])));
-  assert.deepEqual([...c.proporCompensacaoDias(outro,'2027-01-11').folgasSeguintes],['2027-01-21','2027-01-22','2027-01-23']);
-  for(const transformar of [
-    ds=>ds.map(x=>({...x,movivel:false})),
-    ds=>ds.map(x=>({...x,falta:false})),
-    ds=>ds.map(x=>({...x,disponiveis:1})),
-    ds=>ds.map(x=>x.data==='2027-01-14'?{...x,disponiveis:3}:x),
-    ()=>fabricar(new Set([...base].filter(n=>n!==2&&n!==6))),
-    ()=>fabricar(new Set([...base].filter(n=>n!==9).concat([25])))
-  ])assert.equal(c.proporCompensacaoDias(transformar(fabricar()),'2027-01-11'),null);
-  assert.equal(c.proporCompensacaoDias(dias,'2027-01-25'),null);
 });
-test('6+3 oficial depende da marcação no mês, filial e setor; histórico preserva a confirmação',()=>{
+test('V450: 6+3 antigo não habilita exceção nem autoriza plano antigo',()=>{
   const exec=()=> {
     const ls=new Map(), campos={mes:{value:0},ano:{value:2027},setorSelecionado:{value:'TESTE'}};
     // Na virada, 02/01 e o domingo 03/01 completam a semana; o teste de 6+3 ocorre nas semanas seguintes.
@@ -337,64 +325,23 @@ test('6+3 oficial depende da marcação no mês, filial e setor; histórico pres
     }
     return {m,reg,c,ls,campos};
   };
-  const {m,reg,c,ls,campos}=exec();
+  const {m,reg,c}=exec();
   assert.equal(m.estado().cctMensal,false);
   m.configurar({cctMensal:true});
-  const confirmado=m.confirmacao6x3();
-  assert.equal(confirmado.fonte,'confirmacao-do-responsavel');
-  assert.equal(confirmado.filial,'05');
-  assert.equal(confirmado.setor,'TESTE');
-  assert.equal(confirmado.periodo,'2027-01');
-  campos.mes.value=1;assert.equal(m.estado().cctMensal,false);campos.mes.value=0;
-  campos.setorSelecionado.value='OUTRO';assert.equal(m.estado().cctMensal,false);campos.setorSelecionado.value='TESTE';
-  c.filial='01';assert.equal(m.estado().cctMensal,false);c.filial='05';
-  assert.deepEqual(m.confirmacao6x3(),confirmado);
-  assert.deepEqual([...m.decidirCompensacao(JSON.parse(JSON.stringify(reg)),null)],[]);
-  const inicial=m.auditar(reg);assert.ok(inicial.ok,JSON.stringify(inicial.erros));
-  reg.compensacoes6x3=m.decidirCompensacao(reg,m.confirmacao6x3());
-  assert.equal(reg.compensacoes6x3.length,1);
-  assert.equal(reg.designadas['2027-01-13'],undefined);
-  assert.deepEqual([...reg.designadas['2027-01-19']],[0]);
-  const depois=m.auditar(reg);assert.ok(depois.ok,JSON.stringify(depois.erros));
-  assert.ok(m.aplicar(reg));
-  // Mesma conformidade usada pelo painel, com o plano real da auditoria.
-  const tela = alvo => {
-    const c=alvo.c;
-    Object.assign(c,{domingosDoMes:()=>[],historicoManual:()=>({}),foraDom:()=>false,
-      auditarProtecao6x1:()=>[],domingosSemLideranca:()=>[],candidatosLideranca:()=>[],
-      $:()=>null,alvosPorDomingo:{}});
-    vm.runInContext(select('function auditarCoberturaMinimaDomingo(', '/* V151'),c);
-    return c.conformidadeMesSet(0,2027,0).itens.find(x=>/dias seguidos de trabalho/.test(x.t));
-  };
-  const recusado=exec();
-  const semExcecao=JSON.parse(JSON.stringify(reg));
-  delete semExcecao.compensacoes6x3;
-  assert.equal(recusado.m.aplicar(semExcecao),false);
-  assert.ok(recusado.m.estado().auditoria.erros.some(e=>/6 dias seguidos/.test(e)));
-  const erro=tela(recusado);
-  assert.equal(erro.st,'bad','seis dias sem 6+3 não podem receber verde');
-  assert.match(erro.d,/Mais de 5 dias seguidos: Pessoa A/);
-  const valido=tela({c});
-  assert.equal(valido.st,'ok');
-  assert.match(valido.d,/6\+3 confirmado.*6 e depois folga 3/);
-
-  assert.equal(c.estadoFinalMes.motor5x2.compensacoes6x3[0].confirmadoEm,confirmado.confirmadoEm);
-  assert.ok([...ls.values()].some(v=>v.includes('confirmacao-do-responsavel')));
-  const sem=exec();
-  assert.equal(sem.m.construir().compensacoes6x3,undefined);
-  assert.ok(!sem.m.auditar(reg).ok);
-  sem.c.v290RestaurarProjeto({config:{motor5x2:{v:1,cctMensal:true}}});
-  assert.equal(sem.m.estado().cctMensal,false,'a flag antiga não valia como confirmação');
-  sem.c.v290RestaurarProjeto({config:{motor5x2:{v:2,cctMensal:true,confirmacao6x3:confirmado}},resultado:{motor5x2:reg}});
-  assert.equal(sem.m.estado().cctMensal,true);
-  assert.equal(sem.m.plano().compensacoes6x3.length,1);
-  sem.m.configurar({cctMensal:false});
-  assert.equal(sem.m.estado().cctMensal,false);
-  assert.ok(!sem.m.auditar(reg).ok);
+  assert.equal(m.estado().cctMensal,false);
+  assert.equal(m.confirmacao6x3(),null);
+  const confirmado={filial:'05',setor:'TESTE',periodo:'2027-01',fonte:'confirmacao-do-responsavel',confirmadoEm:'2027-01-01T10:00:00Z'};
+  assert.deepEqual([...m.decidirCompensacao(JSON.parse(JSON.stringify(reg)),confirmado)],[]);
   const adulterado=JSON.parse(JSON.stringify(reg));
-  adulterado.compensacoes6x3[0].fim='2027-01-16';
-  assert.ok(!m.auditar(adulterado).ok);
+  adulterado.compensacoes6x3=[{i:0,confirmadoEm:confirmado.confirmadoEm,fim:'2027-01-15'}];
+  assert.equal(m.auditar(adulterado).ok,false);
+  assert.ok(m.auditar(adulterado).erros.some(e=>e.includes('não permite 6+3')));
+  assert.equal(m.aplicar(adulterado),false);
+  c.v290RestaurarProjeto({config:{motor5x2:{v:2,cctMensal:true,confirmacao6x3:confirmado}},resultado:{motor5x2:adulterado}});
+  assert.equal(m.estado().cctMensal,false);
+  assert.equal(m.plano(),null);
 });
+
 
 
 test('cancelar a janela de código deixa a importação no aparelho sem fila',async()=>{

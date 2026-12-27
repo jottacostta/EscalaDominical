@@ -179,3 +179,25 @@ test('V448: AF e férias na mesma semana não ocultam ausência de DSR',async()=
  assert.ok(q.celulas.some(c=>c.tipo==='FOLGA'));
  assert.ok(!r.auditoria.pendencias.some(x=>x.tipo==='af-parcial'&&x.matricula===p.matricula));
 });
+
+test('V450: cinco dias consecutivos inclusive domingo/segunda e virada janeiro/fevereiro, com histórico preservado',async()=>{
+ const {auditarMoavi,otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const datas=Array.from({length:14},(_,i)=>new Date(Date.UTC(2027,0,25+i)).toISOString().slice(0,10));
+ const h=semanaV448(Array.from({length:12},(_,i)=>['Repositor',i<6?'06:00':'14:00',i<6?'14:20':'22:20']));
+ h.datasContexto=datas.slice(0,7);h.datas=datas.slice(7);
+ h.pessoas.forEach((p,i)=>{
+  const off=i===0?[0,4,11,13]:[i%6,i%2?6:(i+2)%6,7+(i%6),7+(i%2?(i+2)%6:6)];
+  const cs=datas.map((data,j)=>off.includes(j)?{data,tipo:'FOLGA'}:{data,tipo:'TRABALHA',...p.habitual});
+  p.contextoAnterior=cs.slice(0,7);p.celulas=cs.slice(7);
+ });
+ const antes=structuredClone(h),ops={fechamentoDomingo:'22:00'};
+ const a=auditarMoavi(h,ops);
+ assert.deepEqual(a.auditoria.jornadas.find(x=>x.matricula==='1'),{matricula:'1',nome:'Pessoa 0',inicio:'2027-01-30',fim:'2027-02-04',dias:6});
+ assert.equal(a.auditoria.pronta,false);
+ const r=otimizarMoavi(h,ops);
+ assert.deepEqual(h,antes);
+ assert.deepEqual(r.pessoas[0].contextoAnterior,antes.pessoas[0].contextoAnterior);
+ assert.equal(r.pessoas[0].celulas[6].tipo,'FOLGA');
+ assert.equal(r.pessoas[0].celulas.filter(c=>c.tipo==='FOLGA').length,2);
+ assert.ok(!r.auditoria.jornadas.some(x=>x.matricula==='1'));
+});

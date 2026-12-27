@@ -60,7 +60,7 @@ test('Setores: domingo de folga conta como descanso, preservando a fixa sem acre
     const aplicado=motor5x2.aplicar(plano);
     renderTabela(0,2027,null);
     const dias=[...$('tabelaEscala').querySelector('tbody tr').children].slice(3);
-    return {domingo:w.domingoFolga,folgas:w.folgas,aplicado,erros:plano.auditoria.erros,avisos:plano.auditoria.avisos,
+    return {domingo:w.domingoFolga,folgas:w.folgas,aplicado,emRevisao:motor5x2.emRevisaoDsr(),planoAprovado:!!motor5x2.plano(),erros:plano.auditoria.erros,avisos:plano.auditoria.avisos,
       domingo24:dias[23].className,tabela:dias.slice(24,31).flatMap((c,n)=>c.classList.contains('f')?[25+n]:[])};
    });
   });
@@ -72,9 +72,10 @@ test('Setores: domingo de folga conta como descanso, preservando a fixa sem acre
   assert.deepEqual(resultados[1].folgas,['2027-01-28']);
   assert.deepEqual(resultados[2].folgas,['2027-01-29']);
   assert.deepEqual(resultados[3].folgas,['2027-01-30']);
-  assert.equal(resultados[3].aplicado,true,JSON.stringify(resultados[3].erros));
-  assert.deepEqual(resultados[3].tabela,[30,31]);
-  assert.ok(resultados[3].avisos.some(s=>s.includes('6 dias consecutivos')));
+  assert.equal(resultados[3].aplicado,false,'Sábado fixo após domingo trabalhado não permite seis consecutivos');
+  assert.ok(resultados[3].erros.some(s=>s.includes('6 dias seguidos')));
+  assert.equal(resultados[3].emRevisao,true,'a prévia segue editável sem publicar');
+  assert.equal(resultados[3].planoAprovado,false);
  }finally{await b.close();}
 });
 
@@ -119,16 +120,16 @@ test('Setores: fim de dezembro sem histórico não inventa jornada; com históri
     $('hist_ult_0').checked=true;
     trabalhoDomingo={3:[],10:[0],17:[],24:[],31:[]};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
     const chave='escalaSetores.motor5x2.planos';
-    function plano(comSemanaAnterior){
+    function plano(comSemanaAnterior,exatamenteSeis=false){
       motor5x2.configurar({});
       const semanas=[{regime:'5x2',inicio:'2026-12-28',fim:'2027-01-03',folgas:['2026-12-29']}];
       // Histórico sintético com trabalho já registrado de terça a domingo.
-      if(comSemanaAnterior)semanas.unshift({regime:'5x2',inicio:'2026-12-21',fim:'2026-12-27',folgas:['2026-12-21']});
+      if(comSemanaAnterior)semanas.unshift({regime:'5x2',inicio:'2026-12-21',fim:'2026-12-27',folgas:exatamenteSeis?['2026-12-21','2026-12-22']:['2026-12-21']});
       localStorage.setItem(chave,JSON.stringify({'2026-12':{pessoas:{0:{chave:'m:99988',semanas}}}}));
       return motor5x2.construir();
     }
-    const semHistorico=plano(false),comHistorico=plano(true);
-    return {sem:semHistorico.auditoria,com:comHistorico.auditoria,folgas:semHistorico.pessoas[0].semanas[0].folgas,domingo:semHistorico.pessoas[0].semanas[0].domingoFolga};
+    const semHistorico=plano(false),comHistorico=plano(true),seis=plano(true,true);
+    return {sem:semHistorico.auditoria,com:comHistorico.auditoria,seis:seis.auditoria,folgas:semHistorico.pessoas[0].semanas[0].folgas,domingo:semHistorico.pessoas[0].semanas[0].domingoFolga};
   });
   assert.equal(r.sem.ok,true,JSON.stringify(r.sem.erros));
   assert.ok(r.sem.avisosJornada.some(s=>s.includes('histórico de jornada incompleto')));
@@ -136,6 +137,8 @@ test('Setores: fim de dezembro sem histórico não inventa jornada; com históri
   assert.equal(r.domingo,true);
   assert.equal(r.com.ok,false);
   assert.ok(r.com.erros.some(s=>s.includes('7 dias seguidos na fronteira 2026-12-28')));
+  assert.equal(r.seis.ok,false);
+  assert.ok(r.seis.erros.some(s=>s.includes('6 dias seguidos na fronteira 2026-12-28')),JSON.stringify(r.seis.erros));
  }finally{await b.close();}
 });
 
@@ -333,5 +336,40 @@ test('V430: replanejamento conjunto recupera liderança na segunda sem sacrifica
   assert.ok(r.antes.erros.some(e=>e.includes('sem cobertura em 2027-01-18')),JSON.stringify(r));
   assert.equal(r.novo.ok,true,JSON.stringify(r));assert.deepEqual(r.folgas.map(x=>x.length),[2,2]);
   assert.ok(!r.folgas[0].some(k=>r.folgas[1].includes(k)));assert.equal(r.travado,false);assert.equal(r.preservou,true);
+ }finally{await b.close();}
+});
+
+test('V450: impasse de sábado fixo não interrompe reparo das outras jornadas',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage();await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(process.env.ESCALA_HTML||path.join(__dirname,'../setores/index.html')).href);
+  const r=await p.evaluate(()=>{
+   $('mes').value='0';$('ano').value='2027';
+   equipe=Array.from({length:8},(_,i)=>({nome:'Pessoa '+i,matricula:String(99970+i),cargo:'Padeiro',setor:'Padaria',turno:i<4?'Abertura':'Fechamento',horario:i<4?'06:00-14:20':'14:00-22:20',situacao:'A',folgaFixa:i===0?6:null,folgaPendente:i!==0}));
+   trabalhoDomingo={3:[],10:[0,1],17:[],24:[0,1],31:[]};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+   const plano=motor5x2.construir(),pessoa=plano.pessoas[1],fixa=JSON.stringify(plano.pessoas[0]),domingos=JSON.stringify(trabalhoDomingo);
+   for(const [ini,dias] of [['2027-01-04',['2027-01-04','2027-01-05']],['2027-01-11',['2027-01-15']]]){
+    const w=pessoa.semanas.find(x=>x.inicio===ini);
+    for(const k of w.folgas){
+      plano.designadas[k]=(plano.designadas[k]||[]).filter(i=>i!==1);
+      if(!plano.designadas[k].length)delete plano.designadas[k];
+    }
+    w.folgas=dias;w.designadas=dias.slice();dias.forEach(k=>(plano.designadas[k]||=[]).push(1));
+   }
+   pessoa.folgas=pessoa.semanas.flatMap(x=>x.folgas);
+   for(const [k,d] of Object.entries(plano.equilibrioTurnos)){
+    d.folgas.ABERTURA=(plano.designadas[k]||[]).filter(i=>i<4).length;
+    d.folgas.FECHAMENTO=(plano.designadas[k]||[]).filter(i=>i>=4).length;
+   }
+   plano.auditoria=motor5x2.auditar(plano);
+   const reparado=motor5x2.repararJornada(plano);
+   return {antes:plano.auditoria.infracoesJornada.map(x=>x.i),depois:reparado.auditoria.infracoesJornada.map(x=>x.i),
+     fixa:fixa===JSON.stringify(reparado.pessoas[0]),domingos:domingos===JSON.stringify(trabalhoDomingo),
+     contagem:reparado.pessoas[1].semanas.map(w=>w.folgas.length),alvo:reparado.pessoas[1].semanas.map(w=>w.alvo)};
+  });
+  assert.ok(r.antes.includes(0)&&r.antes.includes(1),JSON.stringify(r));
+  assert.ok(r.depois.includes(0)&&!r.depois.includes(1),JSON.stringify(r));
+  assert.equal(r.fixa,true);assert.equal(r.domingos,true);assert.deepEqual(r.contagem,r.alvo);
  }finally{await b.close();}
 });

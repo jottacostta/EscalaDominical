@@ -118,7 +118,7 @@ function violacoes(p,ctx){
   faltas+=deficitFolgas(p,w);
  }
  let seq=0;for(let i=0;i<p.celulas.length;i++){
-  const c=p.celulas[i];if(i>=ctx.inicioAlvo&&trabalho(c)&&(p.fixas.includes(dia(c.data))||dia(c.data)===0&&p.domingoInapto))fixas++;if(trabalho(c)){seq++;if(i>=ctx.inicioAlvo){pico=Math.max(pico,seq);if(seq>=7)seguidos++;}if(seq===6&&dia(c.data)!==0&&dia(c.data)!==1){/* seis na virada é conferido abaixo */}}
+  const c=p.celulas[i];if(i>=ctx.inicioAlvo&&trabalho(c)&&(p.fixas.includes(dia(c.data))||dia(c.data)===0&&p.domingoInapto))fixas++;if(trabalho(c)){seq++;if(i>=ctx.inicioAlvo){pico=Math.max(pico,seq);if(seq>=6)seguidos++;}}
   else seq=0;
   if(i>=Math.max(1,ctx.inicioAlvo)&&trabalho(c)&&trabalho(p.celulas[i-1])){
    const ant=p.celulas[i-1],ini=minutos(c.inicio),fim=minutos(ant.fim),iniAnt=minutos(ant.inicio);
@@ -298,7 +298,7 @@ function jornadasLongas(p,ctx){
    if(inicio<0)inicio=i;
    continue;
   }
-  if(inicio>=0&&i-inicio>=7&&i-1>=ctx.inicioAlvo)
+  if(inicio>=0&&i-inicio>=6&&i-1>=ctx.inicioAlvo)
    out.push({matricula:p.matricula,nome:p.nome,inicio:ctx.datas[inicio],fim:ctx.datas[i-1],dias:i-inicio});
   inicio=-1;
  }
@@ -592,11 +592,10 @@ export function otimizarMoavi(dados,opcoes={},somenteAuditar=false){
  const auditoria=auditarProposta(pessoas,ctx,depois);
  const avisos=[];
  if(nota[0]>0)avisos.push('Ainda há semanas, folgas fixas ou jornadas consecutivas para conferir.');
- if(pessoas.some(p=>violacoes(p,ctx)[4]===6))avisos.push('Há seis dias consecutivos na virada de semanas; confira a jornada.');
  if(nota[1]>0)avisos.push('Ainda há intervalos entre horários para conferir com o RH.');
  if(auditoria.cobertura.length)avisos.push('Há datas sem cobertura de turno, cargo ou horário. Veja a lista abaixo.');
  if(auditoria.lacunas.length)avisos.push('Há dias sem registro nos PDFs. Eles ficam em branco; confira antes de replicar.');
- if(auditoria.jornadas.length)avisos.push('Há sequências de sete ou mais dias trabalhados. Corrija antes de replicar na Moavi.');
+ if(auditoria.jornadas.length)avisos.push('Há sequências de seis ou mais dias trabalhados (máximo cinco, inclusive na virada). Corrija antes de replicar na Moavi.');
  if(auditoria.folgas.length)avisos.push('Há semanas com quantidade de folgas diferente de duas. Veja os funcionários abaixo.');
  if(nota[6]>0||nota[7]>0)avisos.push('Ainda há folgas consecutivas que não puderam ser separadas sem prejudicar as regras prioritárias; confira.');
  if(auditoria.pendencias.length)avisos.push('Há '+auditoria.pendencias.length+' pendência(s) obrigatória(s) de rodízio, folga fixa, compensação ou jornada. Confira antes de publicar.');
