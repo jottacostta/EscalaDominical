@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V449 [ChatGPT] — IMPRESSÃO DE VÁRIOS CARGOS: marque todos, um ou vários cargos, incluindo Liderança; imprime somente os marcados e soma suas folgas, sem alterar a escala.
+V449 [ChatGPT] — IMPRESSÃO DE VÁRIOS CARGOS: marque todos, um ou vários cargos, incluindo Liderança; imprime somente os marcados e soma suas folgas, sem alterar a escala. Cancela impressão se a escala ou a seleção mudar durante a preparação.
 V448 [ChatGPT] — REAUDITORIA: corrige compensações sem origem, repouso em afastamento parcial e cobertura dos cargos e horários. Protege a sessão, importação e exportação; editor mais rápido e acessível; impressão mensal por cargo ou liderança.
 V447 [ChatGPT] — IMPORTAÇÃO MOAVI: reconhece A como afastamento por dia; permite abrir a escala com divergência de aptidão dominical sinalizada, sem retirar a restrição nem aprovar pendências.
 V446 [ChatGPT] — BANCA DE AUDITORIA: corrige pendências de rodízio, compensações, folgas fixas e cobertura; protege o histórico e a importação, reforça autorização por filial e cache offline.
@@ -10861,7 +10861,12 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   const todosCargoPrint=campoCargoPrint.querySelector('input[value=""]');
   const opcoesCargoPrint=$('v449CargoOpcoes');
   const marcadosCargoPrint=()=>[...opcoesCargoPrint.querySelectorAll('input:checked')];
-  let contextoCargoPrint='',assinaturaCargoPrint='';
+  let contextoCargoPrint='',assinaturaCargoPrint='',pedidoCargoPrint=null;
+  const assinaturaSelecaoPrint=()=>JSON.stringify([todosCargoPrint.checked,marcadosCargoPrint().map(c=>c.value).sort()]);
+  const contextoValidoPrint=(leitura,escala)=>!!leitura&&!!escala&&leitura.mes===escala.mes&&leitura.ano===escala.ano&&
+    norm(escala.setor)===norm($('setorSelecionado')?.value||'')&&Number($('mes')?.value)===escala.mes&&Number($('ano')?.value)===escala.ano;
+  const pedidoVigentePrint=p=>!!p&&p.escala===window.ultimaEscala&&p.leitura===folgasDaTabelaMensal&&
+    contextoValidoPrint(p.leitura,p.escala)&&p.contexto===contextoCargoPrint&&p.cargos===assinaturaCargoPrint&&p.selecao===assinaturaSelecaoPrint();
   function atualizarEstadoCargoPrint(){
     const n=marcadosCargoPrint().length;
     $('v448ImprimirCargo').disabled=!todosCargoPrint.checked&&!n;
@@ -10912,6 +10917,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     atualizarEstadoCargoPrint();
   });
   function limparImpressaoCargo(){
+    pedidoCargoPrint=null;
     linhasPrint().forEach(r=>r.classList.remove('v448-print-oculto'));
     $('v448PrintCargoTitulo').hidden=true;
     resetarCargosImpressao();
@@ -10926,11 +10932,16 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     folha.replaceChildren();
     linhasPrint().forEach(r=>r.classList.remove('v448-print-oculto'));
     $('v448PrintCargoTitulo').hidden=true;
-    if(document.body.classList.contains('imprimindo-ferias') || !leitura || !escala ||
-      leitura.mes!==escala.mes || leitura.ano!==escala.ano ||
-      norm(escala.setor)!==norm($('setorSelecionado')?.value||''))return;
+    if(document.body.classList.contains('imprimindo-ferias'))return;
+    const ocultarInvalida=()=>{
+      linhasPrint().forEach(r=>r.classList.add('v448-print-oculto'));
+      const titulo=$('v448PrintCargoTitulo');
+      titulo.textContent='Impressão cancelada: confira a escala e gere novamente.';titulo.hidden=false;
+    };
+    if(!contextoValidoPrint(leitura,escala)){ocultarInvalida();return;}
     const {mes,ano}=leitura;
     atualizarCargosImpressao();
+    if(pedidoCargoPrint&&!pedidoVigentePrint(pedidoCargoPrint)){ocultarInvalida();return;}
     const filtrado=!todosCargoPrint.checked;
     const marcados=marcadosCargoPrint();
     const cargos=new Set(marcados.map(c=>c.value));
@@ -10966,15 +10977,22 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   }
   window.addEventListener('beforeprint',prepararFolgasParaImpressao);
   function imprimirEscala(){
-    if(!window.ultimaEscala){ showToast('Gere a escala antes de imprimir.','warn'); return; }
+    if(!contextoValidoPrint(folgasDaTabelaMensal,window.ultimaEscala)){ showToast('Gere a escala antes de imprimir.','warn'); return; }
     atualizarCargosImpressao();
     if(!todosCargoPrint.checked&&!marcadosCargoPrint().length){showToast('Marque pelo menos um cargo para imprimir.','warn');return;}
     let h=document.getElementById('printHead');
     if(!h){ h=document.createElement('div'); h.id='printHead'; h.className='print-head'; $('resultadoCard')?.prepend(h); }
     const mesNome=$('mes').options[$('mes').selectedIndex].text;
     h.textContent=`${$('tituloXlsxEmpresa')?.value||'Escala de Setores'} — ${mesNome}/${$('ano').value}`;
+    const pedido={escala:window.ultimaEscala,leitura:folgasDaTabelaMensal,contexto:contextoCargoPrint,cargos:assinaturaCargoPrint,selecao:assinaturaSelecaoPrint()};
+    pedidoCargoPrint=pedido;
     gotoStep(5,false);
-    setTimeout(()=>window.print(),350);
+    setTimeout(()=>{
+      if(pedidoCargoPrint!==pedido)return;
+      atualizarCargosImpressao();
+      if(!pedidoVigentePrint(pedido)){pedidoCargoPrint=null;showToast('A escala ou os cargos mudaram. Escolha novamente para imprimir.','warn');return;}
+      window.print();
+    },350);
   }
   function dispatchAction(action){
     switch(action){

@@ -1,6 +1,6 @@
 # Histórico de mudanças
 
-**V449 (proposta):** seleção de vários cargos na impressão mensal, com caixas de marcação e totais somados somente dos cargos escolhidos. — *ChatGPT*
+**V449 (proposta):** seleção de vários cargos na impressão mensal, com caixas de marcação e totais somados somente dos cargos escolhidos; cancela impressão de escala inválida ou seleção alterada durante a preparação. — *ChatGPT*
 
 **V448 (proposta):** reauditoria do Setores: pendência de compensação sem origem, afastamento parcial e cobertura por cargo/horário; correções de segurança de sessão, CSV e relatórios; editor mais rápido, navegação por teclado, cache íntegro e impressão mensal por cargo. — *ChatGPT*
 

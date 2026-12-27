@@ -26,6 +26,7 @@ test('Setores: imprimir tabela limpa e totais de folgas em folha separada', asyn
       byId('domingosArea').innerHTML = '<div class="sun-card">CARTAO SINTETICO</div>';
       byId('tabelaCard').insertAdjacentHTML('beforeend',
         '<div id="avisoTeste" class="v217-lembra falta">AVISO AMARELO <button>Baixar uma cópia</button></div>');
+      byId('mes').value='0';byId('ano').value='2027';
       ultimaEscala = { mes: 0, ano: 2027, setor: byId('setorSelecionado').value };
       folgasDaTabelaMensal = { mes: 0, ano: 2027, porDia: Array.from({ length: 32 }, (_, d) => d % 6) };
       window.print = () => { window.printSolicitado = true; };
@@ -172,6 +173,32 @@ test('V449: imprime múltiplos cargos com totais filtrados e mantém a escala co
   assert.equal(await p.locator('#v448ImprimirCargo').isDisabled(),true,'não imprime com zero cargos');
   await select.locator('input[value=""]').check();
   assert.equal(await p.locator('#v448ImprimirCargo').isEnabled(),true);
+  // Alterar seleção depois de pedir impressão não pode imprimir mais pessoas.
+  const antes=await p.evaluate(()=>{
+    const c=window.contagemPrint;
+    const campo=document.querySelector('#v448CargoPrint');
+    campo.querySelector('input[value="operador-caixa"]').click();
+    document.querySelector('#v448ImprimirCargo').click();
+    campo.querySelector('input[value=""]').click();
+    return c;
+  });
+  await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(()=>window.contagemPrint),antes);
+  // Mudar modo invalida a escala, mas deixa as linhas residuais no DOM.
+  await select.locator('input[value="operador-caixa"]').check();
+  await p.evaluate(()=>{
+    const modo=document.getElementById('modoCobertura');
+    modo.dispatchEvent(new Event('change',{bubbles:true}));
+    window.dispatchEvent(new Event('beforeprint'));
+  });
+  assert.equal(await linhas.count(),8,'fixture conserva tabela residual');
+  assert.equal(await p.evaluate(()=>window.ultimaEscala),null);
+  await p.emulateMedia({media:'print'});
+  assert.equal(await linhas.filter({visible:true}).count(),0,'contexto inválido não imprime funcionários');
+  assert.equal(await p.locator('#v404FolgasPrint').isVisible(),false);
+  await p.emulateMedia({media:'screen'});
+  await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  assert.equal(await p.locator('#tabelaEscala tr.v448-print-oculto').count(),0);
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
