@@ -328,19 +328,21 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await p.evaluate(()=>{
    const pessoa=equipe.find(f=>String(f.matricula)==='1000');
    pessoa.cargo='Fiscal de Caixa';
+   equipe.find(f=>String(f.matricula)==='1001').cargo='Operador de Caixa';
    window.v437RenderMoavi(0,2027);
    window.print=()=>{window.dispatchEvent(new Event('beforeprint'));window.printMoaviCargo=true;};
   });
-  await p.locator('#v448CargoPrint option[value="fiscal-caixa"]').waitFor({state:'attached'});
+  await p.locator('#v448CargoPrint input[value="fiscal-caixa"]').waitFor({state:'attached'});
   const total=await p.locator('#tabelaEscala tbody tr').count();
-  await p.locator('#v448CargoPrint').selectOption('fiscal-caixa');
+  await p.locator('#v448CargoPrint input[value="fiscal-caixa"]').check();
+  await p.locator('#v448CargoPrint input[value="operador-caixa"]').check();
   await p.locator('#v448ImprimirCargo').evaluate(el=>el.click());
   await p.waitForFunction(()=>window.printMoaviCargo===true);
   await p.emulateMedia({media:'print'});
   const impressas=p.locator('#tabelaEscala tbody tr').filter({visible:true});
-  assert.equal(await impressas.count(),1);
-  assert.match(await impressas.first().innerText(),/PESSOA FICTICIA 0/i);
-  const folgas=await impressas.first().evaluate(r=>[...r.cells].slice(3).map(td=>td.classList.contains('f')?1:0));
+  assert.equal(await impressas.count(),2);
+  assert.deepEqual((await impressas.evaluateAll(rs=>rs.map(r=>r.cells[0].textContent))).sort(),['PESSOA FICTICIA 0','PESSOA FICTICIA 1']);
+  const folgas=await impressas.evaluateAll(rs=>Array.from({length:rs[0].cells.length-3},(_,d)=>rs.reduce((n,r)=>n+(r.cells[d+3].classList.contains('f')?1:0),0)));
   assert.deepEqual(await p.locator('#v404FolgasPrint td[data-dia] b').evaluateAll(els=>els.map(el=>+el.textContent)),folgas);
   await p.emulateMedia({media:'screen'});
   await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));

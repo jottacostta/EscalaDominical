@@ -1,5 +1,7 @@
 # Histórico de mudanças
 
+**V449 (proposta):** seleção de vários cargos na impressão mensal, com caixas de marcação e totais somados somente dos cargos escolhidos. — *ChatGPT*
+
 **V448 (proposta):** reauditoria do Setores: pendência de compensação sem origem, afastamento parcial e cobertura por cargo/horário; correções de segurança de sessão, CSV e relatórios; editor mais rápido, navegação por teclado, cache íntegro e impressão mensal por cargo. — *ChatGPT*
 
 **V444 (proposta):** redistribuição do DSR na escala importada da Moavi, com prioridade à cobertura e limite de poucos DSR em feriado aberto; preserva 5×2, compensações, balanço e horários. — *ChatGPT*
