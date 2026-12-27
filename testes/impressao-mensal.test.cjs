@@ -26,6 +26,7 @@ test('Setores: imprimir tabela limpa e totais de folgas em folha separada', asyn
       byId('domingosArea').innerHTML = '<div class="sun-card">CARTAO SINTETICO</div>';
       byId('tabelaCard').insertAdjacentHTML('beforeend',
         '<div id="avisoTeste" class="v217-lembra falta">AVISO AMARELO <button>Baixar uma cópia</button></div>');
+      byId('mes').value='0';byId('ano').value='2027';
       ultimaEscala = { mes: 0, ano: 2027, setor: byId('setorSelecionado').value };
       folgasDaTabelaMensal = { mes: 0, ano: 2027, porDia: Array.from({ length: 32 }, (_, d) => d % 6) };
       window.print = () => { window.printSolicitado = true; };
@@ -108,7 +109,7 @@ test('V433: AF aparece como ausência no mês/PDF e empréstimo só aparece no s
   }finally{await browser.close();}
 });
 
-test('V448: imprime por cargo com totais filtrados e mantém a escala completa na tela',async()=>{
+test('V449: imprime múltiplos cargos com totais filtrados e mantém a escala completa na tela',async()=>{
  const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
  try{
   const p=await b.newPage({viewport:{width:1100,height:900}});const erros=[];
@@ -130,7 +131,7 @@ test('V448: imprime por cargo com totais filtrados e mantém a escala completa n
     window.print=()=>{window.dispatchEvent(new Event('beforeprint'));window.contagemPrint=(window.contagemPrint||0)+1;};
   });
   const select=p.locator('#v448CargoPrint'),linhas=p.locator('#tabelaEscala tbody tr');
-  await select.locator('option[value="lideranca"]').waitFor({state:'attached'});
+  await select.locator('input[value="lideranca"]').waitFor({state:'attached',timeout:3000});
   assert.equal(await linhas.count(),8);
   const casos=[
     ['',Array.from({length:8},(_,i)=>'PESSOA '+i)],
@@ -139,10 +140,12 @@ test('V448: imprime por cargo com totais filtrados e mantém a escala completa n
     ['lideranca',['PESSOA 3','PESSOA 4']],
     ['cargo:repositor',['PESSOA 5']],
     ['cargo:lider de setor',['PESSOA 6']],
-    ['cargo:caixa geral',['PESSOA 7']]
+    ['cargo:caixa geral',['PESSOA 7']],
+    [['operador-caixa','fiscal-caixa'],['PESSOA 0','PESSOA 1','PESSOA 2']],
+    [['lideranca','cargo:repositor'],['PESSOA 3','PESSOA 4','PESSOA 5']]
   ];
   for(const [i,[chave,esperado]] of casos.entries()){
-    await select.selectOption(chave);
+    for (const c of (Array.isArray(chave)?chave:chave?[chave]:[])) await select.locator('input[value="'+c+'"]').check();
     await p.locator('#v448ImprimirCargo').click();
     await p.waitForFunction(n=>window.contagemPrint===n,i+1);
     assert.equal(await linhas.filter({visible:true}).count(),8,'tela mantém todas as pessoas');
@@ -153,9 +156,49 @@ test('V448: imprime por cargo com totais filtrados e mantém a escala completa n
     assert.equal(await p.locator('#v448PrintCargoTitulo').isVisible(),!!chave);
     await p.emulateMedia({media:'screen'});
     await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
-    assert.equal(await select.inputValue(),'','seleção de impressão não persiste');
+    assert.equal(await select.locator('input[value=""]').isChecked(),true,'Todos volta a ser a seleção padrão');
     assert.equal(await linhas.filter({visible:true}).count(),8);
   }
+  await p.setViewportSize({width:390,height:740});
+  const overflow=await select.evaluate(el=>el.scrollWidth>el.clientWidth+1);
+  assert.equal(overflow,false,'caixas de marcação cabem na tela do celular');
+  await select.getByText('Operador(a) de caixa',{exact:true}).click();
+  await select.getByText('Fiscal de caixa',{exact:true}).click();
+  assert.equal(await select.locator('input[value=""]').isChecked(),false);
+  assert.equal(await select.locator('input[value="operador-caixa"]').isChecked(),true);
+  assert.equal(await select.locator('input[value="fiscal-caixa"]').isChecked(),true);
+  await select.locator('input[value="operador-caixa"]').uncheck();
+  assert.equal(await select.locator('input[value="fiscal-caixa"]').isChecked(),true);
+  await select.locator('input[value="fiscal-caixa"]').uncheck();
+  assert.equal(await p.locator('#v448ImprimirCargo').isDisabled(),true,'não imprime com zero cargos');
+  await select.locator('input[value=""]').check();
+  assert.equal(await p.locator('#v448ImprimirCargo').isEnabled(),true);
+  // Alterar seleção depois de pedir impressão não pode imprimir mais pessoas.
+  const antes=await p.evaluate(()=>{
+    const c=window.contagemPrint;
+    const campo=document.querySelector('#v448CargoPrint');
+    campo.querySelector('input[value="operador-caixa"]').click();
+    document.querySelector('#v448ImprimirCargo').click();
+    campo.querySelector('input[value=""]').click();
+    return c;
+  });
+  await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(()=>window.contagemPrint),antes);
+  // Mudar modo invalida a escala, mas deixa as linhas residuais no DOM.
+  await select.locator('input[value="operador-caixa"]').check();
+  await p.evaluate(()=>{
+    const modo=document.getElementById('modoCobertura');
+    modo.dispatchEvent(new Event('change',{bubbles:true}));
+    window.dispatchEvent(new Event('beforeprint'));
+  });
+  assert.equal(await linhas.count(),8,'fixture conserva tabela residual');
+  assert.equal(await p.evaluate(()=>window.ultimaEscala),null);
+  await p.emulateMedia({media:'print'});
+  assert.equal(await linhas.filter({visible:true}).count(),0,'contexto inválido não imprime funcionários');
+  assert.equal(await p.locator('#v404FolgasPrint').isVisible(),false);
+  await p.emulateMedia({media:'screen'});
+  await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  assert.equal(await p.locator('#tabelaEscala tr.v448-print-oculto').count(),0);
   assert.deepEqual(erros,[]);
  }finally{await b.close();}
 });
