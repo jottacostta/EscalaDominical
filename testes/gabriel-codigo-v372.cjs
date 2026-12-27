@@ -32,7 +32,15 @@ function clienteFicticio(){
 }
 async function instalar(p){
   await p.route('https://*.supabase.co/**',route=>route.abort());
-  await p.route(rota,route=>route.fulfill({contentType:'application/javascript',body:'('+clienteFicticio.toString()+')()'}));
+  await p.route(rota,route=>route.abort());
+  await p.addInitScript(fonte=>{
+    const original=Node.prototype.appendChild;
+    Node.prototype.appendChild=function(no){
+      if(no.tagName==='SCRIPT'&&no.src.includes('/supabase-js@')){
+        (0,eval)(fonte);queueMicrotask(()=>no.onload?.());return no;
+      }return original.call(this,no);
+    };
+  },'('+clienteFicticio.toString()+')()');
 }
 async function testarGabrielCodigo(browser,app){
   const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();

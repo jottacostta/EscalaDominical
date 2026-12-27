@@ -9,14 +9,19 @@ const html=read('setores/index.html'), originalEnc=read('encarregados/index.html
 const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(x=>x[1]);
 const select=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
 const contexto=()=>{
-  const avisos=[], rpc=[], filtros=[], requisicoes=[], local=new Map();
+  const avisos=[], rpc=[], filtros=[], requisicoes=[], local=new Map(),authKey='escala-setores-codigo-auth';
+  let temSessao;
   const user={id:'usuario-ficticio',is_anonymous:true}, resposta={status:'valido',loja_id:'loja-ficticia'};
   const ctx={avisos,rpc,filtros,requisicoes,user,resposta,console,Promise,pergunta:0,confirmar:false,estadoFPRE:'base-existente',
-    navigator:{onLine:true},document:{readyState:'loading',getElementById:()=>null,addEventListener(){}},
-    setTimeout(){},localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},
+    navigator:{onLine:true},document:{readyState:'loading',getElementById:()=>null,addEventListener(){},
+      createElement:tag=>({tagName:tag.toUpperCase()}),head:{appendChild(no){queueMicrotask(()=>no.onload());return no;}}},
+    setTimeout(){},localStorage:{getItem:k=>local.get(k)??null,setItem:(k,v)=>local.set(k,v),removeItem:k=>local.delete(k)},
     escalaSyncAdapter:{app:'setores'},showToast(m){avisos.push(m)},addEventListener(){},
     supa:{
-      auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:ctx.temSessao?{user}:null}}),signInAnonymously:async()=>{ctx.temSessao=true;return {data:{session:{user}}};}},
+      auth:{getUser:async()=>({data:{user:ctx.temSessao&&ctx.storage?.getItem(authKey)?user:null}}),
+        getSession:async()=>({data:{session:ctx.temSessao&&ctx.storage?.getItem(authKey)?{user,access_token:'token-ficticio'}:null}}),
+        signInAnonymously:async()=>{ctx.temSessao=true;return {data:{session:{user}}};},
+        stopAutoRefresh:async()=>{}},
       rpc:(nome,p)=>{rpc.push([nome,p]);if(nome==='resgatar_codigo_setores')return Promise.resolve({data:{status:p.p_escopo==='05'||p.p_escopo==='5'?'valido':'codigo-invalido'}});if(nome==='estado_fpre815_setores')return Promise.resolve({data:{status:ctx.estadoFPRE}});if(nome==='validar_fpre815_setores'||nome==='iniciar_fpre815_setores')return Promise.resolve({data:resposta});return new Promise(resolve=>requisicoes.push(resolve));},
       from:table=>({select:columns=>({eq:(field,value)=>{
         filtros.push([table,field,value]);
@@ -24,11 +29,18 @@ const contexto=()=>{
       }})})
     }
   };
+  Object.defineProperty(ctx,'temSessao',{get:()=>temSessao,set:v=>{
+    temSessao=v;
+    if(v){if(ctx.storage)ctx.storage.setItem(authKey,'sessao-ficticia');else local.set(authKey,'sessao-ficticia');}
+    else{if(ctx.storage)ctx.storage.removeItem(authKey);else local.delete(authKey);}
+  }});
+  // Carrega o SDK fictício pelo mesmo caminho de produção, incluindo a guarda
+  // da sessão e o adaptador de armazenamento; não injetar ST.supa por fora.
+  ctx.supabase={createClient:(_url,_api,op)=>{ctx.storage=op.auth.storage;assert.equal(op.auth.storageKey,authKey);return ctx.supa;}};
   ctx.window=ctx;ctx.confirm=()=>{ctx.pergunta++;return ctx.confirmar;}; vm.createContext(ctx);
   const sync=scripts.find(s=>s.includes('var LSK_FILA')&&s.includes('function validarFPRE'));
   assert.ok(sync);
-  vm.runInContext(sync.replace('var ST = { supa:null,','var ST = { supa:window.supa,')
-    .replace('window.escalaSync = { gerarCodigoFilial,','window.escalaSync = { puxar, gerarCodigoFilial,'),ctx);
+  vm.runInContext(sync.replace('window.escalaSync = { gerarCodigoFilial,','window.escalaSync = { puxar, sair, gerarCodigoFilial,'),ctx);
   vm.runInContext(select('  function filialDoRelatorio(', '  function analisar(linhas){'),ctx);
   return ctx;
 };
@@ -51,6 +63,9 @@ test('código de filial vem de todos os marcadores estruturais',()=>{
 test('sem validação não abre histórico; após validação só consulta a loja devolvida pelo servidor',async()=>{
   const c=contexto(), api=c.escalaSync;
   await assert.rejects(api.puxar(),/Importe uma FPRE815/);
+  assert.equal((await api.validarFPRE('05',['000505','000506'])).status,'sem-autorizacao');
+  assert.equal(c.rpc.length,0);
+  c.temSessao=true;
   api.usarFilialFPRE(await api.validarFPRE('05',['000505','000506']));
   await api.puxar();
   assert.deepEqual(c.filtros,[['escala_historico','app','setores'],['escala_historico','loja_id','loja-ficticia']]);
@@ -67,6 +82,7 @@ test('uma importação antiga não substitui a nova e equipe divergente não ent
   const c=contexto(),api=c.escalaSync,an={codigoFilial:'05',pessoas:[{mat:'000505'}],foraDasAreas:[]};
   const id=c.iniciarLeituraFPRE();c.iniciarLeituraFPRE();
   assert.equal(await c.conferirFPRE(an,id),false);
+  c.temSessao=true;
   await api.usarFilialFPRE(await api.validarFPRE('05',['000505']));
   const item={ano:2026,mes:12,setor:'TESTE',payload:{system:'SETORES',config:{filialFPRE:'05'},equipe:{atual:[{matricula:'000101'}]}}};
   assert.equal(api.capturar(item),false);
@@ -109,6 +125,7 @@ test('uma ou nenhuma folga fixa: domingo conta e a antiga segunda fixa não mand
 test('histórico fica pendente até a resposta de gravação na filial validada',async()=>{
   const c=contexto(),api=c.escalaSync,guardados=[];
   c.v217MarcarGuardado=p=>guardados.push(p);
+  c.temSessao=true;
   api.usarFilialFPRE(await api.validarFPRE('05',['000505']));
   const item={ano:2026,mes:12,setor:'TESTE',payload:{system:'SETORES',config:{filialFPRE:'05'},equipe:{atual:[{matricula:'505'}]}}};
   assert.equal(api.capturar(item),true);
@@ -447,4 +464,29 @@ test('V411: encarregado e subencarregado do mesmo setor não recebem folga autom
   assert.ok(manual.auditoria.avisosLideranca.some(x=>x.includes('2027-01-10')));
   assert.equal(manual.pessoas[0].semanas.find(w=>w.fim==='2027-01-10').domingoFolga,true);
   assert.equal(manual.pessoas[2].semanas.find(w=>w.fim==='2027-01-10').domingoFolga,true);
+});
+
+test('sessão revogada não retorna token nem autoriza RPC atrasado; novo código funciona',async()=>{
+  const c=contexto(),api=c.escalaSync;
+  c.temSessao=true;api.registrarImportacaoFPRE('05',['000505']);
+  api.usarFilialFPRE(await api.validarFPRE('05',['000505']));
+  assert.equal(api.filialFPRE(),'05');
+  const storageAntigo=c.storage,auth=c.supa.auth,normal=auth.getSession,pendentes=[];
+  auth.getSession=()=>new Promise(r=>pendentes.push(r));
+  const token=api.tokenGabriel(),estado=api.estadoFPRE('05');
+  await new Promise(r=>setImmediate(r));
+  assert.equal(pendentes.length,2);
+  c.navigator.onLine=false;api.sair();
+  storageAntigo.setItem('escala-setores-codigo-auth','refresh-atrasado');
+  assert.equal(c.localStorage.getItem('escala-setores-codigo-auth'),null);
+  const chamadas=c.rpc.length;
+  for(const resolve of pendentes)resolve({data:{session:{user:c.user,access_token:'token-antigo'}}});
+  assert.equal(await token,null);
+  assert.equal((await estado).status,'indisponivel');
+  assert.equal(c.rpc.length,chamadas);
+  assert.equal(api.filialFPRE(),null);
+  assert.equal(api.filialLocalFPRE(),'05');
+  auth.getSession=normal;c.navigator.onLine=true;
+  assert.equal((await api.resgatarCodigo('5','0123456789abcdef0123456789abcdef')).status,'valido');
+  assert.equal(c.localStorage.getItem('escala-setores-codigo-auth'),'sessao-ficticia');
 });

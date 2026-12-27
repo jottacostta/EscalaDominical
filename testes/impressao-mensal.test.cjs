@@ -107,3 +107,55 @@ test('V433: AF aparece como ausência no mês/PDF e empréstimo só aparece no s
     assert.deepEqual(erros,[]);
   }finally{await browser.close();}
 });
+
+test('V448: imprime por cargo com totais filtrados e mantém a escala completa na tela',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const p=await b.newPage({viewport:{width:1100,height:900}});const erros=[];
+  p.on('pageerror',e=>erros.push(e.message));
+  await p.route('https://**',r=>r.abort());
+  await p.goto(pathToFileURL(path.join(__dirname,'../setores/index.html')).href);
+  await p.locator('#comeceFechar:visible').click({timeout:1600}).catch(()=>{});
+  await p.locator('[data-home-setor="Frente de Loja"]').evaluate(el=>el.click());
+  await p.locator('.is-abrir:visible').first().evaluate(el=>el.click());
+  await p.evaluate(()=>{
+    const cargos=['Operador de Caixa','Operadora de Caixa B','Fiscal de Caixa','Encarregado de Frente de Loja','Subencarregada de Frente de Loja','Repositor','Líder de setor','Caixa Geral'];
+    equipe=cargos.map((cargo,i)=>({nome:'Pessoa '+i,matricula:String(1234+i),cargo,setor:$('setorSelecionado').value,situacao:'A',turno:'ABERTURA',horario:'06:00-14:20',folgaPendente:true}));
+    $('mes').value='0';$('ano').value='2027';
+    ultimaEscala={mes:0,ano:2027,setor:$('setorSelecionado').value,doms:[]};
+    trabalhoDomingo={};trabalhoFeriado={};folgasCompensatorias={};descansosDomingo={};
+    window.estaDeFeriasNaData=()=>false;
+    renderTabela(0,2027,0);
+    window.v45GotoStep(5,false);
+    window.print=()=>{window.dispatchEvent(new Event('beforeprint'));window.contagemPrint=(window.contagemPrint||0)+1;};
+  });
+  const select=p.locator('#v448CargoPrint'),linhas=p.locator('#tabelaEscala tbody tr');
+  await select.locator('option[value="lideranca"]').waitFor({state:'attached'});
+  assert.equal(await linhas.count(),8);
+  const casos=[
+    ['',Array.from({length:8},(_,i)=>'PESSOA '+i)],
+    ['operador-caixa',['PESSOA 0','PESSOA 1']],
+    ['fiscal-caixa',['PESSOA 2']],
+    ['lideranca',['PESSOA 3','PESSOA 4']],
+    ['cargo:repositor',['PESSOA 5']],
+    ['cargo:lider de setor',['PESSOA 6']],
+    ['cargo:caixa geral',['PESSOA 7']]
+  ];
+  for(const [i,[chave,esperado]] of casos.entries()){
+    await select.selectOption(chave);
+    await p.locator('#v448ImprimirCargo').click();
+    await p.waitForFunction(n=>window.contagemPrint===n,i+1);
+    assert.equal(await linhas.filter({visible:true}).count(),8,'tela mantém todas as pessoas');
+    await p.emulateMedia({media:'print'});
+    assert.deepEqual((await linhas.filter({visible:true}).evaluateAll(rs=>rs.map(r=>r.cells[0].textContent))).sort(),esperado.sort());
+    assert.equal(await p.locator('#v404FolgasPrint [data-dia="3"] b').textContent(),String(esperado.length),'domingo é folga para todas as pessoas sintéticas');
+    assert.equal(await p.locator('#v448ImpressaoCargo').isVisible(),false);
+    assert.equal(await p.locator('#v448PrintCargoTitulo').isVisible(),!!chave);
+    await p.emulateMedia({media:'screen'});
+    await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+    assert.equal(await select.inputValue(),'','seleção de impressão não persiste');
+    assert.equal(await linhas.filter({visible:true}).count(),8);
+  }
+  assert.deepEqual(erros,[]);
+ }finally{await b.close();}
+});

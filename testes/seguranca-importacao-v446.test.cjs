@@ -89,3 +89,114 @@ test('Um histórico Moavi de estrutura incompleta não substitui a escala aberta
  assert.equal(result.depois,result.antes);
  assert.match(result.erro,/histórico da Moavi/);
 }));
+
+test('Relatório anual lê histórico válido, rejeita estrutura ruim e exporta CSV literal',()=>comPagina(async p=>{
+ const historico={schema:'guanabara-escala-project',system:'SETORES',config:{ano:'2027',mes:'0',setor:'Padaria'},equipe:{atual:[{nome:' =1+2',matricula:'@0001',cargo:'-Teste'}]},resultado:{trabalhoDomingo:{'2027-01-03':[0]},trabalhoFeriado:{}}};
+ await p.evaluate(()=>{window.avisosV448=[];window.showToast=m=>avisosV448.push(m);window.v217RelatorioAno();});
+ const arq=p.locator('#v217RelArq');
+ await arq.setInputFiles([{name:'valido.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(historico))},{name:'invalido.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...historico,config:{...historico.config,mes:1},equipe:{atual:[null]}}))}]);
+ await p.waitForFunction(()=>window.avisosV448.some(m=>m.includes('1 histórico(s) juntado(s)')&&m.includes('1 arquivo(s)')));
+ const dados=await p.evaluate(async()=>{
+   const captura=URL.createObjectURL; let csv='';
+   URL.createObjectURL=b=>{b.text().then(t=>csv=t);return captura.call(URL,b);};
+   document.getElementById('v217RelCsv').click();
+   await new Promise(r=>setTimeout(r,100));
+   URL.createObjectURL=captura;
+   return csv;
+ });
+ assert.match(dados,/'@0001;' =1\+2;'-Teste;/);
+ // O listener também encerra lote enorme antes de chamar text().
+ const limite=await p.evaluate(()=>{
+   const input=document.getElementById('v217RelArq');let leu=0;
+   Object.defineProperty(input,'files',{value:[{size:26*1024*1024,text(){leu++;return Promise.resolve('{}');}}]});
+   input.dispatchEvent(new Event('change',{bubbles:true}));
+   return {leu,aviso:window.avisosV448.at(-1)};
+ });
+ assert.equal(limite.leu,0);assert.match(limite.aviso,/limite de leitura/);
+}));
+
+test('Sair da nuvem offline elimina sessão local e impede refresh tardio sem apagar rascunho',()=>comPagina(async p=>{
+ const antes=await p.evaluate(async()=>{
+   const key='escala-setores-codigo-auth';localStorage.setItem(key,'token-ficticio');localStorage.setItem('rascunho-v448','preservar');
+   let parou=0;const append=document.head.appendChild;
+   const usuario={id:'ficticio',is_anonymous:true};
+   window.supabase={createClient:(url,api,op)=>{window.storageV448=op.auth.storage;return {auth:{getSession:async()=>({data:{session:{user:usuario,access_token:'token'}}}),getUser:async()=>({data:{user:usuario}}),stopAutoRefresh:()=>{parou++;}},rpc:async()=>({data:{status:'base-existente'}})};}};
+   document.head.appendChild=function(no){if(no.tagName==='SCRIPT'&&no.src.includes('/supabase-js@')){window.integridadeV448=[no.integrity,no.crossOrigin];queueMicrotask(()=>no.onload?.());return no;}return append.call(this,no);};
+   escalaSync.registrarImportacaoFPRE('05',['111']);await escalaSync.estadoFPRE('05');
+   escalaSync.usarFilialFPRE({status:'valido',loja:'loja-ficticia',filial:'05',usuario:'ficticio'});
+   escalaSync.ligarAutomaticoFPRE(escalaSync.importacaoFPRE());
+   escalaSync.abrir();Object.defineProperty(navigator,'onLine',{configurable:true,value:false});
+   document.getElementById('syncSair').click();
+   window.storageV448.setItem(key,'refresh-tardio');
+   Object.defineProperty(navigator,'onLine',{configurable:true,value:true});
+   window.dispatchEvent(new Event('online'));
+   return {integridade:window.integridadeV448,parou,token:localStorage.getItem(key),rascunho:localStorage.getItem('rascunho-v448'),local:escalaSync.filialLocalFPRE(),nuvem:escalaSync.filialFPRE(),auto:escalaSync.autoAutorizadoFPRE(escalaSync.importacaoFPRE()),gabriel:await escalaSync.tokenGabriel()};
+ });
+ assert.match(antes.integridade[0],/^sha384-[A-Za-z0-9+/]{64}$/);assert.equal(antes.integridade[1],'anonymous');
+ assert.deepEqual({...antes,integridade:undefined},{integridade:undefined,parou:1,token:null,rascunho:'preservar',local:'05',nuvem:null,auto:false,gabriel:null});
+}));
+
+test('Logout com quota cheia em duas abas bloqueia refresh e RPC tardios, admite novo login',async()=>{
+ const b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+ const ctx=await b.newContext(),a=await ctx.newPage(),p=await ctx.newPage(),atrasada=await ctx.newPage();
+ await ctx.route('https://**',r=>r.abort());
+ // Sem BroadcastChannel para provar a proteção da chave removida + evento
+ // storage mesmo quando a gravação da marca não pode ser feita.
+ await ctx.addInitScript(()=>{Object.defineProperty(window,'BroadcastChannel',{value:undefined,configurable:true});});
+ // Simula terceira aba suspensa: o evento de remoção ainda não chegou ao app.
+ await atrasada.addInitScript(()=>window.addEventListener('storage',e=>{if(e.key==='escala-setores-codigo-auth')e.stopImmediatePropagation();},true));
+ await Promise.all([a.goto(app),p.goto(app),atrasada.goto(app)]);
+ const key='escala-setores-codigo-auth';
+ await a.evaluate(k=>{localStorage.setItem(k,'token-antigo');localStorage.setItem('rascunho-v448','preservado');},key);
+ async function montar(pg){
+  await pg.evaluate(async k=>{
+   const append=document.head.appendChild,usuario={id:'ficticio',is_anonymous:true};
+   window.parouV448=0;window.rpcV448=[];window.pendAuthV448=[];window.atrasarV448=false;
+   window.supabase={createClient:(u,api,op)=>{
+    const storage=op.auth.storage;window.storageV448=storage;
+    const sessao=()=>storage.getItem(k)?{user:usuario,access_token:'token-retardado'}:null;
+    const atraso=(data)=>window.atrasarV448?new Promise(r=>window.pendAuthV448.push(()=>r({data}))):Promise.resolve({data});
+    return {auth:{getSession:()=>atraso({session:sessao()}),getUser:()=>atraso({user:sessao()?.user||null}),
+      signInAnonymously:async()=>{storage.setItem(k,'token-novo');return {data:{session:sessao()}};},
+      stopAutoRefresh:()=>{window.parouV448++;}},
+      rpc:async n=>{window.rpcV448.push(n);return {data:n==='gerar_codigo_setores'?{status:'valido',codigo:'1'.repeat(32)}:{status:'base-existente'}};}};
+   }};
+   document.head.appendChild=function(no){if(no.tagName==='SCRIPT'&&no.src.includes('/supabase-js@')){queueMicrotask(()=>no.onload?.());return no;}return append.call(this,no);};
+   escalaSync.registrarImportacaoFPRE('05',['111']);await escalaSync.estadoFPRE('05');
+   escalaSync.usarFilialFPRE({status:'valido',loja:'loja-ficticia',filial:'05',usuario:'ficticio'});
+   escalaSync.ligarAutomaticoFPRE(escalaSync.importacaoFPRE());escalaSync.abrir();
+   window.rpcV448=[];
+  },key);
+ }
+ await montar(a);await montar(p);await montar(atrasada);
+ await p.evaluate(()=>{
+   window.atrasarV448=true;
+   window.testesAtrasados=[escalaSync.tokenGabriel(),escalaSync.estadoFPRE('05'),escalaSync.iniciarFPRE('05',['111']),escalaSync.validarFPRE('05',['111']),
+    escalaSync.gerarCodigoFilial('05','123456'),escalaSync.resgatarCodigo('05','1'.repeat(32))];
+ });
+ await p.waitForFunction(()=>window.pendAuthV448.length===6);
+ await a.evaluate(k=>{
+   const gravar=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(chave,valor){if(chave===k+'.logout')throw new DOMException('QuotaExceeded','QuotaExceededError');return gravar.call(this,chave,valor);};
+   Object.defineProperty(navigator,'onLine',{configurable:true,value:false});document.getElementById('syncSair').click();
+ },key);
+ const semEvento=await atrasada.evaluate(k=>{window.storageV448.setItem(k,'refresh-sem-evento');return {token:localStorage.getItem(k),parou:window.parouV448};},key);
+ assert.deepEqual(semEvento,{token:null,parou:0});
+ await p.waitForFunction(()=>window.parouV448>0);
+ const resultado=await p.evaluate(async k=>{
+   const antigo=window.storageV448;
+   antigo.setItem(k,'refresh-atrasado');
+   window.atrasarV448=false;window.pendAuthV448.forEach(r=>r());
+   const atrasados=await Promise.all(window.testesAtrasados);
+   const antes={token:localStorage.getItem(k),rascunho:localStorage.getItem('rascunho-v448'),nuvem:escalaSync.filialFPRE(),chamadas:window.rpcV448.slice(),atrasados};
+   const novo=await escalaSync.gerarCodigoFilial('05','123456');
+   antigo.setItem(k,'refresh-apos-novo-login');
+   return {...antes,novo:novo.status,tokenNovo:localStorage.getItem(k)};
+ },key);
+ assert.equal(resultado.token,null);assert.equal(resultado.rascunho,'preservado');assert.equal(resultado.nuvem,null);
+ assert.deepEqual(resultado.chamadas,[]);assert.equal(resultado.atrasados[0],null);
+ assert.ok(resultado.atrasados.slice(1).every(x=>['indisponivel','sem-autorizacao'].includes(x.status)));
+ assert.equal(resultado.novo,'valido');assert.equal(resultado.tokenNovo,'token-novo');
+ }finally{await b.close();}
+});

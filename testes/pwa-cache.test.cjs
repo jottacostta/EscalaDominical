@@ -5,13 +5,34 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
+const {createHash}=require('node:crypto');
+const sha=b=>createHash('sha256').update(b).digest('hex');
 const {chromium}=require('playwright');
+
+test('Setores: manifesto SHA-256 corresponde aos assets publicados',()=>{
+ const base=path.join(__dirname,'../setores');
+ const sw=fs.readFileSync(path.join(base,'sw.js'),'utf8');
+ const hashes=JSON.parse(sw.match(/const HASHES=(\{.*\});/)[1]);
+ const assets=JSON.parse(sw.match(/const ASSETS=(\[.*\]);/)[1]);
+ assert.deepEqual(Object.keys(hashes),assets);
+ for(const asset of assets)assert.equal(hashes[asset],sha(fs.readFileSync(path.join(base,asset))),asset);
+ assert.ok(sw.includes('-'+sha(JSON.stringify(hashes)).slice(0,16)+"';"),'o cache identifica o manifesto exato');
+});
 
 test('PWA: caches isolados, pacote offline íntegro e nenhuma resposta privada persistida',async()=>{
  const apps=['setores','encarregados'];
  const scripts=Object.fromEntries(apps.map(app=>[app,fs.readFileSync(path.join(__dirname,'..',app,'sw.js'),'utf8')]));
+ // Gera manifesto da fixture; o teste acima separadamente verifica os hashes reais.
+ let geracao='';
+ const corpo=(app,p)=>p.endsWith('/index.html')||p===('/'+app+'/')?'<!doctype html><meta charset=utf-8><title>'+app+' sintético'+(app==='setores'?geracao:'')+'</title>':'estático '+p+(app==='setores'?geracao:'');
+ const atualizarManifesto=()=>{
+   const assets=JSON.parse(scripts.setores.match(/const ASSETS=(\[.*\]);/)[1]);
+   const hashes=Object.fromEntries(assets.map(a=>[a,sha(corpo('setores','/setores/'+a.slice(2)))]));
+   scripts.setores=scripts.setores.replace(/const HASHES=\{.*\};/,'const HASHES='+JSON.stringify(hashes)+';');
+ };
+ atualizarManifesto();
  const installed=Object.fromEntries(apps.map(app=>[app,scripts[app].match(/const CACHE='([^']+)'/)[1]]));
- const oldNames=[...apps.map(app=>installed[app].replace(/v(\d+)$/,(_,n)=>'v'+(Number(n)-1))),'outro-app-cache','rascunho-sintetico'];
+ const oldNames=[...apps.map(app=>installed[app].replace(/v(\d+)(?:-[a-f0-9]{16})?$/,(_,n)=>'v'+(Number(n)-1))),'outro-app-cache','rascunho-sintetico'];
  let falha=null;
  const servidor=http.createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost'),app=apps.find(a=>url.pathname.startsWith('/'+a+'/'));
@@ -24,7 +45,8 @@ test('PWA: caches isolados, pacote offline íntegro e nenhuma resposta privada p
   }
   if(falha?.caminho===url.pathname){
    res.statusCode=falha.status||200;res.setHeader('Cache-Control',falha.cache||'public');
-   res.end('resposta inválida sintética');return;
+   res.setHeader('Content-Type',falha.mime||'text/javascript');
+   res.end(falha.corpo||'resposta inválida sintética');return;
   }
   if(req.headers.authorization||url.pathname.endsWith('/api/historico')||url.pathname.endsWith('/auth/token')||url.searchParams.has('token')){
    res.setHeader('Cache-Control','private, no-store');
@@ -32,11 +54,11 @@ test('PWA: caches isolados, pacote offline íntegro e nenhuma resposta privada p
   }
   if(url.pathname===`/${app}/`||url.pathname.endsWith('/index.html')){
    res.setHeader('Content-Type','text/html');
-   res.end('<!doctype html><meta charset=utf-8><title>'+app+' sintético</title>');
+   res.end(corpo(app,url.pathname));
    return;
   }
-  res.setHeader('Content-Type',url.pathname.endsWith('.mjs')?'text/javascript':'application/octet-stream');
-  res.end('estático '+url.pathname);
+  res.setHeader('Content-Type',url.pathname.endsWith('.mjs')?'text/javascript':url.pathname.endsWith('.png')?'image/png':url.pathname.endsWith('.webmanifest')?'application/manifest+json':'application/octet-stream');
+  res.end(corpo(app,url.pathname));
  });
  await new Promise(r=>servidor.listen(0,'127.0.0.1',r));
  const origem='http://127.0.0.1:'+servidor.address().port;
@@ -50,7 +72,8 @@ test('PWA: caches isolados, pacote offline íntegro e nenhuma resposta privada p
    for(const k of names)await caches.open(k);
   },oldNames);
   const registrar=async p=>{
-   await p.evaluate(()=>navigator.serviceWorker.register('./sw.js'));
+   await p.evaluate(async()=>{await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;});
+   if(!await p.evaluate(()=>!!navigator.serviceWorker.controller))await p.reload();
    await p.waitForFunction(()=>!!navigator.serviceWorker.controller,null,{timeout:10000});
   };
   await registrar(a);
@@ -81,9 +104,15 @@ test('PWA: caches isolados, pacote offline íntegro e nenhuma resposta privada p
   falha={caminho:'/setores/moavi/historico.mjs',status:503};
   assert.equal(await a.evaluate(async()=>await (await fetch('./moavi/historico.mjs',{cache:'reload'})).text()),'estático /setores/moavi/historico.mjs');
   falha={caminho:'/setores/moavi/historico.mjs',cache:'private, no-store'};
-  assert.equal(await a.evaluate(async()=>await (await fetch('./moavi/historico.mjs',{cache:'reload'})).text()),'resposta inválida sintética');
+  assert.equal(await a.evaluate(async()=>await (await fetch('./moavi/historico.mjs',{cache:'reload'})).text()),'estático /setores/moavi/historico.mjs');
   assert.equal(await a.evaluate(async()=>await (await caches.match(location.origin+'/setores/moavi/historico.mjs')).text()),'estático /setores/moavi/historico.mjs');
+  falha={caminho:'/setores/moavi/historico.mjs',status:200};
+  assert.equal(await a.evaluate(async()=>await (await fetch('./moavi/historico.mjs',{cache:'reload'})).text()),'estático /setores/moavi/historico.mjs');
+  // Mesmo um cache manualmente corrompido não passa; rede 200 inválida não substitui.
+  await a.evaluate(async cacheNome=>{const cache=await caches.open(cacheNome);await cache.put(location.origin+'/setores/moavi/historico.mjs',new Response('corrompido'));},installed.setores);
+  assert.equal(await a.evaluate(()=>fetch('./moavi/historico.mjs').then(()=>false,()=>true)),true);
   falha=null;
+  assert.equal(await a.evaluate(async()=>await (await fetch('./moavi/historico.mjs')).text()),'estático /setores/moavi/historico.mjs');
   await ctx.setOffline(true);
   await a.goto(origem+'/setores/?v=446-teste');await b.goto(origem+'/encarregados/?v=237-teste');
   assert.equal(await a.title(),'setores sintético');assert.equal(await b.title(),'encarregados sintético');
@@ -117,8 +146,38 @@ test('PWA: caches isolados, pacote offline íntegro e nenhuma resposta privada p
   };
   await atualizar('escala-setores-v9998',{caminho:'/setores/moavi/historico.mjs',status:503});
   await atualizar('escala-setores-v9999',{caminho:'/setores/moavi/historico.mjs',cache:'private, no-store'});
+  await atualizar('escala-setores-v9997',{caminho:'/setores/moavi/historico.mjs',status:200});
+  await atualizar('escala-setores-v9995',{caminho:'/setores/moavi/historico.mjs',status:200,mime:'text/html',corpo:'estático /setores/moavi/historico.mjs'});
   await ctx.setOffline(true);
   await a.goto(origem+'/setores/?v=446-depois');assert.equal(await a.title(),'setores sintético');
   assert.equal(await a.evaluate(async()=>await (await fetch('./moavi/historico.mjs')).text()),'estático /setores/moavi/historico.mjs');
+  // Uma nova geração íntegra espera, sem misturar conteúdo em uma aba aberta.
+  await ctx.setOffline(false);
+  geracao=' nova';
+  scripts.setores=scripts.setores.replace(/const CACHE='[^']+'/, "const CACHE='escala-setores-v9996'");
+  atualizarManifesto();
+  await a.evaluate(async()=>{
+   const reg=await navigator.serviceWorker.getRegistration();
+   const aguardar=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Nova versão não ficou instalada')),10000);
+    reg.addEventListener('updatefound',()=>{
+     const sw=reg.installing;
+     const f=()=>{if(sw.state==='installed'){clearTimeout(timer);resolve();}else if(sw.state==='redundant'){clearTimeout(timer);reject(Error('Nova versão recusada'));}};
+     sw.addEventListener('statechange',f);f();
+    },{once:true});
+   });
+   await reg.update();await aguardar;
+  });
+  assert.equal(await a.evaluate(async()=>await (await fetch('./moavi/historico.mjs')).text()),'estático /setores/moavi/historico.mjs');
+  assert.equal(await a.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting),true);
+  await a.close();
+  const nova=await ctx.newPage();
+  await nova.goto(origem+'/setores/');
+  await nova.waitForFunction(async()=>{const r=await navigator.serviceWorker.getRegistration();return r?.active?.state==='activated'&&!r.waiting;});
+  await nova.reload();
+  assert.equal(await nova.title(),'setores sintético nova');
+  assert.equal(await nova.evaluate(async()=>await (await fetch('./moavi/historico.mjs')).text()),'estático /setores/moavi/historico.mjs nova');
+  assert.equal(await nova.evaluate(()=>localStorage.getItem('rascunhoAuditado')),'preservar');
+  assert.ok(!(await nova.evaluate(()=>caches.keys())).includes(installed.setores));
  }finally{await browser.close();await new Promise(r=>servidor.close(r));}
 });
