@@ -18,7 +18,14 @@ test('Salvar na nuvem pede código numa janela; cancelar não chama o Supabase',
       await p.locator('#comeceFechar:visible').click({timeout:3000}).catch(()=>{});
       await p.locator('[data-home-setor="Frente de Loja"]').click();
       await p.locator('.is-abrir:visible').first().click();
-      await p.locator('#arquivoTxt').setInputFiles(path.join(__dirname,'dados','setores_frente_de_loja_50.txt'));
+      // O fluxo de autorização exige uma escala válida; sábado fixo torna
+      // impossível a alternância dominical com apenas duas folgas e limite de cinco dias.
+      const fixture=require('node:fs').readFileSync(path.join(__dirname,'dados','setores_frente_de_loja_50.txt'),'utf8');
+      const factivel=fixture.split(/\r?\n/).map(l=>{
+        if(!/^\d+;/.test(l))return l;
+        const c=l.split(';');if(/^s[áa]bado$/i.test(c[7]))c[7]='';return c.join(';');
+      }).join('\n');
+      await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Frente_de_Loja.txt',mimeType:'text/plain',buffer:Buffer.from(factivel)});
       await p.waitForFunction(()=>window.equipe?.length===50);
     }
     await p.evaluate(()=>{
@@ -26,6 +33,7 @@ test('Salvar na nuvem pede código numa janela; cancelar não chama o Supabase',
       window.escalaSync.registrarImportacaoFPRE('05',['000505']);
       if(Number(document.title.match(/V(\d+)/)?.[1])>=374)gerarSetoresCore();
     });
+    assert.equal(await p.evaluate(()=>!!window.ultimaEscala&&window.motor5x2?.plano()?.auditoria?.ok===true),true,'fixture de autorização tem uma escala 5×2 aprovada');
     assert.equal(chamadas.length,0,'a importação não consulta a nuvem');
     await p.evaluate(()=>{void window.exportarProjetoSet();});
     const campo=p.getByLabel('Código da filial',{exact:true});

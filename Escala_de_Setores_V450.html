@@ -17,7 +17,7 @@
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
-V450 [ChatGPT] — 5×2 ESTRITO: máximo de cinco dias trabalhados consecutivos, inclusive na virada de semana e mês. Desativa 6+3 em novas escalas; mantém duas folgas semanais e escolhas protegidas.
+V450 [ChatGPT] — 5×2 ESTRITO: máximo de cinco dias trabalhados consecutivos, inclusive na virada de semana e mês. Desativa 6+3 em novas escalas; mantém duas folgas semanais e escolhas protegidas. Prioriza menos domingos escalados no mês, após cobertura e elegibilidade.
 V449 [ChatGPT] — IMPRESSÃO DE VÁRIOS CARGOS: marque todos, um ou vários cargos, incluindo Liderança; imprime somente os marcados e soma suas folgas, sem alterar a escala. Cancela impressão se a escala ou a seleção mudar durante a preparação.
 V448 [ChatGPT] — REAUDITORIA: corrige compensações sem origem, repouso em afastamento parcial e cobertura dos cargos e horários. Protege a sessão, importação e exportação; editor mais rápido e acessível; impressão mensal por cargo ou liderança.
 V447 [ChatGPT] — IMPORTAÇÃO MOAVI: reconhece A como afastamento por dia; permite abrir a escala com divergência de aptidão dominical sinalizada, sem retirar a restrição nem aprovar pendências.
@@ -8546,7 +8546,7 @@ function garantirAlvoGlobal(alvos,alvoBase){
   }
   return out;
 }
-function pontuacaoFuncaoTurno(i, idx, selecionados, metas){
+function pontuacaoFuncaoTurno(i, idx, selecionados, metas, apenasCobertura=false){
   const chave=chaveFuncaoDistribuicao(i), m=metas?.[chave];
   if(!m) return 0;
   const q=m.porDomingo?.[idx]||{};
@@ -8558,6 +8558,7 @@ function pontuacaoFuncaoTurno(i, idx, selecionados, metas){
   let score=0;
   score+=(Number(q.total||0)-atualTotal)*900;
   if(alvoTurno) score+=(alvoTurno-atualTurno)*1800;
+  if(apenasCobertura)return score;
   const ds=domingosDoMes(+$('ano').value,+$('mes').value);
     const feitos=ds.slice(0,idx).reduce((n,d)=>n+((trabalhoDomingo[d]||[]).includes(i)?1:0),0);
   score+=(2-feitos)*80;
@@ -8571,8 +8572,11 @@ function selecionarComDistribuicaoDeFuncoes(candidatos, idx, alvoDia, metas, bas
     // O resultado é idêntico: o sort é estável e o valor de cada candidato não depende da ordem.
     const lista=[...disponiveis].filter(filtro);
     if(!lista.length)return null;
-    const pontos=comCacheDeAvaliacao(()=>lista.map(i=>({i,s:pontuacaoFuncaoTurno(i,idx,escolhidos,metas)+pontuaBase(i)+(pontuaExtra?pontuaExtra(i,idx,escolhidos):0)})));
-    pontos.sort((a,b)=>b.s-a.s);
+    const pontos=comCacheDeAvaliacao(()=>lista.map(i=>{
+      const cobertura=pontuacaoFuncaoTurno(i,idx,escolhidos,metas,true)+(pontuaExtra?pontuaExtra(i,idx,escolhidos):0);
+      return {i,cobertura,s:pontuacaoFuncaoTurno(i,idx,escolhidos,metas)+pontuaBase(i)+(pontuaExtra?pontuaExtra(i,idx,escolhidos):0)};
+    }));
+    pontos.sort((a,b)=>pontuaBase.equidade?(b.cobertura-a.cobertura||pontuaBase.equidade(a.i)-pontuaBase.equidade(b.i)||b.s-a.s):b.s-a.s);
     const v=pontos[0].i;disponiveis.delete(v);escolhidos.push(v);return v;
   };
   // Primeiro cumpre a meta por função + turno, mas nunca ultrapassa o alvo
@@ -8768,12 +8772,14 @@ function selecionarPorFuncaoUsuario(candidatos,idx,metas,base,pontua,pontuaExtra
   const escolhidos=[...new Set(base||[])], faltas=[];
   const pref=preferidos instanceof Set?preferidos:new Set();
   const score=i=>pontuacaoFuncaoTurno(i,idx,escolhidos,metas)+pontua(i)+(pontuaExtra?pontuaExtra(i,idx,escolhidos):0)+(pref.has(i)?4000:0);
+  const cobertura=i=>pontuacaoFuncaoTurno(i,idx,escolhidos,metas,true)+(pontuaExtra?pontuaExtra(i,idx,escolhidos):0);
+  const ordem=(a,b)=>pontua.equidade?(cobertura(b)-cobertura(a)||pontua.equidade(a)-pontua.equidade(b)||score(b)-score(a)):score(b)-score(a);
   Object.entries(metas||{}).forEach(([chave,m])=>{
     const q=m.porDomingo?.[idx]||{total:0,abertura:0,fechamento:0};
     const doCargo=x=>chaveFuncaoDistribuicao(x)===chave;
     const noTurno=t=>x=>(chave==='lideranca'?turnoLider(x):turnoPeso(equipe[x]?.turno))===t;
     const conta=f=>escolhidos.filter(x=>doCargo(x)&&f(x)).length;
-    const pega=f=>{ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doCargo(i)&&f(i)).sort((a,b)=>score(b)-score(a)); if(!v.length) return false; escolhidos.push(v[0]); return true; };
+    const pega=f=>{ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doCargo(i)&&f(i)).sort(ordem); if(!v.length) return false; escolhidos.push(v[0]); return true; };
     while(conta(noTurno('ABERTURA'))<q.abertura && conta(()=>true)<q.total && pega(noTurno('ABERTURA')));
     while(conta(noTurno('FECHAMENTO'))<q.fechamento && conta(()=>true)<q.total && pega(noTurno('FECHAMENTO')));
     const turnos=[];
@@ -8801,12 +8807,12 @@ function selecionarPorFuncaoUsuario(candidatos,idx,metas,base,pontua,pontuaExtra
       const creditados=new Set();
       for(const turno of f.turnos){
         const extras=escolhidos.filter(doSub).slice(qSub).filter(i=>!creditados.has(i)&&turnoLider(i)===turno);
-        const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)&&turnoLider(i)===turno).sort((a,b)=>score(b)-score(a));
+        const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)&&turnoLider(i)===turno).sort(ordem);
         const i=extras[0]??v[0]; if(i===undefined) continue;
         if(!escolhidos.includes(i)) escolhidos.push(i);
         creditados.add(i); usados++; precisa--;
       }
-    }else while(precisa>0){ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)).sort((a,b)=>score(b)-score(a)); if(!v.length) break; escolhidos.push(v[0]); usados++; precisa--; }
+    }else while(precisa>0){ const v=candidatos.filter(i=>!escolhidos.includes(i)&&doSub(i)).sort(ordem); if(!v.length) break; escolhidos.push(v[0]); usados++; precisa--; }
     if(usados){ cobertas.push({falta:f.chave,cargoFalta:f.cargo,sub,cargoSub:metas[sub].cargo,n:usados}); f.tem+=usados; f.coberto=usados; }
   });
   return {escolhidos,faltas:faltas.filter(f=>f.tem<f.q).map(f=>`${f.cargo} ${f.tem-(f.coberto||0)}/${f.q}`),cobertas};
@@ -9196,7 +9202,16 @@ function gerarSetoresCore(){
   // quem tem a vez de folga no 2º domingo conta como se tivesse trabalhado o último domingo do mês passado (trabalha o 1º e folga o 2º).
   // V315: quantos domingos seguidos a pessoa está sem trabalhar antes do domingo idx (conta os 2 últimos do mês passado).
   const setorTemMesPassado=rodizio2x1&&ativosOperacionais.some(i=>{ const h=historicoManual(i); return h.penultimo||h.ultimo; });   // V315
-  const domingosTrabalhadosNoMes=(i,idx)=>doms.slice(0,idx).filter(d=>(trabalhoDomingo[d]||[]).includes(i)).length;
+  const domingosTrabalhadosNoMes=(i,idx)=>doms.reduce((n,d,pos)=>{
+    if(pos===idx)return n;
+    if(pos<idx)return n+Number((trabalhoDomingo[d]||[]).map(Number).includes(i));
+    if(!alternado)return n; // os ciclos legados 2×1/2×2 preservam a sequência de duplas
+    // A escolha já confirmada no próprio mês também ocupa uma oportunidade.
+    // Não contar projeção de mês seguinte nem tratar seleção como ponto.
+    const confirmado=d===bal?vaiTrabalharNoBalanco(i):
+      (fixosPorIdx[pos]||[]).includes(i)||(modoGeracaoAtual==='mista'&&(selecaoManualDomingo[String(d)]||[]).map(Number).includes(i));
+    return n+Number(confirmado&&!feriasNoDomingo(d,i));
+  },0);
   function domingosDeFolga(i,idx){
     let n=0;
     for(let k=idx-1;k>=0;k--){ if((trabalhoDomingo[doms[k]]||[]).includes(i)) return n; n++; }
@@ -9343,7 +9358,7 @@ function gerarSetoresCore(){
     aptosParaPares=candidatos;
     if(modo!=='funcao' && candidatos.length<alvoDia)return candidatos;
     const feitos={};
-    ativosOperacionais.forEach(i=>{ feitos[i]=doms.slice(0,idx).reduce((q,d)=>q+((trabalhoDomingo[d]||[]).includes(i)?1:0),0); });
+    ativosOperacionais.forEach(i=>{ feitos[i]=domingosTrabalhadosNoMes(i,idx); });
     const minFeitos=Math.min(...ativosOperacionais.map(i=>feitos[i]));
     const maxFeitos=Math.max(...ativosOperacionais.map(i=>feitos[i]));
     const pontua=i=>{
@@ -9379,6 +9394,7 @@ function gerarSetoresCore(){
       return score;
     };
 
+    if(alternado)pontua.equidade=i=>feitos[i];
     const pontuaTransicao=(i,idx,selecionados)=>{
       const g=alternado?grupoHora433.get(i):null;
       const balancearHora=g&&g.ids.length>=2?5000*(Math.ceil(g.ids.length/2)-selecionados.filter(j=>g.ids.includes(j)).length):0;
@@ -15510,10 +15526,15 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     finally{selecaoManualDomingo[chave]=atual;}
   }
   function scoreFuncionario(i,doms){
-    const h=historicoManual(i)||{};
-    let n=(h.penultimo?1:0)+(h.ultimo?1:0);
-    doms.forEach(d=>{if((selecaoManualDomingo[String(d)]||[]).map(Number).includes(i))n++;});
-    return n;
+    const h=historicoManual(i)||{},ano=+$('ano').value,mes=+$('mes').value;
+    const bal=balancoDoMes(ano,mes);
+    // temPlanoDsr é verdadeiro apenas para o plano auditado atual (não a revisão).
+    const gerado=modoAtual()==='mista'&&ultimaEscala?.ano===ano&&ultimaEscala?.mes===mes&&window.motor5x2?.temPlanoDsr?.();
+    const nMes=doms.filter(d=>!feriasNoDomingo(d,i)&&(d===bal?vaiTrabalharNoBalanco(i):
+      (selecaoManualDomingo[String(d)]||[]).map(Number).includes(i)||
+      fixosFuncaoDoDomingo(ano,mes,d).includes(i)||
+      gerado&&(trabalhoDomingo[d]||[]).map(Number).includes(i))).length;
+    return {nMes,nHistorico:Number(!!h.penultimo)+Number(!!h.ultimo)};
   }
   function avaliadorCoberturaSugestao(d){
     const aptos=equipe.map((f,i)=>i).filter(i=>String(equipe[i].situacao||'A').toUpperCase()==='A'&&!foraDom(equipe[i])&&!feriasNoDomingo(d,i));
@@ -15542,9 +15563,9 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const alt=window.v341Regime?.modo()==='1x1', idx=doms.indexOf(Number(d));
     const anterior=i=>idx===0?historicoManual(i).ultimo:idx>0?(selecaoManualDomingo[String(doms[idx-1])]||[]).map(Number).includes(i):false;
     // V234: ordena primeiro (conta barata) e só confere as regras até encher a lista; a auditoria “antes” é uma só por domingo
-    const ordem=equipe.map((f,i)=>({f,i,score:scoreFuncionario(i,doms)}))
+    const ordem=equipe.map((f,i)=>({f,i,...scoreFuncionario(i,doms)}))
       .filter(({f})=>f&&String(f.situacao||'A').trim().toUpperCase()==='A'&&!foraDom(f))
-      .sort((a,b)=>(alt?Number(anterior(a.i))-Number(anterior(b.i)):0)||a.score-b.score||(a.f.folgaPendente?1:0)-(b.f.folgaPendente?1:0)||String(a.f.nome||'').localeCompare(String(b.f.nome||''),'pt-BR'));
+      .sort((a,b)=>(alt?Number(anterior(a.i))-Number(anterior(b.i)):0)||a.nMes-b.nMes||a.nHistorico-b.nHistorico||(a.f.folgaPendente?1:0)-(b.f.folgaPendente?1:0)||String(a.f.nome||'').localeCompare(String(b.f.nome||''),'pt-BR'));
     let antes=null; try{ if(['manual','mista'].includes(modo)) antes=auditarSelecaoAntesDaGeracao(modo)||[]; }catch(e){}
     const out=[]; const lim=Number.isFinite(maximo)?maximo:Infinity;
     // V235: se o domingo tem composição por função a completar (ex.: Açougue — açougueiros e balconistas por turno),
@@ -15585,7 +15606,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(!['manual','mista'].includes(modo)||d===Number(bal))return;
     if(card.querySelector('.v233-sugestoes'))return;
     const area=document.createElement('section');area.className='v233-sugestoes';area.dataset.v233Dia=String(d);
-    area.innerHTML='<h4>💡 Sugestão de funcionários</h4><p>O sistema prioriza quem tem menos domingos no histórico e no mês. Você decide quais incluir; as regras serão conferidas novamente no aceite.</p><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-gerar="'+d+'">Gerar sugestões</button></div>';
+    area.innerHTML='<h4>💡 Sugestão de funcionários</h4><p>O sistema prioriza quem tem menos domingos escalados neste mês; o histórico desempata. Você decide quais incluir; as regras serão conferidas novamente no aceite.</p><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-gerar="'+d+'">Gerar sugestões</button></div>';
     const actions=card.querySelector('.dom-actions');
     if(actions)actions.before(area);else card.appendChild(area);
   }
@@ -15597,7 +15618,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     if(vagas<1){area.innerHTML='<h4>💡 Sugestão de funcionários</h4><div class="v233-vazio">Não há vagas restantes neste domingo.</div><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-rejeitar="'+d+'">Dispensar sugestões</button></div>';return;}
     if(!candidatos.length){area.innerHTML='<h4>💡 Sugestão de funcionários</h4><div class="v233-vazio">Não encontrei funcionários elegíveis para as vagas restantes. Confira a equipe e o histórico.</div><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-rejeitar="'+d+'">Fechar</button></div>';return;}
     const lista=candidatos.slice(0,limite);
-    area.innerHTML='<h4>💡 Sugestões para '+String(d).padStart(2,'0')+'/'+String(+$('mes').value+1).padStart(2,'0')+'</h4><p>Vagas restantes: '+vagas+'. '+(modoAtual()==='mista'?'A sugestão intercala abertura e fechamento quando há pessoas aptas nos dois turnos e prioriza a cobertura por cargo.':'Priorizamos cobertura de abertura e fechamento e depois quem trabalhou menos domingos.')+' Confira a lista antes de aceitar.</p>'+(window.v253Resumo?.(d)||'')+'<div class="v233-lista">'+lista.map((x,k)=>'<label class="v233-candidato"><input type="checkbox" data-v233-candidato="'+x.i+'" data-v233-dia="'+d+'" '+(k<vagas?'checked':'')+'><span><b>'+esc(x.f.nome)+'</b><small>'+esc(x.f.cargo||'Cargo não informado')+' · '+esc(x.f.turno||'Turno não informado')+' · '+x.score+' domingo(s) no histórico considerado'+(x.f.folgaPendente?' · folga fixa a definir':'')+'</small></span></label>').join('')+'</div><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-aceitar="'+d+'">Aceitar selecionados</button><button type="button" class="mini-btn" data-v233-rejeitar="'+d+'">Rejeitar sugestões</button></div>';
+    area.innerHTML='<h4>💡 Sugestões para '+String(d).padStart(2,'0')+'/'+String(+$('mes').value+1).padStart(2,'0')+'</h4><p>Vagas restantes: '+vagas+'. '+(modoAtual()==='mista'?'A sugestão intercala abertura e fechamento quando há pessoas aptas nos dois turnos e prioriza a cobertura por cargo.':'Priorizamos cobertura de abertura e fechamento e depois quem tem menos domingos escalados neste mês.')+' Confira a lista antes de aceitar.</p>'+(window.v253Resumo?.(d)||'')+'<div class="v233-lista">'+lista.map((x,k)=>'<label class="v233-candidato"><input type="checkbox" data-v233-candidato="'+x.i+'" data-v233-dia="'+d+'" '+(k<vagas?'checked':'')+'><span><b>'+esc(x.f.nome)+'</b><small>'+esc(x.f.cargo||'Cargo não informado')+' · '+esc(x.f.turno||'Turno não informado')+' · '+x.nMes+' domingo(s) escalado(s) neste mês'+(x.f.folgaPendente?' · folga fixa a definir':'')+'</small></span></label>').join('')+'</div><div class="v233-acoes"><button type="button" class="mini-btn" data-v233-aceitar="'+d+'">Aceitar selecionados</button><button type="button" class="mini-btn" data-v233-rejeitar="'+d+'">Rejeitar sugestões</button></div>';
   }
   function persistir(){try{window.v45Persist?.();}catch(e){}try{window.v227Auditar?.();}catch(e){}}
   document.addEventListener('click',e=>{
@@ -19271,7 +19292,7 @@ function domingosQuantidadeForaDoSugerido(){
         if(i===undefined)return;
         (p.semanas||[]).forEach(w=>{
           const ini=dataDe(w?.inicio),fim=dataDe(w?.fim),folgas=Array.isArray(w?.folgas)?w.folgas:[];
-          folgas.forEach(s=>{if(dataDe(s))idx.add(chave+'|'+s);});
+          folgas.forEach(s=>{if(dataDe(s)){idx.add(chave+'|'+s);idx.add('folga|'+per+'|'+chave+'|'+s);}});
           if(ini?.getDay()===1&&fim?.getDay()===0&&w.fim===dataKey(domingoDaSemana(ini))&&
              folgas.some(s=>s>=w.inicio&&s<=w.fim&&dataDe(s)))
             idx.add('semana|'+per+'|'+chave+'|'+w.inicio);
@@ -19332,9 +19353,34 @@ function domingosQuantidadeForaDoSugerido(){
   const originalEh=window.ehDescansoAssociado;
   const originalFixa=window.folgaFixaAtivaNaData;
   const originalComp=window.temFolgaCompensatoria;
+  // Uma semana consolidada do mês anterior é fonte de verdade para
+  // os dias que já pertencem a ele, não uma sugestão legada recalculável.
+  function passadoComPlano(i,dt){
+    const k=dataKey(dt),chave=funcionarioChave(equipeAtual()[i],i);
+    return SETORES&&dt.getDay()!==0&&k<periodoChave()+'-01'&&indicePlanosGuardados().has('semana|'+k.slice(0,7)+'|'+chave+'|'+dataKey(segundaDaSemana(dt)));
+  }
+  // Uma sugestão legada anterior à competência, sem semana consolidada,
+  // é uma alternativa de planejamento, não uma folga já cumprida.
+  function projecaoAnteriorLivre(i,dt){
+    return SETORES&&dt.getDay()!==0&&dataKey(dt)<periodoChave()+'-01'&&!passadoComPlano(i,dt)&&legadoDescanso(i,dt)&&
+      !folgaDuplaNaData(equipeAtual()[i],dt)&&!ehCompensatoria(i,dt)&&!window.estaDeFeriasNaData?.(i,dt);
+  }
+  function fixaDaSemana5x2(f,i,dt){
+    if(!SETORES||dataKey(dt)>=periodoChave()+'-01')return fixa5x2(f,dt);
+    return !passadoComPlano(i,dt)&&dt.getDay()!==0&&folgaDuplaNaData(f,dt);
+  }
   function descansoExistente(i,dt){
     const f=equipeAtual()[i],chave=funcionarioChave(f,i)+'|'+dataKey(dt);
     if(dt.getDay()!==0&&feriadoTrabalhado(i,dt))return false; // V409: o trabalho no feriado prevalece na contagem real.
+    if(passadoComPlano(i,dt)){
+      const k=dataKey(dt),idx=indicePlanosGuardados();
+      // Não inventa DSR por projeção, folga fixa alterada nem preferência antiga.
+      // Compensação/férias explicitamente registradas continuam fora da jornada.
+      if(idx.has('folga|'+k.slice(0,7)+'|'+chave))return true;
+      try{if(window.estaDeFeriasNaData?.(i,dt)||ehCompensatoria(i,dt))return true;}catch(e){}
+      return false;
+    }
+    if(projecaoAnteriorLivre(i,dt))return false;
     if(dt.getDay()!==0&&folgaDuplaNaData(f,dt))return true;
     const passado=SETORES&&dataKey(dt)<periodoChave()+'-01';
     if((!SETORES||passado)&&indicePlanosGuardados().has(chave))return true;
@@ -19359,7 +19405,8 @@ function domingosQuantidadeForaDoSugerido(){
   }
   function semanaSalva(chave,inicio){
     const planos=planosGuardados();
-    for(const [per,plano] of Object.entries(planos)){
+    const ordenados=Object.entries(planos).sort(([a],[b])=>Number(b===inicio.slice(0,7))-Number(a===inicio.slice(0,7)));
+    for(const [per,plano] of ordenados){
       if(per===periodoChave())continue; // V303: semana do próprio mês é montada de novo
       const p=Object.values(plano?.pessoas||{}).find(x=>String(x?.chave||'')===chave);
       const w=(p?.semanas||[]).find(x=>x?.inicio===inicio&&x?.regime==='5x2');
@@ -19412,7 +19459,7 @@ function domingosQuantidadeForaDoSugerido(){
     if(!SETORES||dt.getDay()===0)return false;
     const m=dataHojeMes();if(!m)return false;
     const k=dataKey(dt),inicio=dataKey(segundaDaSemana(dt));
-    if(inicio>=dataKey(segundaDaSemana(new Date(m.ano,m.mes,1,12))))return false;
+    if(k>=periodoChave()+'-01')return false;
     return !indicePlanosGuardados().has('semana|'+k.slice(0,7)+'|'+funcionarioChave(equipeAtual()[i],i)+'|'+inicio);
   }
   const dsrVedadoPosBalanco=(i,dt)=>{
@@ -19432,7 +19479,7 @@ function domingosQuantidadeForaDoSugerido(){
   }
   function candidatoBase(i,dt,selecionadas){
     const k=dataKey(dt);
-    if(!dataGerenciada(dt)||dt.getDay()===0||dsrVedadoPosBalanco(i,dt)||descansoExistente(i,dt)||selecionadas.has(k))return false;
+    if(!dataGerenciada(dt)||dt.getDay()===0||passadoComPlano(i,dt)||dsrVedadoPosBalanco(i,dt)||(descansoExistente(i,dt)&&!projecaoAnteriorLivre(i,dt))||selecionadas.has(k))return false;
     const f=equipeAtual()[i],m=dataHojeMes(),fer=feriadosAtuais(),tf=trabalhoFeriadoAtual();
     if(feriadoTrabalhado(i,dt))return false;
     return true;
@@ -19639,7 +19686,14 @@ function domingosQuantidadeForaDoSugerido(){
     // V409: nunca acrescentar descanso semanal acima do alvo para resolver jornada.
     // A auditoria reprova o sexto dia, inclusive na virada.
     const depois=sem.map(d=>{const n=new Date(d);n.setDate(n.getDate()+7);return n;});
-    const antecipar=fixaUnica&&!domingoDeFolga(i,sem)&&domingoDeFolga(i,depois);
+    const domSeguinte=depois[6],m=dataHojeMes();
+    // Se o primeiro domingo futuro já está previsto para trabalhar, a
+    // alternância 1×1 recomenda preparar a folga do domingo seguinte.
+    // Só é uma precaução de distribuição; não grava esse domingo como fato.
+    const futuroNaoConfirmado=window.v341Regime?.modo()==='1x1'&&m&&
+      (domSeguinte.getMonth()!==m.mes||domSeguinte.getFullYear()!==m.ano)&&
+      domingoPrevisto(i,sem[6])===true&&domingoPrevisto(i,domSeguinte)===null;
+    const antecipar=fixaUnica&&!domingoDeFolga(i,sem)&&(domingoDeFolga(i,depois)||futuroNaoConfirmado);
     const excessoProxima=seq=>{
       if(!antecipar)return 0;
       let corrida=seq.final;
@@ -19849,28 +19903,51 @@ function domingosQuantidadeForaDoSugerido(){
   function repararJornada(plano,travadas={}){
     if(!SETORES||!plano?.auditoria?.infracoesJornada?.length)return plano;
     let atual=plano, tentativas=0;
-    const descartadas=new Set(), chaveInfracao=x=>x.i+'|'+x.dia;
-    for(let rodada=0;rodada<Math.max(24,plano.auditoria.infracoesJornada.length+24)&&tentativas<100;rodada++){
-      // Uma escolha protegida sem solução não deve impedir a correção das outras pessoas.
-      // A infração pode atingir a semana seguinte; somente dias editáveis deste mês se movem.
-      const erros=new Set(atual.auditoria.erros),v=atual.auditoria.infracoesJornada.find(x=>!travadas[x.i]&&!descartadas.has(chaveInfracao(x)));
-      if(!v)break;
-      const p=atual.pessoas[v.i];let melhor=null;
+    const LIMITE=160,descartadas=new Set(),chaveInfracao=x=>x.i+'|'+x.dia;
+    function* alternativas(base,v){
+      const p=base.pessoas[v.i];
       for(const w of p?.semanas||[]){
-        if(w.fim<v.inicio||w.inicio>v.dia||atual.ajustesDsr?.semanas?.some(x=>x.chave===p.chave&&x.inicio===w.inicio))continue;
+        if(w.fim<v.inicio||w.inicio>v.dia||base.ajustesDsr?.semanas?.some(x=>x.chave===p.chave&&x.inicio===w.inicio))continue;
         const ini=dataDe(w.inicio);if(!ini)continue;
         for(const de of w.folgas){
           if(de>=v.inicio&&de<=v.dia)continue;
           for(let d=new Date(ini),n=0;n<6;n++,d.setDate(d.getDate()+1)){
             const para=dataKey(d);
-            if(para<v.inicio||para>v.dia||feriadoDeFolga(v.i,d)||!dsrMovivel(v.i,de,atual)||!destinoDsrDisponivel(atual,v.i,para))continue;
-            if(++tentativas>100)break;
-            const c=candidatoAjusteDsr(atual,v.i,de,para,true);
-            if(!c||c.auditoria.erros.length>=erros.size||c.auditoria.erros.some(e=>!erros.has(e)))continue;
-            const carga=c.equilibrioTurnos[para].folgas;
-            const chave=[c.auditoria.erros.length, p.semanas.reduce((n,w,j)=>n+Number(c.pessoas[v.i].semanas[j].consecutivas),0),carga.ABERTURA+carga.FECHAMENTO+carga.OUTROS];
-            if(!melhor||chave.some((n,j)=>n<melhor.chave[j]&&chave.slice(0,j).every((m,k)=>m===melhor.chave[k])))melhor={c,chave};
+            if(para<v.inicio||para>v.dia||feriadoDeFolga(v.i,d)||!dsrMovivel(v.i,de,base)||!destinoDsrDisponivel(base,v.i,para))continue;
+            if(++tentativas>LIMITE)return;
+            const c=candidatoAjusteDsr(base,v.i,de,para,true);
+            if(c)yield {c,para,semana:w.inicio};
           }
+        }
+      }
+    }
+    for(let rodada=0;rodada<Math.max(24,plano.auditoria.infracoesJornada.length+24)&&tentativas<LIMITE;rodada++){
+      // Uma escolha protegida sem solução não deve impedir o reparo das demais.
+      // A infração pode atingir a semana seguinte; só dias editáveis se movem.
+      const erros=new Set(atual.auditoria.erros),v=atual.auditoria.infracoesJornada.find(x=>!travadas[x.i]&&!descartadas.has(chaveInfracao(x)));
+      if(!v)break;
+      const anteriores=new Set(atual.auditoria.infracoesJornada.map(chaveInfracao));
+      let melhor=null,pares=[];
+      const considerar=({c,para})=>{
+        if(c.auditoria.erros.length>=erros.size||c.auditoria.erros.some(e=>!erros.has(e)))return false;
+        const carga=c.equilibrioTurnos[para].folgas;
+        const chave=[c.auditoria.erros.length,c.pessoas[v.i].semanas.reduce((n,w)=>n+Number(w.consecutivas),0),carga.ABERTURA+carga.FECHAMENTO+carga.OUTROS];
+        if(!melhor||chave.some((n,j)=>n<melhor.chave[j]&&chave.slice(0,j).every((m,k)=>m===melhor.chave[k])))melhor={c,chave};
+        return true;
+      };
+      for(const alt of alternativas(atual,v)){
+        if(considerar(alt))continue;
+        // Se a troca elimina a infração e desloca o conflito para a
+        // semana vizinha, teste ambas as trocas em cópia. Isso ocorre
+        // quando dois domingos trabalhados do 2×1 precisam de DSR tardio.
+        const novas=alt.c.auditoria.infracoesJornada.filter(x=>!anteriores.has(chaveInfracao(x)));
+        if(novas.length&&novas.every(x=>x.i===v.i)&&!alt.c.auditoria.infracoesJornada.some(x=>chaveInfracao(x)===chaveInfracao(v)))
+          pares.push({alt,novas});
+      }
+      if(!melhor)for(const {alt,novas} of pares){
+        for(const segunda of alternativas(alt.c,novas[0])){
+          if(segunda.semana===alt.semana)continue;
+          considerar(segunda);
         }
       }
       if(!melhor){descartadas.add(chaveInfracao(v));continue;}
@@ -20024,13 +20101,13 @@ function domingosQuantidadeForaDoSugerido(){
         const salvas=opcoes.travadas?.[i]?.semanas?.find(w=>w.inicio===inicio)?.folgas??(SETORES?antigas.filter(k=>k<periodoChave()+'-01'):antigas);
         let selecionadas=new Set(salvas.filter(s=>dataDe(s)&&dataGerenciada(dataDe(s))&&dataDe(s).getDay()!==0&&!feriadoTrabalhado(i,dataDe(s))&&sem.some(d=>dataKey(d)===s)));
         const alvo=cctMensal?(selecionadas.size?selecionadas.size:1):alvoSemana(i,sem,false); // V303: domingo de folga já é 1 dos 2 descansos
-        const fixaDaSemana=dt=>semanaCompleta(sem)?fixa5x2(f,dt):dt.getDay()!==0&&folgaDuplaNaData(f,dt);
+        const fixaDaSemana=dt=>fixaDaSemana5x2(f,i,dt);
         const faltouFixa=sem.some(dt=>fixaDaSemana(dt)&&!feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!selecionadas.has(dataKey(dt)));
         const herdada=inicioParcial&&!faltouFixa&&salvas.length>0&&selecionadas.size>alvo&&selecionadas.size<=3; // V303: semana já guardada no mês anterior não perde folga
         let modoFolga='separada';
         if(faltouFixa||(selecionadas.size!==alvo&&!herdada)){
           selecionadas=new Set(inicioParcial?[...selecionadas].filter(k=>k<periodoChave()+'-01'):[]);
-          const existentes=sem.filter(dt=>dt.getDay()>=1&&dt.getDay()<=6&&dataGerenciada(dt)&&descansoExistente(i,dt)&&(!dsrVedadoPosBalanco(i,dt)||fixa5x2(f,dt))&&!ehCompensatoria(i,dt)&&!feriadoDeFolga(i,dt)&&!feriadoTrabalhado(i,dt)).sort((a,b)=>pontuar(i,b,carga,pessoaDesignadas)-pontuar(i,a,carga,pessoaDesignadas));
+          const existentes=sem.filter(dt=>dt.getDay()>=1&&dt.getDay()<=6&&dataGerenciada(dt)&&!passadoComPlano(i,dt)&&!projecaoAnteriorLivre(i,dt)&&descansoExistente(i,dt)&&(!dsrVedadoPosBalanco(i,dt)||fixa5x2(f,dt))&&!ehCompensatoria(i,dt)&&!feriadoDeFolga(i,dt)&&!feriadoTrabalhado(i,dt)).sort((a,b)=>pontuar(i,b,carga,pessoaDesignadas)-pontuar(i,a,carga,pessoaDesignadas));
           existentes.filter(fixaDaSemana).forEach(dt=>selecionadas.add(dataKey(dt)));
           existentes.filter(dt=>!selecionadas.has(dataKey(dt))).slice(0,Math.max(0,alvo-selecionadas.size)).forEach(dt=>selecionadas.add(dataKey(dt)));
           const escolha=escolherFolgas(i,sem,selecionadas,alvo,pessoaDesignadas,carga);
@@ -20266,7 +20343,7 @@ function domingosQuantidadeForaDoSugerido(){
         if(extra===0&&!domingoDeFolga(i,sem)&&sem[6].getMonth()===dataHojeMes()?.mes&&sem[6].getFullYear()===dataHojeMes()?.ano)
           add(`${f.nome}: domingo é a segunda folga fixa.`);
         for(const dt of sem){
-          if((semanaCompleta(sem)?fixa5x2(f,dt):dt.getDay()!==0&&folgaDuplaNaData(f,dt))&&!feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!folgas.includes(dataKey(dt)))
+          if((fixaDaSemana5x2(f,i,dt))&&!feriadoDeFolga(i,dt)&&!ehCompensatoria(i,dt)&&!folgas.includes(dataKey(dt)))
             add(`${f.nome}: faltou respeitar a folga fixa em ${dataKey(dt)}.`);
         }
         folgas.forEach(s=>{
@@ -20297,7 +20374,7 @@ function domingosQuantidadeForaDoSugerido(){
       const ini=new Date(primeiro);ini.setDate(ini.getDate()-6);const fim=semanas.at(-1)?.[6]||primeiro;
       for(let dt=new Date(ini);dt<=fim;dt.setDate(dt.getDate()+1)){
         const k=dataKey(dt),trabalha=trabalhandoNoPlano(plano,i,dt)&&!window.estaDeFeriasNaData?.(i,dt);
-        if(dt<primeiro&&trabalha&&jornadaAnteriorIndefinida(i,dt)){
+        if(trabalha&&jornadaAnteriorIndefinida(i,dt)){
           seq=0;
           const dom=domingoDaSemana(dt);
           if(trabalhandoNoPlano(plano,i,dom))jornadaAnteriorPendente=true;

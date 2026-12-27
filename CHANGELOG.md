@@ -1,6 +1,6 @@
 # Histórico de mudanças
 
-**V450 (proposta):** 5×2 estrito no Setores: máximo de cinco dias trabalhados consecutivos também entre semanas e meses; 6+3 desativado. Mantém duas folgas, cobertura e escolhas protegidas; pendências ficam na prévia editável. — *ChatGPT*
+**V450 (proposta):** 5×2 estrito no Setores: máximo de cinco dias trabalhados consecutivos também entre semanas e meses; 6+3 desativado. Mantém duas folgas, cobertura e escolhas protegidas; pendências ficam na prévia editável; prioridade para quem tem menos domingos escalados no mês (normal, Misto e Moavi), mantendo a cobertura e o rodízio. — *ChatGPT*
 
 **V449 (proposta):** seleção de vários cargos na impressão mensal, com caixas de marcação e totais somados somente dos cargos escolhidos; cancela impressão de escala inválida ou seleção alterada durante a preparação. — *ChatGPT*
 

@@ -42,7 +42,7 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 
 ## 1. Estado atual
 
-- **V450 (proposta):** limite de cinco dias consecutivos no Setores inclusive na virada de semana e mês; 6+3 desativado e auditoria exige correção antes de aprovar. Preserva a escala anterior e a V449 de impressão múltipla.
+- **V450 (proposta):** limite de cinco dias consecutivos no Setores inclusive na virada de semana e mês; 6+3 desativado e auditoria exige correção antes de aprovar. Preserva a escala anterior e a V449 de impressão múltipla; prioriza a menor carga de domingos do mês entre candidatos elegíveis, com histórico para desempate.
 
 - **V427 / PR #244 (candidata):** cobertura de domingo considera a disponibilidade de quem pode entrar até 07h; mantém preferência pelas 06h, vagas por cargo e escolhas confirmadas. V426 é a versão em produção; publicação da V427 autorizada após todos os checks verdes.
 - **V426 (branch `chatgpt/setores-v426-cobertura-por-cargo`):** correção da V425 (#242, main `0c11744`). Gerente autorizou atualizar documentação, corrigir, testar e publicar somente depois de CI verde. PRs antigas #210/#211/#212/#215 permanecem abertas, fora deste escopo.
