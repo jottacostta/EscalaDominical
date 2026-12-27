@@ -45,7 +45,8 @@ function servir(){return new Promise(resolve=>{
 test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria proposta em cópia sem rede externa',async()=>{
  const server=await servir(),url='http://127.0.0.1:'+server.address().port,b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
  try{
-  const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true}),erros=[],externo=[];
+  const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  const p=await ctx.newPage(),erros=[],externo=[];
   p.on('pageerror',e=>erros.push(e.message));
   await p.route('**/*',r=>{if(!r.request().url().startsWith(url)&&!r.request().url().startsWith('blob:')){externo.push(r.request().url());return r.abort();}return r.continue();});
   await p.goto(url+'/setores/index.html');
@@ -79,7 +80,16 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.deepEqual(externo,[],'Nenhuma requisição externa durante importação e proposta');
   // O PWA instala os módulos de PDF e o worker localmente para acesso offline.
   // A cópia só é considerada pronta depois da ativação do pacote completo.
-  await p.waitForFunction(async()=>!!navigator.serviceWorker.controller&&!!(await caches.match(location.origin+'/setores/moavi/vendor/pdf.worker.min.mjs'))&&!!(await caches.match(location.origin+'/setores/moavi/interface.mjs')),{},{timeout:15000});
+  await p.waitForFunction(async()=>{const reg=await navigator.serviceWorker.getRegistration();return reg?.active?.state==='activated'&&!!(await caches.match(location.origin+'/setores/moavi/vendor/pdf.worker.min.mjs'))&&!!(await caches.match(location.origin+'/setores/moavi/interface.mjs'));},{},{timeout:15000});
+  // V448 não reivindica abas antigas: a navegação seguinte usa o pacote íntegro.
+  const offline=await p.context().newPage();
+  try{
+   await offline.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+   await p.context().setOffline(true);
+   await offline.goto(url+'/setores/index.html');
+   await offline.waitForFunction(()=>!!navigator.serviceWorker.controller);
+   assert.equal(await offline.evaluate(async()=>Object.keys(await import('./moavi/interface.mjs')).length>0),true,'módulo executa sem rede');
+  }finally{await p.context().setOffline(false);await offline.close();}
 
   await dlg.getByRole('button',{name:/Limpar arquivos/}).click();
   await input.setInputFiles([pdf('a.pdf',pdfFixture([0,1,2,3,4])),pdf('b.pdf',pdfFixture([4,5,6,7,8],'0006'))]);
@@ -200,7 +210,14 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-04"]').innerText(),'');
   const cell=p.locator('#tabelaEscala td[data-moavi-mat="1000"][data-moavi-data="2027-01-05"]');
   assert.equal(await cell.innerText(),'DSR');
-  await cell.click();
+  assert.equal(await p.locator('#tabelaEscala td[data-moavi-mat][tabindex="0"]').count(),1);
+  assert.match(await cell.getAttribute('aria-label'),/05\/01\/2027 · DSR/);
+  await cell.focus();
+  await cell.press('ArrowRight');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.moaviData),'2027-01-06');
+  await p.keyboard.press('ArrowLeft');
+  assert.equal(await cell.evaluate(el=>document.activeElement===el&&el.tabIndex===0),true);
+  await cell.press('Enter');
   const edit=p.locator('.moavi-edit-dialog');await edit.locator('select').selectOption('TRABALHA');
   await edit.locator('input').nth(0).fill('06:00');await edit.locator('input').nth(1).fill('14:20');
   await edit.getByRole('button',{name:'Salvar alteração'}).click();
@@ -308,6 +325,26 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(h.pessoas[0].celulas.length,31);
   assert.equal(h.auditoria.cobertura.some(d=>d.data.startsWith('2026-')),false);
   assert.equal(await p.evaluate(()=>window.v147MontarProjeto().resultado.estadoFinalMes.moavi.datasContexto.at(-1)),'2026-12-31');
+  await p.evaluate(()=>{
+   const pessoa=equipe.find(f=>String(f.matricula)==='1000');
+   pessoa.cargo='Fiscal de Caixa';
+   window.v437RenderMoavi(0,2027);
+   window.print=()=>{window.dispatchEvent(new Event('beforeprint'));window.printMoaviCargo=true;};
+  });
+  await p.locator('#v448CargoPrint option[value="fiscal-caixa"]').waitFor({state:'attached'});
+  const total=await p.locator('#tabelaEscala tbody tr').count();
+  await p.locator('#v448CargoPrint').selectOption('fiscal-caixa');
+  await p.locator('#v448ImprimirCargo').evaluate(el=>el.click());
+  await p.waitForFunction(()=>window.printMoaviCargo===true);
+  await p.emulateMedia({media:'print'});
+  const impressas=p.locator('#tabelaEscala tbody tr').filter({visible:true});
+  assert.equal(await impressas.count(),1);
+  assert.match(await impressas.first().innerText(),/PESSOA FICTICIA 0/i);
+  const folgas=await impressas.first().evaluate(r=>[...r.cells].slice(3).map(td=>td.classList.contains('f')?1:0));
+  assert.deepEqual(await p.locator('#v404FolgasPrint td[data-dia] b').evaluateAll(els=>els.map(el=>+el.textContent)),folgas);
+  await p.emulateMedia({media:'screen'});
+  await p.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+  assert.equal(await p.locator('#tabelaEscala tbody tr').filter({visible:true}).count(),total);
   assert.deepEqual(erros,[]);
  }finally{await b.close();await new Promise(r=>server.close(r));}
 });

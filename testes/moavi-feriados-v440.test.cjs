@@ -104,3 +104,78 @@ test('V446: origem de feriado do mês anterior aparece nas sugestões e aceita s
  assert.equal(aceitarCompensacaoMoavi(h,sug).feriadoOrigem,origem);
  assert.ok(sugerirCompensacoesMoavi(h).some(x=>x.tipo==='confirmada'&&x.matricula===sug.matricula&&x.origem===origem));
 });
+
+function semanaV448(grupos=[['Repositor','06:00','14:20'],['Repositor','06:00','14:20'],['Repositor','14:00','22:20'],['Repositor','14:00','22:20']]){
+ const datas=dias.slice(0,7);
+ const pessoas=grupos.map(([cargo,inicio,fim],i)=>({matricula:String(i+1),nome:'Pessoa '+i,cargo,habitual:{inicio,fim},fixas:[],celulas:datas.map((data,j)=>({data,...([i%6,i%2?6:(i+2)%6].includes(j)?{tipo:'FOLGA'}:{tipo:'TRABALHA',inicio,fim})}))}));
+ return {datas,pessoas,problemas:[],setor:'Setor fictício'};
+}
+test('V448: CF sem origem confirmada exige pendência, mas feriado efetivo não',async()=>{
+ const {auditarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const h=semanaV448(),data=h.datas[3],p=h.pessoas[0];
+ p.celulas[3]={data,tipo:'FERIADO',codigoMoavi:'CF'};
+ const ops={feriados:[],fechamentoDomingo:'22:00'};
+ assert.ok(auditarMoavi(h,ops).auditoria.pendencias.some(x=>x.tipo==='compensacao'&&x.data===data));
+ assert.equal(auditarMoavi(h,ops).auditoria.pronta,false);
+ delete p.celulas[3].codigoMoavi;
+ assert.ok(!auditarMoavi(h,{...ops,feriados:[data]}).auditoria.pendencias.some(x=>x.tipo==='compensacao'&&x.data===data));
+});
+test('V448: semana AF parcial preserva AF, exige DSR e repara seis dias de trabalho quando possível',async()=>{
+ const {auditarMoavi,otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const h=semanaV448(),p=h.pessoas[0],data=h.datas[3];
+ p.celulas=h.datas.map(d=>d===data?{data:d,tipo:'AF'}:{data:d,tipo:'TRABALHA',...p.habitual});
+ const ops={fechamentoDomingo:'22:00'};
+ assert.ok(auditarMoavi(h,ops).auditoria.pendencias.some(x=>x.tipo==='af-parcial'&&x.matricula===p.matricula));
+ const r=otimizarMoavi(h,ops),q=r.pessoas[0];
+ assert.deepEqual(q.celulas[3],p.celulas[3]);
+ assert.ok(q.celulas.some(c=>c.tipo==='FOLGA'));
+ assert.ok(q.celulas.filter(c=>c.tipo==='TRABALHA').length<=5);
+ assert.ok(!r.auditoria.pendencias.some(x=>x.tipo==='af-parcial'&&x.matricula===p.matricula));
+});
+test('V448: afastamento de um padeiro não elimina cobertura do posto; repara folga do outro',async()=>{
+ const {auditarMoavi,otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const h=semanaV448([['Padeiro','06:00','14:20'],['Padeiro','06:00','14:20'],['Repositor','06:00','14:20'],['Repositor','06:00','14:20'],['Repositor','14:00','22:20'],['Repositor','14:00','22:20']]);
+ const i=3,data=h.datas[i],p=h.pessoas[0],q=h.pessoas[1];
+ p.celulas[i]={data,tipo:'AF'};
+ q.celulas[1]={data:h.datas[1],tipo:'TRABALHA',...q.habitual};q.celulas[i]={data,tipo:'FOLGA'};
+ const ops={fechamentoDomingo:'22:00'};
+ const a=auditarMoavi(h,ops);assert.ok(a.coberturaDepois[i].faltas.includes('Cargo: PADEIRO'));assert.ok(a.coberturaDepois[i].postos.includes('PADEIRO · 06:00'));
+ const r=otimizarMoavi(h,ops);assert.deepEqual(r.pessoas[0].celulas[i],p.celulas[i]);
+ assert.equal(r.pessoas[1].celulas[i].tipo,'TRABALHA');assert.equal(r.coberturaDepois[i].cargos.PADEIRO,1);
+});
+test('V448: setor de um expediente não exige fechamento inexistente, setor multiturNO continua exigindo',async()=>{
+ const {auditarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const solo=semanaV448(Array.from({length:4},()=>['Auxiliar CPD','06:00','14:20']));
+ assert.ok(auditarMoavi(solo).coberturaDepois.every(d=>!d.faltas.includes('Fechamento')));
+ const multi=semanaV448();for(const p of multi.pessoas.slice(2))p.celulas[3]={data:multi.datas[3],tipo:'FOLGA'};
+ assert.ok(auditarMoavi(multi).coberturaDepois[3].faltas.includes('Fechamento'));
+});
+
+test('V448: ausência simultânea de todos os padeiros sinaliza posto sem candidato, preserva afastamentos',async()=>{
+ const {auditarMoavi,otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const h=semanaV448([['Padeiro','06:00','14:20'],['Padeiro','06:00','14:20'],['Repositor','06:00','14:20'],['Repositor','06:00','14:20'],['Repositor','14:00','22:20'],['Repositor','14:00','22:20']]);
+ const i=3,data=h.datas[i],ops={fechamentoDomingo:'22:00'};
+ for(const p of h.pessoas.slice(0,2))p.celulas[i]={data,tipo:'AF'};
+ const a=auditarMoavi(h,ops);
+ assert.ok(a.coberturaDepois[i].faltas.some(x=>x.includes('PADEIRO')&&x.includes('sem candidato apto')));
+ assert.equal(a.auditoria.pronta,false);
+ const r=otimizarMoavi(h,ops);
+ for(const p of r.pessoas.slice(0,2))assert.deepEqual(p.celulas[i],{data,tipo:'AF'});
+ assert.ok(r.auditoria.cobertura.some(x=>x.data===data&&x.faltas.some(y=>y.includes('sem candidato apto'))));
+ // Férias integrais da competência: fora do quadro ativo. Restrições de domingo idem.
+ for(const p of h.pessoas.slice(0,2)){p.bloqueado=true;p.celulas=h.datas.map(data=>({data,tipo:'FERIAS'}));}
+ assert.ok(!auditarMoavi(h,ops).coberturaDepois[i].faltas.some(x=>x.includes('PADEIRO')));
+ for(const p of h.pessoas.slice(0,2)){p.bloqueado=false;p.fixas=[0];p.celulas=h.datas.map((data,j)=>j===6?{data,tipo:'FOLGA'}:{data,tipo:'TRABALHA',...p.habitual});}
+ assert.ok(!auditarMoavi(h,ops).coberturaDepois[6].faltas.some(x=>x.includes('PADEIRO')));
+});
+test('V448: AF e férias na mesma semana não ocultam ausência de DSR',async()=>{
+ const {auditarMoavi,otimizarMoavi}=await import('../setores/moavi/otimizador.mjs');
+ const h=semanaV448(),p=h.pessoas[0],ops={fechamentoDomingo:'22:00'};
+ p.celulas=h.datas.map((data,j)=>j===2?{data,tipo:'AF'}:j===3?{data,tipo:'FERIAS'}:{data,tipo:'TRABALHA',...p.habitual});
+ const a=auditarMoavi(h,ops);assert.ok(a.auditoria.pendencias.some(x=>x.tipo==='af-parcial'&&x.matricula===p.matricula));
+ assert.equal(a.auditoria.pronta,false);
+ const r=otimizarMoavi(h,ops),q=r.pessoas[0];
+ assert.deepEqual(q.celulas.slice(2,4),p.celulas.slice(2,4));
+ assert.ok(q.celulas.some(c=>c.tipo==='FOLGA'));
+ assert.ok(!r.auditoria.pendencias.some(x=>x.tipo==='af-parcial'&&x.matricula===p.matricula));
+});

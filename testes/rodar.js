@@ -74,7 +74,18 @@ async function guardarHistoricoNoTeste(p, acionar, timeout=15000){
   };
   const rota='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*/dist/umd/supabase.min.js';
   // Nenhuma requisição sai para o Supabase real.
-  await p.route(rota, route=>route.fulfill({contentType:'application/javascript',body:'('+supabaseFicticio.toString()+')()'}));
+  // O artefato real tem SRI; injetamos o cliente fictício diretamente, sem
+  // substituir bytes de CDN que o navegador deve rejeitar.
+  await p.route(rota, route=>route.abort());
+  await p.evaluate(fonte=>{
+    const original=document.head.appendChild;
+    document.head.appendChild=function(no){
+      if(no.tagName==='SCRIPT'&&no.src.includes('/supabase-js@')){
+        document.head.appendChild=original;
+        (0,eval)(fonte);queueMicrotask(()=>no.onload?.());return no;
+      }return original.call(this,no);
+    };
+  },'('+supabaseFicticio.toString()+')()');
   try{
     const anterior=await p.evaluate(async()=>{
       const matr=[...new Set([...(todasEquipes||[]),...(equipe||[])].map(f=>f.matricula).filter(Boolean))];

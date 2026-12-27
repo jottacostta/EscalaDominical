@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V447</title>
+<title>Escala de Setores — V448</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V448 [ChatGPT] — REAUDITORIA: corrige compensações sem origem, repouso em afastamento parcial e cobertura dos cargos e horários. Protege a sessão, importação e exportação; editor mais rápido e acessível; impressão mensal por cargo ou liderança.
 V447 [ChatGPT] — IMPORTAÇÃO MOAVI: reconhece A como afastamento por dia; permite abrir a escala com divergência de aptidão dominical sinalizada, sem retirar a restrição nem aprovar pendências.
 V446 [ChatGPT] — BANCA DE AUDITORIA: corrige pendências de rodízio, compensações, folgas fixas e cobertura; protege o histórico e a importação, reforça autorização por filial e cache offline.
 V445 [ChatGPT] — JORNADA NA VIRADA E FERIADO: verifica sete ou mais dias trabalhados, redistribui DSR sem perder cobertura e mostra sugestões de compensação na prévia, com escolha explícita do feriado no editor; lideranças importadas alternam em dois grupos 1×1 (inclusive liderança única).
@@ -1189,7 +1190,8 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .editor-empty{padding:14px;border:1px dashed var(--border-strong);border-radius:10px;color:var(--muted);text-align:center;font-size:12.5px}
 .emp-card{border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden;box-shadow:var(--sh-sm);transition:box-shadow .15s}
 .emp-card:hover{box-shadow:var(--sh-md)}
-.emp-summary{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:12px 14px;cursor:pointer;align-items:center}
+.emp-label{display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px}
+.emp-summary{width:100%;border:0;background:none;text-align:left;display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:12px 14px;cursor:pointer;align-items:center}
 .emp-summary b{font-size:13.5px;font-weight:800;color:var(--ink);line-height:1.2;text-transform:uppercase;grid-column:1}
 .emp-summary small{font-size:11.5px;color:var(--muted);grid-column:1;line-height:1.3}
 .emp-summary .toggle{grid-column:2;grid-row:1/3;width:36px;height:36px;border-radius:10px;border:1.5px solid var(--brand);background:var(--brand-lt);color:var(--brand);font-size:16px;font-weight:800;display:grid;place-items:center;padding:0;transition:background .15s,transform .15s}
@@ -1543,7 +1545,10 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 }
 
 /* V404 — impressão / PDF: tabela mensal e folha separada de folgas. */
-#v404FolgasPrint{display:none}
+#v404FolgasPrint,#v448PrintCargoTitulo{display:none}
+#v448ImpressaoCargo{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin:8px 0}
+#v448ImpressaoCargo label{display:flex;flex-direction:column;gap:4px;font-weight:700}
+#v448ImpressaoCargo select{min-height:44px;max-width:100%}
 @media print{
   @page{size:A4 landscape;margin:8mm}
   html,body{background:#fff!important}
@@ -1558,7 +1563,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
   .sun-card,.sunday-grid>*{break-inside:avoid}
   .print-head{display:block!important}
   #resultadoCard > :not(#tabelaCard):not(.print-head):not(#v404FolgasPrint),
-  #resultadoCard #tabelaCard > :not(.section-title):not(.v384-legenda-pdf):not(.table-wrap){display:none!important}
+  #resultadoCard #tabelaCard > :not(.section-title):not(.v384-legenda-pdf):not(.table-wrap):not(#v448PrintCargoTitulo){display:none!important}
   #resultadoCard .section-title{font-size:12px!important;margin:6px 0 4px!important}
   #resultadoCard #v404FolgasPrint:not([hidden]){display:block!important;break-before:page;color:#111;font:11pt/1.4 Arial,sans-serif}
   #v404FolgasPrint table{table-layout:fixed;font:11pt/1.4 Arial,sans-serif!important}
@@ -1566,6 +1571,8 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
   #v404FolgasPrint thead th{background:#eef2f7}
   #v404FolgasPrint th:first-child{width:27mm}
   #v404FolgasPrint tr{break-inside:avoid}
+  #tabelaEscala tbody tr.v448-print-oculto{display:none!important}
+  #tabelaCard #v448PrintCargoTitulo:not([hidden]){display:block!important;margin:0 0 2mm;font:9pt/1.3 Arial,sans-serif}
   .hint{display:none!important}
   .sunday-grid{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important}
   .sun-card{padding:5px!important;font-size:9px!important;border:1px solid #ccc!important;break-inside:avoid}
@@ -3294,7 +3301,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V447 · Importação Moavi e auditoria</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V448 · Auditoria, proteção e editor</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -3670,6 +3677,14 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
     </div>
     <p class="v384-legenda-pdf">F: folga · F DOM: folga de domingo · F FER: folga de feriado · F + dia: compensação de feriado · TRAB. FER.: trabalho no feriado · BAL.: balanço · AF: afastado</p>
     <p class="hint">No celular, deslize para o lado para ver todos os dias. A coluna do nome fica fixa.</p>
+    <div id="v448ImpressaoCargo" class="so-tela">
+      <label for="v448CargoPrint">Imprimir por cargo
+        <select id="v448CargoPrint"><option value="">Todos os cargos</option></select>
+      </label>
+      <button type="button" class="btn secondary" id="v448ImprimirCargo">🖨️ Imprimir / PDF</button>
+      <small class="hint">A seleção afeta somente a impressão.</small>
+    </div>
+    <p id="v448PrintCargoTitulo" hidden></p>
     <div class="table-wrap"><table id="tabelaEscala"></table></div>
     <div class="actions">
       <button type="button" class="btn success" id="btnExcel">📊 Baixar planilha Excel</button>
@@ -4112,6 +4127,7 @@ function retirarFolgasFixasEditor(){
   if(!campos.length){window.showToast('Não há folgas fixas para retirar neste setor.','info');return false;}
   if(!window.confirm('Retirar as duas folgas fixas da equipe de '+area+'? Depois, clique em “Salvar equipe” para confirmar.'))return false;
   campos.forEach(sel=>{sel.value='';});
+  linhas.forEach(r=>r.v448AtualizarResumo?.());
   limparSugestaoFolgasEditor();
   const status=$('equipeEditorStatus');
   status.className='alert info';
@@ -4616,6 +4632,7 @@ function renderSugestaoFolgasEditor(){
       const idx=Number(btn.dataset.aplicarFolgaSug),item=alterados[idx];
       if(!item)return;
       item.row.querySelector('.ed-folga').value=String(item.sugestao);
+      item.row.v448AtualizarResumo?.();
       sugestaoFolgasEditorAplicada=true;
       renderSugestaoFolgasEditor();
       window.showToast(`${item.nome}: folga fixa ${nomes[item.sugestao]} aplicada. Ela valerá para todas as DSR antecipadas e posteriores do mês. Salve a equipe para confirmar.`,'ok');
@@ -4636,7 +4653,7 @@ function aplicarTodasSugestoesFolgasEditor(){
   }
   alterados.forEach(x=>{
     const sel=x.row?.querySelector('.ed-folga');
-    if(sel)sel.value=String(x.sugestao);
+    if(sel){sel.value=String(x.sugestao);x.row.v448AtualizarResumo?.();}
   });
   sugestaoFolgasEditorAplicada=true;
   renderSugestaoFolgasEditor();
@@ -4675,36 +4692,60 @@ function renderEditorRows(rows){
   rows=equipe.map(f=>({aptidaoId:f.aptidaoId||'',matricula:f.matricula||'',nome:f.nome||'',cargo:f.cargo||'',horario:f.horario||'',setor:f.setor||$('setorSelecionado')?.value||'',subsetor:f.subsetor||'',turno:f.turno||'',folga:normalizarFolgaFixa(f.folgaFixa,2),pendente:!!f.folgaPendente,folgaFixaExtra:f.folgaFixaExtra,situacao:f.situacao||'A',statusErp:f.statusErp||'',situacaoDetalhe:f.situacaoDetalhe||'',admissao:f.admissao||'',aptoDomingo:f.aptoDomingo!==false}));
     if(!rows.length) rows=[{matricula:'',nome:'',cargo:'',horario:'',setor:$('setorSelecionado')?.value||'Mercearia',subsetor:'',turno:'',folga:2,situacao:'A',statusErp:'',situacaoDetalhe:'',admissao:'',aptoDomingo:true}];
   }
-  let h='';
-  h+=rows.map((r,i)=>`<div class="editor-row" data-row="${i}" data-aptidao-id="${htmlEsc(r.aptidaoId||'')}">
-    <input class="ed-matricula" value="${htmlEsc(r.matricula||'')}" placeholder="Matrícula" inputmode="numeric">
-    <input class="ed-nome" value="${htmlEsc(String(r.nome||'').toUpperCase())}" placeholder="Nome">
-    <input class="ed-horario" value="${htmlEsc(String(r.horario||'').trim())}" placeholder="Horário (ex.: 07:40-16:00)">
-    <input class="ed-cargo" value="${htmlEsc(String(r.cargo||'').toUpperCase())}" placeholder="Cargo">
-    <select class="ed-turno">${editorTurno(r.turno||'',r.horario)}</select>
-    <select class="ed-setor">${editorSetor(r.setor||$('setorSelecionado')?.value||'')}</select>
-    <div class="ed-subsetor-wrap" style="display:${norm(r.setor||$('setorSelecionado')?.value||'')==='mercearia'?'block':'none'}"><select class="ed-subsetor" ${norm(r.setor||$('setorSelecionado')?.value||'')==='mercearia'?'':'disabled'}>${editorSubsetor(r.subsetor||'')}</select></div>
-    <select class="ed-folga" title="Folga fixa da semana">${editorFolga(r.folga,r.pendente)}</select>
-    <select class="ed-folga-extra" aria-label="Segunda folga fixa (opcional)">${editorFolgaExtra(r.folgaFixaExtra)}</select>
-    <select class="ed-situacao" title="Situação operacional do quadro"><option value="A" ${String(r.situacao||'A').toUpperCase()==='A'?'selected':''}>A — Ativo</option><option value="AF" ${String(r.situacao||'A').toUpperCase()==='AF'?'selected':''}>AF — Afastado</option><option value="EP" ${String(r.situacao||'A').toUpperCase()==='EP'?'selected':''}>EP — Emprestado</option></select>
-    <input class="ed-status-erp" value="${htmlEsc(r.statusErp||'')}" placeholder="Status original do ERP" readonly>
-    <input class="ed-situacao-detalhe" value="${htmlEsc(r.situacaoDetalhe||'')}" placeholder="Situação detalhada do ERP" readonly>
-    <input class="ed-admissao" value="${htmlEsc(admissaoBR(r.admissao))}" placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10">
-    <input type="checkbox" class="ed-apto-dom" hidden>
-    <button type="button" class="remove" data-remove="${i}" title="Excluir">🗑️</button>
-  </div>`).join('');
-  area.innerHTML=h||'<div class="editor-empty">Nenhum funcionário cadastrado.</div>';
-  area.querySelectorAll('.editor-row').forEach(row=>{
-    row.querySelector('.ed-setor')?.addEventListener('change',()=>atualizarSubsetorEditor(row));
-    atualizarSubsetorEditor(row);
-  });
-  area.querySelectorAll('[data-remove]').forEach(btn=>btn.onclick=()=>{
-    btn.closest('.editor-row').remove();
-    if(!area.querySelector('.editor-row')) area.innerHTML='<div class="editor-empty">Nenhum funcionário cadastrado. Use “Adicionar funcionário”.</div>';
-    limparSugestaoFolgasEditor();
-  });
-  if(window.V45 && typeof window.v45UpgradeEditor === 'function') setTimeout(window.v45UpgradeEditor, 20);
+  area.innerHTML=rows.map(editorCardHTML).join('')||'<div class="editor-empty">Nenhum funcionário cadastrado.</div>';
+  area.querySelectorAll('.editor-row').forEach(v448BindEditorCard);
 }
+function editorCardHTML(r,i){
+  const setor=r.setor||$('setorSelecionado')?.value||'';
+  const merc=norm(setor)==='mercearia', nome=String(r.nome||'').toUpperCase(), cargo=String(r.cargo||'').toUpperCase();
+  const situacao=String(r.situacao||'A').toUpperCase();
+  const campo=(rot,html,cls='')=>'<label class="'+cls+'"><span class="emp-label">'+rot+'</span>'+html+'</label>';
+  const input=(cls,val,placeholder,extra='')=>'<input class="'+cls+'" value="'+htmlEsc(val)+'" placeholder="'+placeholder+'" '+extra+'>';
+  const select=(cls,html,extra='')=>'<select class="'+cls+'" '+extra+'>'+html+'</select>';
+  const folgaTxt=r.pendente?'Motor escolhe':diasFolga.find(d=>d[1]===normalizarFolgaFixa(r.folga,2))?.[0]||'—';
+  const turno=ehIntermediario({turno:r.turno,horario:r.horario})?'INTERMEDIARIO':String(r.turno||'').trim().toUpperCase();
+  return '<div class="editor-row emp-card" data-row="'+i+'" data-aptidao-id="'+htmlEsc(r.aptidaoId||'')+'" data-loan-destination="'+htmlEsc(r.setorEmprestimo||'')+'">'+
+    '<button type="button" class="emp-summary" aria-expanded="false"><b>'+htmlEsc(nome||('Funcionário '+(i+1)))+'</b><small>'+htmlEsc([cargo||'—',setor||'—',turno||'SEM TURNO','Folga '+folgaTxt].join(' · '))+'</small><span class="toggle" aria-hidden="true">▾</span></button>'+
+    '<div class="emp-fields">'+
+    campo('Matrícula',input('ed-matricula',r.matricula||'','Matrícula','inputmode="numeric"'),'full')+
+    campo('Nome',input('ed-nome',nome,'Nome completo'),'full')+
+    campo('Cargo',input('ed-cargo',cargo,'Cargo'),'full')+
+    campo('Horário habitual',input('ed-horario',String(r.horario||'').trim(),'Ex.: 07:40-16:00'),'full')+
+    campo('Setor',select('ed-setor',editorSetor(setor)))+
+    '<label class="ed-subsetor-wrap" style="display:'+(merc?'block':'none')+'"><span class="emp-label">Subsetor</span>'+select('ed-subsetor',editorSubsetor(merc?r.subsetor||'':''),merc?'':'disabled')+'</label>'+
+    campo('Turno',select('ed-turno',editorTurno(turno,r.horario)))+
+    campo('Folga fixa',select('ed-folga',editorFolga(r.folga,r.pendente)))+
+    campo('Segunda folga fixa (opcional)',select('ed-folga-extra',editorFolgaExtra(r.folgaFixaExtra)))+
+    campo('Situação operacional',select('ed-situacao',['A','AF','EP'].map((v,n)=>'<option value="'+v+'" '+(v===situacao?'selected':'')+'>'+['A — Ativo','AF — Afastado','EP — Emprestado'][n]+'</option>').join('')))+
+    campo('Status original do ERP',input('ed-status-erp',r.statusErp||'','Não informado pelo ERP','readonly'))+
+    campo('Situação detalhada do ERP',input('ed-situacao-detalhe',r.situacaoDetalhe||'','Não informado pelo ERP','readonly'))+
+    campo('Data de admissão (dd/mm/aaaa)',input('ed-admissao',admissaoBR(r.admissao),'dd/mm/aaaa','inputmode="numeric" maxlength="10"'))+
+    '<label class="check-row full"><input type="checkbox" class="ed-apto-dom"><span>Não apto a trabalhar domingo</span></label>'+
+    '<button type="button" class="emp-remove full">🗑️ Excluir funcionário</button></div></div>';
+}
+function v448BindEditorCard(row){
+  const summary=row.querySelector('.emp-summary'), fields=row.querySelector('.emp-fields');
+  summary.addEventListener('click',()=>{
+    const open=row.classList.toggle('open');
+    summary.setAttribute('aria-expanded',String(open));
+  });
+  const atualizarResumo=()=>{
+    const v=sel=>fields.querySelector(sel),fs=v('.ed-folga');
+    summary.querySelector('b').textContent=(v('.ed-nome').value.trim()||('Funcionário '+(Number(row.dataset.row)+1))).toUpperCase();
+    summary.querySelector('small').textContent=[v('.ed-cargo').value.trim()||'—',v('.ed-setor').value||'—',v('.ed-turno').value||'SEM TURNO','Folga '+(fs.options[fs.selectedIndex]?.text||'—')].join(' · ');
+  };
+  fields.addEventListener('change',atualizarResumo);
+  fields.addEventListener('input',atualizarResumo);
+  fields.querySelector('.ed-setor').addEventListener('change',()=>atualizarSubsetorEditor(row));
+  fields.querySelector('.emp-remove').addEventListener('click',()=>{
+    if(!confirm('Remover este funcionário da equipe?'))return;
+    row.remove();limparSugestaoFolgasEditor();
+    const area=$('equipeEditorRows');
+    if(!area.querySelector('.editor-row'))area.innerHTML='<div class="editor-empty">Nenhum funcionário cadastrado. Use “Adicionar funcionário”.</div>';
+  });
+  row.v448AtualizarResumo=atualizarResumo;
+}
+
 function htmlEsc(v){return String(v??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function coletarEquipeEditor(){
   const rows=[...$('equipeEditorRows').querySelectorAll('.editor-row')];
@@ -4908,15 +4949,12 @@ $('btnAdicionarFuncionario').onclick=()=>{
   limparSugestaoFolgasEditor();
   const area=$('equipeEditorRows');
   if(area.querySelector('.editor-empty')) area.innerHTML='';
-  const div=document.createElement('div');
-  div.className='editor-row';
-  div.innerHTML=`<input class="ed-matricula" placeholder="Matrícula" inputmode="numeric"><input class="ed-nome" placeholder="Nome"><input class="ed-cargo" placeholder="Cargo"><input class="ed-horario" placeholder="Horário (ex.: 07:40-16:00)"><select class="ed-setor">${editorSetor($('setorSelecionado')?.value||'Mercearia')}</select><div class="ed-subsetor-wrap" style="display:none"><select class="ed-subsetor">${editorSubsetor('')}</select></div><select class="ed-turno">${editorTurno('')}</select><select class="ed-folga">${editorFolga(2)}</select><select class="ed-folga-extra" aria-label="Segunda folga fixa (opcional)">${editorFolgaExtra(null)}</select><select class="ed-situacao"><option value="A" selected>A — Ativo</option><option value="AF">AF — Afastado</option><option value="EP">EP — Emprestado</option></select><label class="ed-apto"><input type="checkbox" class="ed-apto-dom"> Não Apto a trabalhar domingo</label><button type="button" class="remove" title="Excluir">🗑️</button>`;
-  area.appendChild(div);
-  div.querySelector('.ed-setor')?.addEventListener('change',()=>atualizarSubsetorEditor(div));
-  atualizarSubsetorEditor(div);
-  div.querySelector('.remove').onclick=()=>{div.remove();limparSugestaoFolgasEditor();if(!area.querySelector('.editor-row')) area.innerHTML='<div class="editor-empty">Nenhum funcionário cadastrado.</div>';};
+  area.insertAdjacentHTML('beforeend',editorCardHTML({setor:$('setorSelecionado')?.value||'Mercearia',folga:2,situacao:'A'},area.querySelectorAll('.editor-row').length));
+  const div=area.lastElementChild;
+  v448BindEditorCard(div);
+  window.v231Emprestimo?.garantirCamposEmprestimo?.();
+  div.querySelector('.emp-summary').click();
   div.querySelector('.ed-nome').focus();
-  if(window.V45 && typeof window.v45UpgradeEditor === 'function') setTimeout(window.v45UpgradeEditor, 20);
 };
 for(const evento of ['input','change']){
   $('equipeEditorRows').addEventListener(evento,()=>{if(ultimaSugestaoFolgasEditor)limparSugestaoFolgasEditor();});
@@ -5038,6 +5076,12 @@ function aplicarHistoricoArquivo(lido){
        window.showToast('Este arquivo é da ESCALA DE ENCARREGADOS, não da Escala de Setores. Use o histórico guardado neste app (Historico_Setor_mês_ano.json).','danger',true);
        return;
      }
+     const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+     const lista=x=>Array.isArray(x)&&x.length<=10000;
+     if(!obj(lido)||(lido.funcionarios!=null&&(!lista(lido.funcionarios)||!lido.funcionarios.every(obj)))||
+       (lido.funciStatus!=null&&!lista(lido.funciStatus))||
+       (lido.gruposEscala!=null&&(!lista(lido.gruposEscala)||!lido.gruposEscala.every(lista)))||
+       ['trabalhoFeriado','folgasCompensatorias','antecipacoesFolgaManual','previsaoProximo'].some(k=>lido[k]!=null&&!obj(lido[k])&&!lista(lido[k])))throw Error('estrutura');
      historico=lido;
       if(historico.previsaoProximo&&historico.previsaoProximo.data){ const pv=historico.previsaoProximo; previsoesDomingo[`${norm(pv.setor||historico.setor||'')}|${pv.data}`]=pv; }
       if(historico.trabalhoFeriado) trabalhoFeriado=historico.trabalhoFeriado;
@@ -10791,15 +10835,61 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       setTimeout(() => dispatchAction(action), 80);
     });
   });
+  // V448: a tabela de origem continua completa; a classe só afeta papel/PDF.
+  function grupoCargoImpressao(cargo){
+    const original=String(cargo||'').trim().replace(/\s+/g,' ');
+    const chave=norm(original).replace(/[.\-_/()]+/g,' ').replace(/\s+/g,' ').trim();
+    if(/^(?:sub\s*)?(?:encarregad[oa]|enc)(?:\b|$)/.test(chave)||/^sub\s*encarregad[oa]\b/.test(chave))
+      return {id:'lideranca',nome:'Liderança (Encarregado e Subencarregado)'};
+    if(/^operador\s*(?:a\s+)?(?:de\s+)?caixa\b|^operadora\s+(?:de\s+)?caixa\b/.test(chave))
+      return {id:'operador-caixa',nome:'Operador(a) de caixa'};
+    if(/^fiscal\s+(?:de\s+)?caixa\b/.test(chave))
+      return {id:'fiscal-caixa',nome:'Fiscal de caixa'};
+    return {id:'cargo:'+norm(original),nome:original||'Sem cargo'};
+  }
+  const linhasPrint=()=>[...$('tabelaEscala').querySelectorAll('tbody tr')].filter(r=>r.cells.length>3);
+  function atualizarCargosImpressao(){
+    const select=$('v448CargoPrint'),atual=select.value,grupos=new Map();
+    for(const row of linhasPrint()){
+      const grupo=grupoCargoImpressao(row.cells[1].textContent);
+      if(!grupos.has(grupo.id))grupos.set(grupo.id,grupo.nome);
+    }
+    select.replaceChildren(new Option('Todos os cargos',''));
+    [...grupos].sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).forEach(([id,nome])=>select.append(new Option(nome,id)));
+    select.value=grupos.has(atual)?atual:'';
+  }
+  function limparImpressaoCargo(){
+    linhasPrint().forEach(r=>r.classList.remove('v448-print-oculto'));
+    $('v448PrintCargoTitulo').hidden=true;
+    $('v448CargoPrint').value='';
+  }
+  new MutationObserver(atualizarCargosImpressao).observe($('tabelaEscala'),{childList:true});
+  $('v448ImprimirCargo').addEventListener('click',()=>imprimirEscala());
+  window.addEventListener('afterprint',limparImpressaoCargo);
   // Lê a mesma contagem que alimenta o quadro semanal do Resumo.
   function prepararFolgasParaImpressao(){
     const folha=$('v404FolgasPrint'), leitura=folgasDaTabelaMensal, escala=window.ultimaEscala;
     folha.hidden=true;
     folha.replaceChildren();
+    linhasPrint().forEach(r=>r.classList.remove('v448-print-oculto'));
+    $('v448PrintCargoTitulo').hidden=true;
     if(document.body.classList.contains('imprimindo-ferias') || !leitura || !escala ||
       leitura.mes!==escala.mes || leitura.ano!==escala.ano ||
       norm(escala.setor)!==norm($('setorSelecionado')?.value||''))return;
-    const {mes,ano,porDia}=leitura, totalDias=porDia.length-1;
+    const {mes,ano}=leitura;
+    atualizarCargosImpressao();
+    const cargo=$('v448CargoPrint').value;
+    const rotulo=$('v448CargoPrint').selectedOptions[0]?.textContent||'Todos os cargos';
+    const porDia=cargo?Array(leitura.porDia.length).fill(0):leitura.porDia;
+    for(const row of linhasPrint()){
+      const incluir=!cargo||grupoCargoImpressao(row.cells[1].textContent).id===cargo;
+      row.classList.toggle('v448-print-oculto',!incluir);
+      if(cargo&&incluir)for(let d=1;d<porDia.length;d++)if(row.cells[d+2]?.classList.contains('f'))porDia[d]++;
+    }
+    const titulo=$('v448PrintCargoTitulo');
+    titulo.textContent='Cargo: '+rotulo;
+    titulo.hidden=!cargo;
+    const totalDias=porDia.length-1;
     const fmt=d=>String(d).padStart(2,'0')+'/'+String(mes+1).padStart(2,'0');
     const dias=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
     const deslocamento=(new Date(ano,mes,1).getDay()+6)%7;
@@ -10813,7 +10903,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
       semanas.push('<tr><th scope="row">'+periodo+'</th>'+numeros+'</tr>');
     }
     folha.innerHTML='<h2 class="section-title">Total de folgas por dia</h2>'+
-      '<p>'+htmlEsc(escala.setor)+' · '+String(mes+1).padStart(2,'0')+'/'+ano+'</p>'+
+      '<p>'+htmlEsc(escala.setor)+' · '+String(mes+1).padStart(2,'0')+'/'+ano+(cargo?' · '+htmlEsc(rotulo):'')+'</p>'+
       '<table><thead><tr><th scope="col">Semana</th>'+dias.map(d=>'<th scope="col">'+d+'</th>').join('')+
       '</tr></thead><tbody>'+semanas.join('')+'</tbody></table>'+
       '<p>Conta folga semanal, folga de domingo e DSR, inclusive no feriado. Não conta férias, folga de feriado nem compensação de feriado.</p>';
@@ -10982,146 +11072,8 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   }
   bindUploads();
 
-  function upgradeEmployeeEditor(){
-    const container = document.getElementById('equipeEditorRows');
-    if(!container) return;
-    const rows = Array.from(container.querySelectorAll('.editor-row'));
-    if(!rows.length) return;
-    rows.forEach((row, i) => {
-      if(row.classList.contains('emp-card')) return;
-      const nome = row.querySelector('.ed-nome')?.value || '';
-      const cargo = row.querySelector('.ed-cargo')?.value || '';
-      const horario = row.querySelector('.ed-horario')?.value || '';
-      const situacaoSel = row.querySelector('.ed-situacao');
-      const situacao = situacaoSel?.value || 'A';
-      const statusErp = row.querySelector('.ed-status-erp')?.value || '';
-      const situacaoDetalhe = row.querySelector('.ed-situacao-detalhe')?.value || '';
-      const admissao = row.querySelector('.ed-admissao')?.value || '';
-      const setorVal = row.querySelector('.ed-setor')?.value || '';
-      const turno = row.querySelector('.ed-turno')?.value || '';
-      const folgaSel = row.querySelector('.ed-folga');
-      const folgaTxt = folgaSel ? folgaSel.options[folgaSel.selectedIndex]?.text : '';
-      const matricula = row.querySelector('.ed-matricula')?.value || '';
-      const aptoChecked = row.querySelector('.ed-apto-dom')?.checked || false;
-      const setorHTML = row.querySelector('.ed-setor')?.innerHTML || '';
-      const turnoHTML = row.querySelector('.ed-turno')?.innerHTML || '';
-      const folgaHTML = row.querySelector('.ed-folga')?.innerHTML || '';
-      const folgaExtraValor=row.querySelector('.ed-folga-extra')?.value||'';
-      const subsetorHTML = row.querySelector('.ed-subsetor')?.innerHTML || '';
-      const situacaoHTML = situacaoSel?.innerHTML || '<option value="A">A — Ativo</option><option value="AF">AF — Afastado</option><option value="EP">EP — Emprestado</option>';
-      row.classList.add('emp-card');
-      row.innerHTML = '';
-      const summary = document.createElement('div');
-      summary.className = 'emp-summary';
-      summary.setAttribute('role','button');
-      summary.setAttribute('tabindex','0');
-      summary.setAttribute('aria-expanded','false');
-      summary.innerHTML = `
-        <b>${htmlEscape((nome||`Funcionário ${i+1}`).toUpperCase())}</b>
-        <small>${htmlEscape(cargo||'—')} · ${htmlEscape(setorVal||'—')} · ${htmlEscape(turno||'SEM TURNO')} · Folga ${htmlEscape(folgaTxt||'—')}</small>
-        <button type="button" class="toggle" aria-label="Expandir">▾</button>
-      `;
-      row.appendChild(summary);
-      const fields = document.createElement('div');
-      fields.className = 'emp-fields';
-      fields.innerHTML = `
-        <label class="full">
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Matrícula</span>
-          <input class="ed-matricula" placeholder="Ex: 00214" inputmode="numeric" value="${htmlEscape(matricula)}">
-        </label>
-        <label class="full">
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Nome</span>
-          <input class="ed-nome" placeholder="Nome completo" value="${htmlEscape(nome)}">
-        </label>
-        <label class="full">
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Cargo</span>
-          <input class="ed-cargo" placeholder="Cargo" value="${htmlEscape(cargo)}">
-        </label>
-        <label class="full">
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Horário habitual</span>
-          <input class="ed-horario" placeholder="Ex.: 07:40-16:00" value="${htmlEscape(horario)}">
-        </label>
-        <label>
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Setor</span>
-          <select class="ed-setor">${setorHTML}</select>
-        </label>
-        <label class="ed-subsetor-wrap" style="display:${normalizeStr(setorVal)==='mercearia'?'block':'none'}">
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Subsetor</span>
-          <select class="ed-subsetor">${subsetorHTML}</select>
-        </label>
-        <label>
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Turno</span>
-          <select class="ed-turno">${turnoHTML}</select>
-        </label>
-        <label>
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Folga fixa</span>
-          <select class="ed-folga">${folgaHTML}</select>
-        </label>
-        <label>
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Segunda folga fixa (opcional)</span>
-          <select class="ed-folga-extra">${editorFolgaExtra(folgaExtraValor)}</select>
-        </label>
-        <label>
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Situação operacional</span>
-          <select class="ed-situacao" title="Situação operacional do quadro">${situacaoHTML}</select>
-        </label>
-        <label>
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Status original do ERP</span>
-          <input class="ed-status-erp" value="${htmlEscape(statusErp)}" placeholder="Não informado pelo ERP" readonly>
-        </label>
-        <label>
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Situação detalhada do ERP</span>
-          <input class="ed-situacao-detalhe" value="${htmlEscape(situacaoDetalhe)}" placeholder="Não informado pelo ERP" readonly>
-        </label>
-        <label>
-          <span style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-2);margin-bottom:5px">Data de admissão (dd/mm/aaaa)</span>
-          <input class="ed-admissao" value="${htmlEscape(admissaoBR(admissao))}" placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10">
-        </label>
-        <label class="check-row full">
-          <input type="checkbox" class="ed-apto-dom" ${aptoChecked?'checked':''}>
-          <span>Não apto a trabalhar domingo</span>
-        </label>
-        <button type="button" class="emp-remove full">🗑️ Excluir funcionário</button>
-      `;
-      row.appendChild(fields);
-      const sitSel = fields.querySelector('.ed-situacao');
-      if(sitSel) sitSel.value = String(situacao||'A').toUpperCase();
-      const horarioInput = fields.querySelector('.ed-horario');
-      if(horarioInput) horarioInput.value = horario;
-      const toggle = summary.querySelector('.toggle');
-      function setOpen(open){ row.classList.toggle('open', open); toggle.textContent = open ? '▴' : '▾'; summary.setAttribute('aria-expanded', open ? 'true' : 'false'); }
-      summary.addEventListener('click', e => { if(e.target.closest('.toggle')) return; setOpen(!row.classList.contains('open')); });
-      summary.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); setOpen(!row.classList.contains('open')); } });
-      toggle.addEventListener('click', e => { e.stopPropagation(); setOpen(!row.classList.contains('open')); });
-      // V154: o resumo do cartão acompanha o que foi escolhido
-      const atualizarResumo = () => {
-        const v = sel => fields.querySelector(sel);
-        const fs = v('.ed-folga'), nomeV = (v('.ed-nome')?.value || '').trim(), cargoV = (v('.ed-cargo')?.value || '').trim();
-        const setorV = v('.ed-setor')?.value || '', turnoV = v('.ed-turno')?.value || '', folgaV = fs ? (fs.options[fs.selectedIndex]?.text || '') : '';
-        const b = summary.querySelector('b'), sm = summary.querySelector('small');
-        if(b) b.textContent = (nomeV || `Funcionário ${i+1}`).toUpperCase();
-        if(sm) sm.textContent = `${cargoV || '—'} · ${setorV || '—'} · ${turnoV || 'SEM TURNO'} · Folga ${folgaV || '—'}`;
-      };
-      fields.addEventListener('change', atualizarResumo);
-      fields.addEventListener('input', atualizarResumo);
-      const setorSel = fields.querySelector('.ed-setor');
-      setorSel?.addEventListener('change', () => {
-        const wrap = fields.querySelector('.ed-subsetor-wrap');
-        if(wrap) wrap.style.display = normalizeStr(setorSel.value) === 'mercearia' ? 'block' : 'none';
-      });
-      fields.querySelector('.emp-remove')?.addEventListener('click', () => {
-        if(confirm('Remover este funcionário da equipe?')){row.remove();limparSugestaoFolgasEditor();}
-      });
-    });
-  }
-  window.v45UpgradeEditor = upgradeEmployeeEditor;
-  document.getElementById('btnEditarEquipe')?.addEventListener('click', () => setTimeout(upgradeEmployeeEditor, 30));
-  const editorRows = document.getElementById('equipeEditorRows');
-  if(editorRows){
-    new MutationObserver(() => {
-      if(!editorRows.querySelector('.emp-card') && editorRows.querySelector('.editor-row')) upgradeEmployeeEditor();
-    }).observe(editorRows, { childList:true, subtree:false });
-  }
+  // V448: cartões renderizados diretamente pelo editor, sem reconstrução por observer.
+  window.v45UpgradeEditor=()=>{};
 
   function ensureTableLegend(){
     const wrap = document.querySelector('#tabelaCard .table-wrap');
@@ -14839,12 +14791,25 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   let lidos=new Map();   // `${setor}|${ano}|${mes}` → {setor,ano,mes,pessoas:[{chave,nome,mat,cargo,dom,fer}]}
   function resumir(p){
-    if(!p || p.system!=='SETORES' || !p.config) return null;
-    const ano=Number(p.config.ano), mes=Number(p.config.mes), setor=String(p.config.setor||'').trim();
-    if(!ano || !(mes>=0&&mes<=11) || !setor) return null;
-    const eqp=(p.equipe&&(p.equipe.atual||p.equipe.todas))||[]; const r=p.resultado||{};
-    const cont=(obj)=>{ const m=new Map(); Object.values(obj||{}).forEach(a=>{ if(Array.isArray(a)) [...new Set(a.map(Number))].forEach(i=>m.set(i,(m.get(i)||0)+1)); }); return m; };
+    const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+    const texto=(v,max)=>typeof v==='string'&&v.length<=max;
+    if(!obj(p)||p.system!=='SETORES'||!obj(p.config)||!obj(p.equipe)||!obj(p.resultado))return null;
+    if(!texto(p.config.setor,200))return null;
+    const ano=Number(p.config.ano), mes=Number(p.config.mes), setor=p.config.setor.trim();
+    if(!Number.isInteger(ano)||ano<1900||ano>2200||!Number.isInteger(mes)||mes<0||mes>11||!setor)return null;
+    const eqp=p.equipe.atual||p.equipe.todas, r=p.resultado;
+    if(!Array.isArray(eqp)||eqp.length>10000||!eqp.every(f=>obj(f)&&texto(f.nome,300)&&
+      (f.matricula==null||texto(f.matricula,100)||Number.isSafeInteger(f.matricula))&&
+      (f.cargo==null||texto(f.cargo,300))))return null;
+    const cont=(objeto)=>{const m=new Map();if(objeto==null)return m;
+      if(!obj(objeto)||Object.keys(objeto).length>42)return null;
+      for(const a of Object.values(objeto)){
+        if(!Array.isArray(a)||a.length>10000||!a.every(i=>(typeof i==='number'||typeof i==='string'&&/^\d+$/.test(i))&&Number.isInteger(Number(i))&&Number(i)>=0&&Number(i)<eqp.length))return null;
+        for(const i of new Set(a.map(Number)))m.set(i,(m.get(i)||0)+1);
+      }return m;
+    };
     const dom=cont(r.trabalhoDomingo), fer=cont(r.trabalhoFeriado);
+    if(!dom||!fer)return null;
     const temEscala=dom.size>0;
     const pessoas=eqp.map((f,i)=>({chave:f.matricula?('M'+String(f.matricula).replace(/^0+/,'')):('N'+semAc(f.nome)),nome:f.nome,mat:f.matricula||'',cargo:f.cargo||'',dom:dom.get(i)||0,fer:fer.get(i)||0}));
     return {setor,ano,mes,pessoas,temEscala};
@@ -14883,7 +14848,9 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
   }
   function csv(){
     const {meses,pes}=juntar(estado.setor,estado.ano); const lin=[...pes.values()].sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
-    const q=v=>{ v=String(v??''); return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+    // Excel/Calc podem interpretar números, sinais e controles como fórmulas,
+    // mesmo quando a célula está entre aspas. Neutralize antes de escapar CSV.
+    const q=v=>{ v=String(v??''); if(/^[\s\p{Cf}\u0000-\u001F\u007F]*[=+@\-＝＋＠－]|^[\u0000-\u001F\u007F]/u.test(v))v="'"+v; return /[;"\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
     const cab=['Matrícula','Nome','Cargo',...MESES.flatMap(n=>[n+' domingos',n+' feriados']),'Total domingos','Total feriados'];
     const linhas=lin.map(o=>{ let td=0,tf=0; const c=MESES.flatMap((n,m)=>{ const x=o.m[m]; if(!meses.has(m)||!x) return ['','']; td+=x.dom; tf+=x.fer; return [x.dom,x.fer]; }); return [o.mat,o.nome,o.cargo,...c,td,tf].map(q).join(';'); });
     const blob=new Blob(['﻿'+[cab.map(q).join(';'),...linhas].join('\r\n')],{type:'text/csv;charset=utf-8'});
@@ -14900,11 +14867,28 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     fundo.querySelector('#v217RelAno').innerHTML=anos.map(a=>`<option ${a===estado.ano?'selected':''}>${a}</option>`).join('');
     fundo.querySelector('.v217-rel-corpo').innerHTML=tabela();
   }
+  let lendoHistoricos=false;
   async function lerArquivos(files){
+    if(lendoHistoricos){window.showToast?.('Aguarde a leitura dos históricos anteriores.','warn');return;}
     let ok=0, ruins=0;
-    for(const f of files){ try{ const r=resumir(JSON.parse(await f.text())); if(r&&r.temEscala){ lidos.set(`${r.setor}|${r.ano}|${r.mes}`,r); ok++; estado.setor=r.setor; estado.ano=r.ano; } else ruins++; }catch(e){ ruins++; } }
+    const lote=Array.from(files||[]),max=25*1024*1024;
+    if(lote.length>20||lote.some(f=>!Number.isSafeInteger(f.size)||f.size<0||f.size>max)||lote.reduce((a,f)=>a+f.size,0)>2*max){
+      window.showToast?.('Os históricos ultrapassam o limite de leitura (20 arquivos, 25 MB por arquivo, 50 MB por lote).','warn',true);return;
+    }
+    lendoHistoricos=true;
+    try{
+    let total=[...lidos.values()].reduce((a,r)=>a+r.pessoas.length,0);
+    for(const f of lote){try{
+      const r=resumir(JSON.parse(await f.text()));
+      if(!r||!r.temEscala){ruins++;continue;}
+      const chave=JSON.stringify([r.setor,r.ano,r.mes]),anterior=lidos.get(chave);
+      const novoTotal=total-(anterior?.pessoas.length||0)+r.pessoas.length;
+      if((!anterior&&lidos.size>=240)||novoTotal>100000){ruins++;continue;}
+      lidos.set(chave,r);total=novoTotal;ok++;estado.setor=r.setor;estado.ano=r.ano;
+    }catch(e){ruins++;}}
     window.showToast?.(`📊 ${ok} histórico(s) juntado(s) ao relatório.`+(ruins?` ${ruins} arquivo(s) não são histórico de setor com escala gerada.`:''),ruins?'warn':'ok',!!ruins);
     desenhar();
+    }finally{lendoHistoricos=false;}
   }
   function abrir(){
     document.querySelector('.v207-fundo')?.remove();
@@ -15378,7 +15362,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
         sel=wrap.querySelector('select');
       }
       const dest=row.dataset.loanDestination||'';
-      if(dest&&[...sel.options].some(o=>o.value===dest))sel.value=dest;
+      if(!situacao.dataset.loanBound&&dest&&[...sel.options].some(o=>o.value===dest))sel.value=dest;
       const wrap=sel.closest('.ed-emprestimo-wrap');
       const atualizar=()=>{const ep=String(situacao.value||'A').toUpperCase()==='EP';wrap.style.display=ep?'block':'none';sel.required=ep;if(!ep)sel.value='';};
       if(!situacao.dataset.loanBound){situacao.addEventListener('change',atualizar);situacao.dataset.loanBound='1';}
@@ -15390,7 +15374,7 @@ $('btnGerarFinal')?.addEventListener('click', e => { e.preventDefault(); $('btnG
     const dados=rows||equipe.map(f=>({...f,folga:normalizarFolgaFixa(f.folgaFixa,2),pendente:!!f.folgaPendente,aptoDomingo:f.aptoDomingo!==false,setor:f.setorOrigemEmprestimo||f.setor,situacao:f.situacaoCadastro||f.situacao,setorEmprestimo:f.setorEmprestimo||''}));   // V251: folga/pendente faltavam (o editor mostrava Terça para todos e salvar trocava a folga de todo mundo)
     renderOriginal(dados);
     document.querySelectorAll('#equipeEditorRows .editor-row').forEach((row,i)=>{row.dataset.loanDestination=String(dados[i]?.setorEmprestimo||'');});
-    setTimeout(garantirCamposEmprestimo,40);
+    garantirCamposEmprestimo();
   };
   const coletarOriginal=coletarEquipeEditor;
   coletarEquipeEditor=function(){garantirCamposEmprestimo();return coletarOriginal();};
@@ -21613,6 +21597,30 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   var SUPA_URL = 'https://hyptbwebjoqfcjzobuoy.supabase.co';
   var SUPA_KEY = 'sb_publishable_FCkgV3Axtnp6WMygwb9eeg_g7EoOLFO';
   var SUPA_CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js';
+  var SUPA_SRI = 'sha384-WmjsOVSSw3JNqIKfmDU35+uddOzBdP9PlYIWCg7xdnVOesjWVGpRcooOVheFFwH4';
+  const AUTH_KEY='escala-setores-codigo-auth',AUTH_EPOCH=AUTH_KEY+'.logout';
+  let authGeracao=0,authGuarda=null,logoutIncompleto=false;
+  let canalLogout=null;
+  try{if(typeof BroadcastChannel==='function')canalLogout=new BroadcastChannel(AUTH_KEY+'.sessao');}catch(e){console.warn('Canal de encerramento entre abas indisponível',e);}
+  // Não use o token como identificador numa mensagem entre abas. O session_id
+  // do JWT permanece igual no refresh; a troca por outra sessão invalida o
+  // adaptador antigo. Para formatos antigos, a igualdade literal é conservadora.
+  function identidadeSessao(valor){
+    if(!valor)return null;
+    try{
+      const sessao=JSON.parse(valor),parte=sessao.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+      const id=JSON.parse(atob(parte)).session_id;
+      if(typeof id==='string'&&id)return 'sid:'+id;
+    }catch(e){}
+    return 'valor:'+valor;
+  }
+  function estadoAuth(){try{return {marca:localStorage.getItem(AUTH_EPOCH),token:localStorage.getItem(AUTH_KEY)};}catch(e){return null;}}
+  function apagarAuth(){
+    try{
+      for(const k of [AUTH_KEY,AUTH_KEY+'-code-verifier',AUTH_KEY+'-user'])localStorage.removeItem(k);
+      return [AUTH_KEY,AUTH_KEY+'-code-verifier',AUTH_KEY+'-user'].every(k=>localStorage.getItem(k)===null);
+    }catch(e){return false;}
+  }
 
   var LSK_FILA = 'escalaSync.fila.' + APP;        // fila offline (por app)
   var LSK_META = 'escalaSync.loja.' + APP;        // {id, nome} da loja vinculada
@@ -21710,30 +21718,35 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   async function estadoFPRE(filial){
     if(!navigator.onLine)return {status:'indisponivel'};
     try{
-      const c=await carregarSupa(),{data:u,error:falha}=await c.auth.getSession();
-      if(falha)return {status:'indisponivel'};
+      const c=await carregarSupa();if(!clienteVigente(c))return {status:'indisponivel'};
+      const {data:u,error:falha}=await c.auth.getSession();
+      if(falha||!clienteVigente(c))return {status:'indisponivel'};
       if(!u?.session?.user?.id)return {status:'sem-autorizacao'};
       const {data,error}=await c.rpc('estado_fpre815_setores',{p_filial:filial});
-      return !error&&data?data:{status:'indisponivel'};
+      return !error&&data&&clienteVigente(c)?data:{status:'indisponivel'};
     }catch(e){return {status:'indisponivel'};}
   }
   async function iniciarFPRE(filial,matriculas){
     if(!navigator.onLine)return {status:'indisponivel'};
     try{
-      const c=await carregarSupa(),{data:u}=await c.auth.getUser();
+      const c=await carregarSupa();if(!clienteVigente(c))return {status:'indisponivel'};
+      const {data:u}=await c.auth.getUser();
+      if(!clienteVigente(c))return {status:'indisponivel'};
       if(!u?.user?.id)return {status:'sem-autorizacao'};
       const {data,error}=await c.rpc('iniciar_fpre815_setores',{p_filial:filial,p_matriculas:matriculas,p_confirmado:true});
-      if(error||!data)return {status:'indisponivel'};
+      if(error||!data||!clienteVigente(c))return {status:'indisponivel'};
       if(data.status==='valido'&&data.loja_id)return {status:'valido',filial,loja:data.loja_id,usuario:u.user.id,matriculas};
       return {status:data.status};
     }catch(e){return {status:'indisponivel'};}
   }
   async function validarFPRE(filial,matriculas){
     if(!navigator.onLine)return {status:'indisponivel'};
-    try{const c=await carregarSupa(), {data:u}=await c.auth.getUser();
+    try{const c=await carregarSupa();if(!clienteVigente(c))return {status:'indisponivel'};
+      const {data:u}=await c.auth.getUser();
+      if(!clienteVigente(c))return {status:'indisponivel'};
       if(!u?.user?.id)return {status:'sem-autorizacao'};
       const {data,error}=await c.rpc('validar_fpre815_setores',{p_filial:filial,p_matriculas:matriculas});
-      if(error||!data)return {status:'indisponivel'};
+      if(error||!data||!clienteVigente(c))return {status:'indisponivel'};
       if(data.status==='valido'&&data.loja_id)return {status:'valido',filial,loja:data.loja_id,usuario:u.user.id,matriculas};
       return {status:data.status};
     }catch(e){return {status:'indisponivel'};}
@@ -21742,17 +21755,17 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   async function salvarPendenciaFPRE(origem,payload){
     if(!origem||origem!==ST.importacao||!navigator.onLine)return null;
     const c=await carregarSupa();
-    if(origem!==ST.importacao)return null;
+    if(origem!==ST.importacao||!clienteVigente(c))return null;
     const moavi=payload?.resultado?.estadoFinalMes?.moavi;
     const {data,error}=await c.rpc(moavi?'salvar_pendencia_moavi_setores':'salvar_pendencia_setores',{p_filial:origem.filial,p_matriculas:origem.matriculas,p_payload:payload,p_confirmado:true});
-    return !error&&data?.status==='pendente'&&data.id ? data.id : null;
+    return !error&&clienteVigente(c)&&origem===ST.importacao&&data?.status==='pendente'&&data.id ? data.id : null;
   }
   async function lerPendenciasFPRE(origem,id=null){
     if(!origem||origem!==ST.importacao||!navigator.onLine)throw new Error('Confira a planilha e a conexão.');
     const c=await carregarSupa();
-    if(origem!==ST.importacao)throw new Error('A planilha mudou.');
+    if(origem!==ST.importacao||!clienteVigente(c))throw new Error('A planilha mudou ou a sessão foi encerrada.');
     const {data,error}=await c.rpc('abrir_pendencias_setores',{p_filial:origem.filial,p_matriculas:origem.matriculas,p_id:id});
-    if(error||origem!==ST.importacao||data?.status!=='ok')throw new Error('Confira o código e a FPRE815 usada no envio.');
+    if(error||!clienteVigente(c)||origem!==ST.importacao||data?.status!=='ok')throw new Error('Confira o código e a FPRE815 usada no envio.');
     return id?data.payload:data.itens;
   }
 
@@ -21799,14 +21812,15 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
       return serializarEnvio(async()=>{
         try{
           if(ST.fpre!==fpre||!navigator.onLine||!continua())return 'nao-confirmado';
-          const c=await carregarSupa(), u=await c.auth.getUser();
-          if(u?.data?.user?.id!==fpre.usuario||ST.fpre!==fpre||!continua())return 'nao-confirmado';
+          const c=await carregarSupa();if(!clienteVigente(c))return 'nao-confirmado';
+          const u=await c.auth.getUser();
+          if(!clienteVigente(c)||u?.data?.user?.id!==fpre.usuario||ST.fpre!==fpre||!continua())return 'nao-confirmado';
           // Uma fila antiga do mesmo setor/mês pode sobrescrever o envio mais novo.
           // Sem acesso à fila ou com item nesse endereço, não enviar por fora dela.
           const fila=JSON.parse(localStorage.getItem(LSK_FILA)||'{}');
           if(!fila||typeof fila!=='object'||fila[it.localKey])return 'armazenamento';
           const r=await enviarItem(c,fpre,it);
-          if(!reciboDoEnvio(r,it))return 'nao-confirmado';
+          if(!clienteVigente(c)||ST.fpre!==fpre||!reciboDoEnvio(r,it))return 'nao-confirmado';
           if(ST.fpre===fpre&&continua())window.v217MarcarGuardado?.(it.payload);
           return 'confirmado';
         }catch(e){return 'armazenamento';}
@@ -21818,29 +21832,64 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
 
   // ---- carregar supabase-js sob demanda ----
   function carregarSupa(){
+    if(!navigator.onLine)return Promise.reject(new Error('offline'));
+    let atual=estadoAuth();
+    if(!atual)return Promise.reject(new Error('armazenamento-auth-indisponivel'));
+    if(logoutIncompleto||String(atual.marca||'').startsWith('bloqueado:')){
+      if(!apagarAuth())return Promise.reject(new Error('encerramento-local-incompleto'));
+      logoutIncompleto=false;
+      // A marca de bloqueio só pode ser substituída se o armazenamento
+      // confirmou que os segredos foram removidos.
+      if(String(atual.marca||'').startsWith('bloqueado:')&&!lsSet(AUTH_EPOCH,'encerrado:'+Date.now()+'-'+Math.random()))
+        return Promise.reject(new Error('armazenamento-auth-indisponivel'));
+      atual=estadoAuth();if(!atual)return Promise.reject(new Error('armazenamento-auth-indisponivel'));
+    }
+    if(authGuarda&&!authGuarda.vigente())encerrarSessaoLocal();
     if(ST.supa) return Promise.resolve(ST.supa);
     if(ST.carregando) return ST.carregando;
+    const geracao=authGeracao, marca=atual.marca;
+    const guarda={marca,nasceu:Date.now(),identidade:identidadeSessao(atual.token),revogada:false};
+    authGuarda=guarda;
+    function vigente(){
+      if(guarda.revogada||authGeracao!==geracao)return false;
+      const e=estadoAuth(),id=identidadeSessao(e?.token);
+      // A ausência da chave é uma barreira síncrona mesmo se a gravação
+      // da marca falhou por quota e o evento de outra aba ainda está na fila.
+      if(!e||e.marca!==marca||(guarda.identidade&&guarda.identidade!==id)){
+        guarda.revogada=true;return false;
+      }
+      if(id)guarda.identidade=id;
+      return true;
+    }
+    guarda.vigente=vigente;
+    const storage={
+      getItem:k=>vigente()?lsGet(k):null,
+      setItem:(k,v)=>{if(!vigente())return;if(lsSet(k,v)&&k===AUTH_KEY)guarda.identidade=identidadeSessao(v);},
+      removeItem:k=>{if(!vigente())return;lsDel(k);if(k===AUTH_KEY&&guarda.identidade)guarda.revogada=true;}
+    };
     ST.carregando = new Promise(function(res, rej){
-      if(!navigator.onLine){ ST.carregando=null; return rej(new Error('offline')); }
       var s = document.createElement('script');
-      s.src = SUPA_CDN; s.async = true;
+      s.src = SUPA_CDN; s.integrity=SUPA_SRI; s.crossOrigin='anonymous'; s.async = true;
       s.onload = function(){
         try{
+          if(!vigente())return rej(new Error('sessao-encerrada'));
           var lib = window.supabase;
           if(!lib || !lib.createClient){ ST.carregando=null; return rej(new Error('lib')); }
-          ST.supa = lib.createClient(SUPA_URL, SUPA_KEY, { auth:{ persistSession:true, autoRefreshToken:true, storageKey:'escala-setores-codigo-auth' } });
+          ST.supa = lib.createClient(SUPA_URL, SUPA_KEY, { auth:{ persistSession:true, autoRefreshToken:true, storageKey:AUTH_KEY, storage } });
           res(ST.supa);
-        }catch(e){ ST.carregando=null; rej(e); }
+        }catch(e){ if(vigente())ST.carregando=null; rej(e); }
       };
-      s.onerror = function(){ ST.carregando=null; rej(new Error('cdn')); };
+      s.onerror = function(){ if(vigente())ST.carregando=null; rej(new Error('cdn')); };
       document.head.appendChild(s);
     });
     return ST.carregando;
   }
 
+  function clienteVigente(c){return !!c&&c===ST.supa&&!!authGuarda?.vigente();}
   function sessaoAtual(){
     return carregarSupa().then(function(c){
-      return c.auth.getSession().then(function(r){ ST.user = r && r.data && r.data.session ? r.data.session.user : null; return ST.user; });
+      if(!clienteVigente(c))return null;
+      return c.auth.getSession().then(function(r){ if(!clienteVigente(c))return null; ST.user = r && r.data && r.data.session ? r.data.session.user : null; return ST.user; });
     });
   }
 
@@ -21855,6 +21904,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   }
   function flush(opts){ return serializarEnvio(()=>enviarFila(opts)); }
   function enviarItem(c,fpre,it){
+    if(!clienteVigente(c)||ST.fpre!==fpre)return Promise.resolve({error:{message:'sessao-encerrada'}});
     const id=APP+'|'+fpre.loja+'|'+(it.setor||'')+'|'+it.ano+'-'+it.mes;
     return c.rpc('salvar_escala_setores', {p_id:id,p_loja_id:fpre.loja,p_app:APP,p_setor:it.setor,
               p_ano:it.ano,p_mes:it.mes,p_payload:it.payload,p_versao:it.versao,p_device:it.device});
@@ -21868,21 +21918,23 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     const fpre=ST.fpre;
     if(!navigator.onLine||!fpre){ return Promise.resolve({ enviados:0, motivo:'sem-rede-ou-loja-validada' }); }
     return carregarSupa().then(function(c){
+      if(!clienteVigente(c))return {enviados:0,motivo:'deslogado'};
       return c.auth.getUser().then(function(u){
-        if(u?.data?.user?.id!==fpre.usuario||ST.fpre!==fpre){ return { enviados:0, motivo:'deslogado' }; }
+        if(!clienteVigente(c)||u?.data?.user?.id!==fpre.usuario||ST.fpre!==fpre){ return { enviados:0, motivo:'deslogado' }; }
         var itens = filaLer(), chaves = Object.keys(itens).filter(k=>itens[k].loja===fpre.loja&&itens[k].usuario===fpre.usuario), enviados = 0, i = 0;
         function passo(){
           if(i >= chaves.length){ if(!opts.silencioso) toast('☁️ Histórico sincronizado na nuvem ('+enviados+').'); atualizarBadge(); return { enviados:enviados }; }
           var k = chaves[i++], it = itens[k];
-          if(ST.fpre!==fpre)return {enviados:enviados,motivo:'mudou-filial'};
+          if(ST.fpre!==fpre||!clienteVigente(c))return {enviados:enviados,motivo:'mudou-filial'};
           return enviarItem(c,fpre,it)
             .then(function(r){
+              if(!clienteVigente(c)||ST.fpre!==fpre)return {enviados,motivo:'mudou-filial'};
               if(!reciboDoEnvio(r,it)){
                 window.v432ResultadoFila?.(it.payload,false);
                 if(opts.silencioso&&ST.fpre===fpre)toast('A nuvem não confirmou o envio; a escala continua na fila.','warn');
                 return {enviados,erro:r?.error?.message||'recibo-nao-confirmado'};
               }
-              if(ST.fpre!==fpre)return {enviados,motivo:'mudou-filial'};
+              if(ST.fpre!==fpre||!clienteVigente(c))return {enviados,motivo:'mudou-filial'};
               // A fila pode ter recebido outra edição enquanto o servidor respondia.
               if(JSON.stringify(filaLer()[k])!==JSON.stringify(it)){window.v432ResultadoFila?.(it.payload,false);return passo();}
               filaDel(k);
@@ -21904,11 +21956,12 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     const fpre=ST.fpre;
     if(!fpre)return Promise.reject(new Error('Importe uma FPRE815 validada para abrir o histórico da filial.'));
     return carregarSupa().then(async c=>{
+      if(!clienteVigente(c))throw new Error('Sessão encerrada.');
       const {data:u}=await c.auth.getUser();
-      if(u?.user?.id!==fpre.usuario||ST.fpre!==fpre)throw new Error('Valide novamente a planilha.');
+      if(!clienteVigente(c)||u?.user?.id!==fpre.usuario||ST.fpre!==fpre)throw new Error('Valide novamente a planilha.');
       const {data,error}=await c.from('escala_historico').select('id,setor,ano,mes,payload,updated_at')
         .eq('app',APP).eq('loja_id',fpre.loja).order('ano',{ascending:false}).order('mes',{ascending:false});
-      if(error||ST.fpre!==fpre)throw new Error('O histórico desta filial não pôde ser aberto.');
+      if(error||!clienteVigente(c)||ST.fpre!==fpre)throw new Error('O histórico desta filial não pôde ser aberto.');
       return data||[];
     });
   }
@@ -21918,11 +21971,16 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   // V375: compartilha a entrada anônima entre geração e resgate.
   let entrandoAnonimo=null;
   async function sessaoAnonima(c){
+    if(!clienteVigente(c))return false;
     const {data,error}=await c.auth.getSession();
-    if(error)return false;
+    if(error||!clienteVigente(c))return false;
     if(data?.session)return data.session.user?.is_anonymous===true;
-    if(!entrandoAnonimo)entrandoAnonimo=Promise.resolve(c.auth.signInAnonymously())
-      .then(r=>!r.error&&r.data?.session?.user?.is_anonymous===true).finally(()=>{entrandoAnonimo=null;});
+    if(!entrandoAnonimo){
+      const trabalho=Promise.resolve(c.auth.signInAnonymously())
+        .then(r=>clienteVigente(c)&&!r.error&&r.data?.session?.user?.is_anonymous===true)
+        .finally(()=>{if(entrandoAnonimo===trabalho)entrandoAnonimo=null;});
+      entrandoAnonimo=trabalho;
+    }
     return entrandoAnonimo;
   }
   async function gerarCodigoFilial(filial,pin){
@@ -21932,9 +21990,9 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(!/^[0-9]{6}$/.test(pin))return {status:'pin-invalido'};
     try{
       const c=await carregarSupa();
-      if(!await sessaoAnonima(c))return {status:'sem-autorizacao'};
+      if(!await sessaoAnonima(c)||!clienteVigente(c))return {status:'sem-autorizacao'};
       const {data,error}=await c.rpc('gerar_codigo_setores',{p_filial:escopo,p_pin:pin});
-      if(error||!data)return {status:'indisponivel'};
+      if(error||!data||!clienteVigente(c))return {status:'indisponivel'};
       if(data.status!=='valido')return {status:data.status};
       return /^[0-9a-f]{32}$/.test(data.codigo)?{status:'valido',codigo:data.codigo,expira_em:data.expira_em}:{status:'indisponivel'};
     }catch{return {status:'indisponivel'};}
@@ -21945,17 +22003,50 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
     if(!/^[0-9a-f]{32}$/.test(v))return {status:'codigo-invalido'};
     try{
       const c=await carregarSupa();
-      if(!await sessaoAnonima(c))return {status:'indisponivel'};
+      if(!await sessaoAnonima(c)||!clienteVigente(c))return {status:'indisponivel'};
       const {data,error}=await c.rpc('resgatar_codigo_setores',{p_escopo:escopo,p_codigo:v});
-      return !error&&data?data:{status:'indisponivel'};
+      return !error&&data&&clienteVigente(c)?data:{status:'indisponivel'};
     }catch(e){return {status:'indisponivel'};}
   }
-  function sair(){
+  function encerrarSessaoLocal(){
+    const c=ST.supa;
+    authGeracao++; if(authGuarda)authGuarda.revogada=true; authGuarda=null; ST.supa=null; ST.carregando=null; ST.user=null; entrandoAnonimo=null;
+    try{Promise.resolve(c?.auth?.stopAutoRefresh?.()).catch(()=>{});}catch(e){console.warn('Não foi possível parar a renovação da sessão',e);}
     desligarAutomaticoFPRE();
-    fechar();
+    // Invalida trabalhos assíncronos de autorização que capturaram a referência anterior.
+    if(ST.importacao)ST.importacao={...ST.importacao};
     if(ST.importacao)usarFilialLocalFPRE(ST.importacao.filial);else limparFilialFPRE();
-    if(!navigator.onLine)return;
-    carregarSupa().then(c=>c.auth.signOut({scope:'local'})).catch(()=>{});
+  }
+  function encerrarOutraAba(falhou=false){
+    if(falhou)logoutIncompleto=true;
+    encerrarSessaoLocal();fechar();
+  }
+  window.addEventListener('storage',e=>{
+    if(e.key===AUTH_EPOCH&&(!authGuarda||authGuarda.marca!==e.newValue)){
+      encerrarOutraAba(String(e.newValue||'').startsWith('bloqueado:'));
+    }else if(e.key===AUTH_KEY&&e.oldValue&&e.newValue===null&&
+      (!authGuarda||authGuarda.identidade===identidadeSessao(e.oldValue))){
+      encerrarOutraAba();
+    }
+  });
+  if(canalLogout)canalLogout.onmessage=e=>{
+    const m=e.data;
+    if(!m||m.tipo!=='encerrar'||!Number.isFinite(m.em))return;
+    if(!authGuarda||authGuarda.nasceu<=m.em)encerrarOutraAba(m.falhou===true);
+  };
+  function sair(){
+    // A revogação no servidor é tentativa apenas quando há rede. O logout
+    // local é imediato, inclusive offline, e não remove escalas nem rascunhos.
+    const c=ST.supa;
+    if(navigator.onLine&&c)try{Promise.resolve(c.auth.signOut({scope:'local'})).catch(()=>{});}catch(e){console.warn('Não foi possível revogar a sessão remota',e);}
+    const em=Date.now();
+    // Liberte primeiro o token para que a marca caiba mesmo com quota cheia.
+    // A remoção já notifica as outras abas; BroadcastChannel é uma segunda via.
+    const apagado=apagarAuth();logoutIncompleto=!apagado;
+    lsSet(AUTH_EPOCH,(apagado?'encerrado:':'bloqueado:')+em+'-'+Math.random());
+    try{canalLogout?.postMessage({tipo:'encerrar',em,falhou:!apagado});}catch(e){}
+    encerrarSessaoLocal();fechar();
+    if(!apagado)toast('A sessão nesta aba foi encerrada, mas o navegador não confirmou a remoção local do código. Feche as outras abas e limpe somente os dados de autenticação antes de voltar à nuvem. Seu rascunho não foi apagado.','warn',true);
   }
   function pedirCodigoFPRE(filial){
     if(!navigator.onLine)return Promise.resolve(false);
@@ -22149,20 +22240,22 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
   // API pública (usada pelo app no "Guardar histórico" e pelos testes)
   // V381: o Gabriel usa a sessão do código para pedir ajuda à IA do PC. Só carrega a biblioteca se já houver sessão guardada no aparelho.
   async function tokenGabriel(){
-    if(!navigator.onLine||!lsGet('escala-setores-codigo-auth'))return null;
-    try{const c=await carregarSupa(),{data}=await c.auth.getSession();return data?.session?.access_token||null;}catch(e){return null;}
+    if(!navigator.onLine||!temCodigoGabriel())return null;
+    try{const c=await carregarSupa();if(!clienteVigente(c))return null;const {data}=await c.auth.getSession();return clienteVigente(c)&&temCodigoGabriel()?data?.session?.access_token||null:null;}catch(e){return null;}
   }
   window.escalaSync = { gerarCodigoFilial, autoAutorizadoFPRE, ligarAutomaticoFPRE, desligarAutomaticoFPRE, liberarAutomaticoFPRE, resgatarCodigo, estadoFPRE, pedirCodigoFPRE, registrarImportacaoFPRE, importacaoFPRE:()=>ST.importacao, liberarSalvamentoFPRE, salvarPendenciaFPRE, iniciarFPRE, usarFilialLocalFPRE, filialLocalFPRE:()=>ST.filialLocal, validarFPRE, usarFilialFPRE, limparFilialFPRE, filialFPRE:()=>ST.fpre?.filial||null, salvarOnlineFPRE, capturar:capturar, flush:flush, abrir:abrir, filaCount:filaCount, filaLer:filaLer,
                         _estado:function(){ return { user:!!ST.user, loja:ST.loja, pend:filaCount() }; } };
   window.escalaSync.tokenGabriel = tokenGabriel;   // V381
   // V383: "Me ensine" — envia a frase (já sem nomes) para gabriel_ensinar. Nunca lança: devolve um texto curto.
-  function temCodigoGabriel(){ return !!lsGet('escala-setores-codigo-auth'); }
+  function temCodigoGabriel(){ const e=estadoAuth();return !logoutIncompleto&&!!e?.token&&!String(e.marca||'').startsWith('bloqueado:')&&(!authGuarda||authGuarda.vigente()); }
   async function ensinarGabriel(d){
     if(!navigator.onLine) return 'offline';
     if(!temCodigoGabriel()) return 'sem-codigo';
     try{
       const c=await carregarSupa();
+      if(!clienteVigente(c)||!temCodigoGabriel())return 'sem-codigo';
       const {data,error}=await c.rpc('gabriel_ensinar',{p_frase:String(d?.frase||''),p_queria:String(d?.queria||''),p_resposta:String(d?.resposta||''),p_versao:String(d?.versao||'')});
+      if(!clienteVigente(c)||!temCodigoGabriel())return 'sem-codigo';
       if(error) return classificarErroEnsino(error);
       return ['ok','sem-codigo','limite','invalido'].includes(data)?data:'erro';
     }catch(e){ return classificarErroEnsino(e); }
@@ -23088,7 +23181,13 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    if(antes?.h===h&&antes.html===html&&antes.corpo===tabela.tBodies[0])return;
    const wrap=tabela.closest('.table-wrap'),mesmo=antes?.h===h;
    const esquerda=mesmo?wrap?.scrollLeft||0:0,topo=mesmo?wrap?.scrollTop||0:0;
+   const emFoco=tabela.contains(document.activeElement)?document.activeElement:null;
+   const anterior=emFoco?.dataset.moaviMat?emFoco:tabela.querySelector('td[data-moavi-mat][tabindex="0"]');
+   const m=anterior?.dataset.moaviMat,d=anterior?.dataset.moaviData;
    tabela.innerHTML=html;
+   const celulas=[...tabela.querySelectorAll('td[data-moavi-mat]')];
+   const alvo=celulas.find(c=>c.dataset.moaviMat===m&&c.dataset.moaviData===d)||celulas[0];
+   if(alvo){alvo.tabIndex=0;if(emFoco)alvo.focus({preventScroll:true});}
    if(wrap){wrap.scrollLeft=esquerda;wrap.scrollTop=topo;}
    tabelasMoavi.set(tabela,{h,html,corpo:tabela.tBodies[0]});
  }
@@ -23200,7 +23299,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
        let cl=t==='FOLGA'?'f':t==='FERIADO'?'folgafer':t==='FERIAS'||t==='AF'?'ferias':t==='TRABALHA'&&h.opcoes.feriados.includes(data)?'fer moavi-fer-trab':t==='TRABALHA'&&dt.getDay()===0?'dom':'t';
        if(t==='FOLGA')porDia[d]++;
        const edit=c&&!['AF','FERIAS','INDEFINIDA'].includes(t)&&!h.opcoes.balancos.includes(data)&&!herdadoMoavi(h,data);
-       const attrs=(edit?' data-moavi-mat="'+htmlEsc(mat(f.matricula))+'" data-moavi-data="'+htmlEsc(data)+'" tabindex="0" role="button" title="'+(t==='TRABALHA'&&!texto?'Trabalha · Toque para editar':'Toque para editar')+'"':'');
+       const attrs=(edit?' data-moavi-mat="'+htmlEsc(mat(f.matricula))+'" data-moavi-data="'+htmlEsc(data)+'" tabindex="-1" role="button" aria-label="'+htmlEsc(f.nome+' · '+data.split('-').reverse().join('/')+' · '+(texto||'Trabalha'))+'" title="'+(t==='TRABALHA'&&!texto?'Trabalha · Toque para editar':'Toque para editar')+'"':'');
        const td='<td class="'+cl+'"'+attrs+'>'+htmlEsc(texto)+'</td>';html+=td;
        const sug=t==='TRABALHA'&&!texto&&mapaSug.get(mat(f.matricula)+'|'+data);
        htmlPrevia+=sug?'<td class="t moavi-sug-comp"'+attrs+' data-moavi-previa-comp="'+htmlEsc(sug.origem)+'">Sug. F'+Number(sug.origem.slice(8))+'</td>':td;
@@ -23290,7 +23389,20 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    }catch(err){window.showToast?.(err.message,'warn',true);propostasMoavi.delete(h);calcularCompensacoes(h);}finally{b.disabled=false;}
  });
  document.addEventListener('click',e=>{const td=e.target.closest?.('[data-moavi-mat]');if(td&&ativo())editar(td);});
- document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('td[data-moavi-mat]')){e.preventDefault();editar(e.target);}});
+ function focarMoavi(td){const tabela=td.closest('table');if(!tabela)return;const antes=tabela.querySelector('td[data-moavi-mat][tabindex="0"]');if(antes&&antes!==td)antes.tabIndex=-1;td.tabIndex=0;}
+ document.addEventListener('focusin',e=>{if(e.target.matches?.('td[data-moavi-mat]'))focarMoavi(e.target);});
+ document.addEventListener('keydown',e=>{
+   const td=e.target;if(!td.matches?.('td[data-moavi-mat]'))return;
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();editar(td);return;}
+   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+   e.preventDefault();
+   const row=td.parentElement, step=e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1;
+   let alvo=null;
+   if(e.key==='Home'||e.key==='End'){const cs=[...row.querySelectorAll('td[data-moavi-mat]')];alvo=e.key==='Home'?cs[0]:cs.at(-1);}
+   else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){for(let i=td.cellIndex+step;i>=0&&i<row.cells.length;i+=step)if(row.cells[i].matches('td[data-moavi-mat]')){alvo=row.cells[i];break;}}
+   else{for(let r=step<0?row.previousElementSibling:row.nextElementSibling;r;r=step<0?r.previousElementSibling:r.nextElementSibling){const c=r.cells[td.cellIndex];if(c?.matches('td[data-moavi-mat]')){alvo=c;break;}}}
+   if(alvo)alvo.focus();
+ });
  async function otimizarImportado(h){
    const btn=$('btnOtimizarFolgas');if(!btn||btn.disabled)return;const antes=JSON.stringify(h.pessoas);btn.disabled=true;$('otimizarFolgasAviso').textContent='Gabriel está otimizando a escala importada…';
    try{const m=await api();const r=await new Promise((resolve,reject)=>{const w=new Worker(caminho()+'worker.mjs',{type:'module'});w.onmessage=e=>{w.terminate();e.data.ok?resolve(e.data.resultado):reject(Error(e.data.erro));};w.onerror=()=>{w.terminate();reject(Error('Falha no cálculo.'));};w.postMessage({dados:m.dadosHistorico(h),opcoes:h.opcoes});});if(ativo()!==h)return;if(JSON.stringify(h.pessoas)!==antes){$('otimizarFolgasAviso').textContent='A escala mudou; clique em Otimizar novamente.';return;}h.pessoas=r.pessoas;h.auditoria=r.auditoria;refletir(h);render(h);persistir();if(window.v437AutoMoavi())window.v431SalvarAutomatico?.();$('otimizarFolgasAviso').textContent=r.alteracoes.length+' ajustes aplicados; '+(r.auditoria.casadas?.length||0)+' pessoa(s) ainda com folgas consecutivas. '+(r.auditoria.jornadas?.length?'⚠️ Há jornadas de sete dias ou mais; confira o aviso da tabela.':'Nenhuma sequência de sete dias ou mais nos dias importados.')+' Confira a tabela.';}catch(e){$('otimizarFolgasAviso').textContent=e.message;}finally{btn.disabled=false;}
