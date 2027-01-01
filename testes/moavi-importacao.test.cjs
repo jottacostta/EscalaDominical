@@ -53,9 +53,20 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await p.locator('#comeceFechar:visible').click({timeout:2500}).catch(()=>{});
   await p.locator('[data-home-setor="Mercearia"]').evaluate(el=>el.click());
   await p.locator('.is-abrir:visible').first().evaluate(el=>el.click());
+  // Começar deliberadamente no mês anterior. A mudança de mês e a
+  // configuração do balanço devem concluir pelas rotinas da interface ANTES
+  // de capturar a escala. Atribuições diretas deixam feriados de dezembro
+  // pendentes e o sync V246 posterior preenche janeiro durante o teste.
+  await p.evaluate(()=>{$('ano').value='2026';$('mes').value='11';$('mes').dispatchEvent(new Event('change',{bubbles:true}));});
   await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Mercearia.txt',mimeType:'text/plain',buffer:Buffer.from(testeTXT)});
-  await p.waitForFunction(()=>equipe.length===10);
-  await p.evaluate(()=>{escalaSync.registrarImportacaoFPRE('05',equipe.map(f=>f.matricula));$('ano').value='2027';$('mes').value='0';datasBalanco=[{a:2027,m:0,d:24}];window.antesMoavi=JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado]);});
+  await p.waitForFunction(()=>equipe.length===10&&window.v246Balancos&&document.getElementById('v246Balancos'));
+  await p.evaluate(()=>{
+    escalaSync.registrarImportacaoFPRE('05',equipe.map(f=>f.matricula));
+    $('ano').value='2027';$('mes').value='0';$('mes').dispatchEvent(new Event('change',{bubbles:true}));
+    window.v246Balancos.escolher(2027,0,24);
+    window.antesMoavi=JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado]);
+  });
+  assert.deepEqual(await p.evaluate(()=>Object.keys(trabalhoFeriado).sort()),['1','20'],'só os feriados de janeiro após concluir a troca de competência');
   externo.length=0;
   await p.locator('#btnMenu').evaluate(el=>el.click());await p.locator('#menuOtimizarMoavi').click();
   const dlg=p.locator('dialog.moavi-dialog'),input=dlg.locator('input[type=file]');
@@ -76,7 +87,15 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.ok((await dlg.locator('section').allInnerTexts().then(xs=>xs.some(x=>x.includes('Intermediário')))));
   const dias=await dlg.getByRole('heading',{name:'4. Alterações para replicar na Moavi'}).locator('xpath=following-sibling::div[1]').locator('tbody tr td:nth-child(4)').allTextContents();
   assert.ok(dias.length>0&&!dias.includes('20/01')&&!dias.includes('24/01'));
-  assert.equal(await p.evaluate(()=>JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado])===window.antesMoavi),true);
+  // Força o tick tardio de persistência, ainda com a proposta aberta.
+  // Não pode normalizar uma competência incompleta nem tocar a escala.
+  const estados=await p.evaluate(()=>{
+    const antesSync=JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado]);
+    window.v246Balancos.sync();
+    return {inicial:JSON.parse(window.antesMoavi),antesSync:JSON.parse(antesSync),depoisSync:JSON.parse(JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado]))};
+  });
+  assert.deepEqual(estados.antesSync,estados.inicial,'A proposta não altera equipe, domingos ou feriados');
+  assert.deepEqual(estados.depoisSync,estados.inicial,'A sincronização tardia não altera a escala completa');
   assert.deepEqual(externo,[],'Nenhuma requisição externa durante importação e proposta');
   // O PWA instala os módulos de PDF e o worker localmente para acesso offline.
   // A cópia só é considerada pronta depois da ativação do pacote completo.
