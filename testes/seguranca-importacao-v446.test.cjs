@@ -69,6 +69,15 @@ test('Leitor PDF limita tamanho da página antes de criar canvas',async()=>{
  await assert.rejects(lerMoavi(new Uint8Array([0]),pdfjs,()=>{criou=true;}),/tamanho de página/);
  assert.deepEqual({liberou,criou,leu},{liberou:true,criou:false,leu:false});
 });
+test('V451: leitor Moavi desabilita avaliação e scripting do PDF',async()=>{
+ const {lerMoavi}=await import('../setores/moavi/leitor.mjs');
+ let opcoes,encerrou=false;
+ const pdfjs={getDocument(input){opcoes=input;return {promise:Promise.resolve({numPages:0}),destroy:async()=>{encerrou=true}};}};
+ await assert.rejects(lerMoavi(new Uint8Array([0]),pdfjs,()=>{}),/muitas páginas/);
+ assert.equal(opcoes.isEvalSupported,false);
+ assert.equal(opcoes.enableScripting,false);
+ assert.equal(encerrou,true);
+});
 test('Leitor PDF respeita limite de páginas do lote',async()=>{
  const {lerMoavi}=await import('../setores/moavi/leitor.mjs');
  let encerrou=false;

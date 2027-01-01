@@ -28,7 +28,7 @@ function horarioCelula(ts,data){
 export async function lerMoavi(bytes,pdfjs,canvasFactory,limites={}){
  if(!bytes||bytes.byteLength>25*1024*1024)throw Error('PDF acima de 25 MB. Divida o arquivo.');
  const maxPaginas=Math.min(64,limites.maxPaginas??64), maxPixels=16*1024*1024;
- const loader=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true,disableAutoFetch:true,disableStream:true,disableRange:true,maxImageSize:maxPixels,canvasMaxAreaInBytes:4*maxPixels});
+ const loader=pdfjs.getDocument({data:new Uint8Array(bytes),isEvalSupported:false,enableScripting:false,useSystemFonts:true,disableAutoFetch:true,disableStream:true,disableRange:true,maxImageSize:maxPixels,canvasMaxAreaInBytes:4*maxPixels});
  try{
   const doc=await loader.promise;if(!Number.isInteger(doc.numPages)||doc.numPages<1||doc.numPages>maxPaginas)throw Error('O PDF tem muitas páginas. Divida os arquivos por setor.');
   let meta=null;const pessoas=[],problemas=[];

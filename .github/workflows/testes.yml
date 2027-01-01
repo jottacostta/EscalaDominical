@@ -7,16 +7,37 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '37 7 * * 1' # auditoria de dependências semanal, em UTC
 
 concurrency:
-  group: testes-${{ github.event.pull_request.number || github.ref }}
+  group: testes-${{ github.event_name == 'schedule' && 'auditoria-semanal' || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  auditoria-dependencias:
+    name: Auditoria de dependências
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar inventário das versões utilizadas pelos apps
+        run: node --test testes/dependencias-runtime.test.cjs
+      - name: Auditar dependências dos testes (lockfile)
+        working-directory: testes
+        run: npm audit --package-lock-only --audit-level=high --ignore-scripts
+      - name: Auditar versões utilizadas de PDF.js e Supabase
+        if: always() && !cancelled()
+        run: node ferramentas/auditar-dependencias.cjs
   testes:
+    # Na rotina semanal, auditar sem instalar Chromium ou repetir a suíte longa.
+    if: github.event_name != 'schedule'
     name: Playwright + Chromium
     runs-on: ubuntu-latest
     timeout-minutes: 60
