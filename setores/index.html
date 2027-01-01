@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V450</title>
+<title>Escala de Setores — V451</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V451 [ChatGPT] — SEGURANÇA DO PDF: atualiza o leitor Moavi PDF.js para 6.2.108, corrigindo a vulnerabilidade CVE-2026-16633, e mantém desativada a execução de scripts do PDF. O motor 5×2 e a escala permanecem iguais.
 V450 [ChatGPT] — 5×2 ESTRITO: máximo de cinco dias trabalhados consecutivos, inclusive na virada de semana e mês. Desativa 6+3 em novas escalas; mantém duas folgas semanais e escolhas protegidas. Prioriza menos domingos escalados no mês, após cobertura e elegibilidade.
 V449 [ChatGPT] — IMPRESSÃO DE VÁRIOS CARGOS: marque todos, um ou vários cargos, incluindo Liderança; imprime somente os marcados e soma suas folgas, sem alterar a escala. Cancela impressão se a escala ou a seleção mudar durante a preparação.
 V448 [ChatGPT] — REAUDITORIA: corrige compensações sem origem, repouso em afastamento parcial e cobertura dos cargos e horários. Protege a sessão, importação e exportação; editor mais rápido e acessível; impressão mensal por cargo ou liderança.
@@ -3307,7 +3308,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V450 · 5×2 estrito</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V451 · segurança do PDF</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">

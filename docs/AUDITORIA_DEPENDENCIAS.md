@@ -1,6 +1,6 @@
 # Corregedoria — auditoria de dependências
 
-Esta rotina técnica não altera Setores V450, Encarregados V237, PWA, Qwen, dados ou regra de negócio. Não gera nova versão de app.
+A auditoria semanal é uma rotina técnica. A primeira execução detectou a CVE-2026-16633 no PDF.js 5.6.205 utilizado pelo Setores V450. A proposta V451 atualiza biblioteca e worker para 6.2.108; Encarregados V237, Qwen, dados e regras de escala permanecem inalterados.
 
 - Em PRs e pushes para main, o workflow Testes roda a suíte já existente e a auditoria de dependências, em jobs independentes.
 - O mesmo workflow executa uma rotina toda segunda às 07h37 UTC. Nessa execução, somente o job de auditoria roda.
@@ -20,6 +20,6 @@ A auditoria runtime completa roda com `node ferramentas/auditar-dependencias.cjs
 
 ## Limites
 
-A versão declarada é auditada contra os avisos do registry npm; dependências transitivas do lock temporário são resolvidas agora e podem não corresponder à composição histórica exata dos bundles. Isso não substitui SBOM completo, verificação de integridade de CDN, revisão de Edge Functions, ação sobre um alerta ou testes no app. A auditoria não afirma inexistência de vulnerabilidades. O inventário inicial é PDF.js 5.6.205 e Supabase JS 2.58.0, sem alteração de versões. O precache de Setores já valida SHA-256 em seus testes próprios.
+A versão declarada é auditada contra os avisos do registry npm; dependências transitivas do lock temporário são resolvidas agora e podem não corresponder à composição histórica exata dos bundles. Isso não substitui SBOM completo, verificação de integridade de CDN, revisão de Edge Functions, ação sobre um alerta ou testes no app. A auditoria não afirma inexistência de vulnerabilidades. O inventário inicial detectou PDF.js 5.6.205 e Supabase JS 2.58.0. A versão 6.2.108 do PDF.js é a primeira corrigida indicada pelo fornecedor: https://github.com/mozilla/pdf.js/security/advisories/GHSA-hq66-cqwq-w95j. O pacote npm oficial desta versão tem integridade SHA-512 `sha512-YxFb+SQcodN2rnX9Tn3dHYlqfb7NjlzzfONPpJd+AKoKtUjEdevTfbC07d5TcczzOK6261auRkP/M8OBHs9vFQ==`; foram usados os dois arquivos `legacy/build/` assim como na versão anterior. O leitor Moavi continua com isEvalSupported desativado e define enableScripting como falso. A V451 regenera o manifesto e cache PWA. Supabase JS permanece em 2.58.0. O precache de Setores já valida SHA-256 em seus testes próprios.
 
 — ChatGPT
