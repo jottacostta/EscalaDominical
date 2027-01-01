@@ -52,6 +52,7 @@ As versões antigas ficam na pasta [`versoes_anteriores/`](versoes_anteriores/).
 - **17/10/2026** — Iniciada documentação em seis pilares: PRD, TRD, fluxos, Design System, modelo de dados e plano. Os documentos registram lacunas a validar; não alteram o comportamento nem as versões dos aplicativos. — *ChatGPT*
 
 ## Escala de Setores
+- **V452** — Assinatura institucional JCSOLUTIONS (PNG transparente), na tela inicial e no menu, sem mudar o motor. Cache offline atualizado. — *ChatGPT*
 - **V426** — Corrige a adição de pessoa além da meta no Por cargo; mantém os horários explícitos por função, protege confirmados e procura cobertura de abertura/fechamento dentro das vagas configuradas. Cinco regressões focadas e diagnóstico do salvamento fictício; CI integral pendente. — *ChatGPT*
 - **V413** — Confere o total de folgas quando o primeiro domingo está no mês atual; mostra as folgas da virada no Resumo sem reescrever o mês anterior. — *ChatGPT*
 - **V412** — Em Editar equipe, a opção sem folga fixa agora se chama “Motor escolhe”, sem alterar dados ou regras. — *ChatGPT*
@@ -283,6 +284,7 @@ As versões antigas ficam na pasta [`versoes_anteriores/`](versoes_anteriores/).
 - **V127** — correções: erro do motor 50% (inicioUnidade), alvo com liderança, virada de ano, histórico por matrícula/nome, sessão salva restaurada, sugestão de liderança 2×1, impressão/PDF, feriados extras.
 
 ## Escala 2×1 de Encarregados
+- **V238** — Assinatura institucional JCSOLUTIONS (PNG transparente), na tela inicial e no menu, sem mudar as regras. Cache offline atualizado. — *ChatGPT*
 - **V236** — 📅 5×2 OBRIGATÓRIO A PARTIR DE 14/12/2026 (decisão da empresa): mesma mudança da Escala de Setores V363 — o corte obrigatório do 6×1 para o 5×2 foi adiantado de 16/12 para **14/12/2026** (6×1 até 13/12; 5×2 a partir de 14/12), antes da vigência da EC 141 (16/12/2026); 14/12 é segunda-feira, então o corte cai na virada da semana. Só datas de corte + textos; motor/auditoria/geração/histórico inalterados. Empilhado sobre o **V235** (aviso "6×1 só com CCT"), que continua valendo e pode aparecer em dezembro/2026 (mês misto). Testes atualizados. — *Claude*
 - **V227** — 📅 5×2: SUGESTÃO DA 2ª FOLGA — NÃO CASA FOLGAS SEGUIDAS E ESPALHA (pedido do Gerente, igual à Escala de Setores V360): no "🪄 Sugerir" da 2ª folga fixa (5×2), a 2ª folga **nunca** cai no dia **vizinho** da 1ª (ex.: 1ª segunda + 2ª terça é proibido), para não deixar duas folgas seguidas de DSR; e as 2ªs folgas espalham pelos dias (seg–sáb), uma por dia — como o Encarregados não tem setor, espalha entre **todos os encarregados**, só dobrando quando há mais gente que dias. O dia preferido aprendido só é usado se não for vizinho da 1ª e o dia ainda não estiver ocupado. Mexe só na sugestão; motor e geração não mudam. — *Claude*
 - **V226 [ChatGPT] — REVALIDAÇÃO DAS FOLGAS HERDADAS:** revalida compensações salvas ao recuperar a escala; datas bloqueadas ficam desabilitadas no seletor; remoção de folga atualiza a prévia. — *ChatGPT*

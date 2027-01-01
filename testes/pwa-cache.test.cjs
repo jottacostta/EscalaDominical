@@ -181,3 +181,14 @@ test('PWA: caches isolados, pacote offline íntegro e nenhuma resposta privada p
   assert.ok(!(await nova.evaluate(()=>caches.keys())).includes(installed.setores));
  }finally{await browser.close();await new Promise(r=>servidor.close(r));}
 });
+
+test('identidade JCSOLUTIONS: PNG aprovado, presente nos dois apps e na central',()=>{
+ const root=path.join(__dirname,'..'), nome='jcsolutions-logo-transparent.png';
+ const esperado='d841f29a8fb933d9680c383f487c6e862822953ce55f735467e34071ef142ae4';
+ for(const dir of ['', 'setores', 'encarregados']){
+   assert.equal(sha(fs.readFileSync(path.join(root,dir,nome))),esperado,dir);
+   const html=fs.readFileSync(path.join(root,dir,'index.html'),'utf8');
+   assert.ok(html.includes('src="./'+nome+'" alt="JCSOLUTIONS"'),dir);
+   if(dir)assert.ok(fs.readFileSync(path.join(root,dir,'sw.js'),'utf8').includes('./'+nome),dir);
+ }
+});

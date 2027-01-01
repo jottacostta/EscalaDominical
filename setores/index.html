@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V451</title>
+<title>Escala de Setores — V452</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V452 [ChatGPT] — IDENTIDADE JCSOLUTIONS: assinatura institucional com fundo transparente, preservando o produto e as regras.
 V451 [ChatGPT] — SEGURANÇA DO PDF: atualiza o leitor Moavi PDF.js para 6.2.108, corrigindo a vulnerabilidade CVE-2026-16633, e mantém desativada a execução de scripts do PDF. O motor 5×2 e a escala permanecem iguais.
 V450 [ChatGPT] — 5×2 ESTRITO: máximo de cinco dias trabalhados consecutivos, inclusive na virada de semana e mês. Desativa 6+3 em novas escalas; mantém duas folgas semanais e escolhas protegidas. Prioriza menos domingos escalados no mês, após cobertura e elegibilidade.
 V449 [ChatGPT] — IMPRESSÃO DE VÁRIOS CARGOS: marque todos, um ou vários cargos, incluindo Liderança; imprime somente os marcados e soma suas folgas, sem alterar a escala. Cancela impressão se a escala ou a seleção mudar durante a preparação.
@@ -3209,6 +3210,11 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
 #tabelaEscala th.fer,#previaTabelaFolgas th.fer,
 #tabelaEscala td.moavi-fer-trab,#previaTabelaFolgas td.moavi-fer-trab{background:#FFCC00!important;color:#111!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 </style>
+<style id="jcsolutions-brand">
+.jcsolutions-signature{display:flex;align-items:center;justify-content:center;padding:6px 10px;margin:12px auto;color:#17223a;background:#fff;border-radius:12px;width:fit-content;max-width:100%}
+.jcsolutions-signature img{display:block;width:100px;height:100px;object-fit:contain}
+@media print{.jcsolutions-signature{display:none!important}}
+</style>
 </head>
 <body>
 <script>
@@ -3260,7 +3266,8 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
     <button type="button" class="erp-btn" id="btnFonteBaseHome" style="margin-left:8px">📍 Local da planilha <small id="fonteMiniHome" style="font-weight:600;opacity:.85"></small></button>
     <button type="button" class="erp-btn" id="btnAtualizarPaginaHome" style="margin-left:8px">🔄 Atualizar página</button>
     </div></div>
-  <section id="homeComece" class="comece" hidden>
+  <div class="jcsolutions-signature"><img src="./jcsolutions-logo-transparent.png" alt="JCSOLUTIONS" width="100" height="100"></div>
+<section id="homeComece" class="comece" hidden>
     <h2>👋 Bem-vindo! Por onde começar?</h2>
     <ol class="comece-passos">
       <li><span class="n">1</span><div><b>Atualize os funcionários</b><small>Toque em “Importar funcionários” e escolha a planilha que o RH enviou. Só precisa repetir quando o RH mandar uma planilha nova.</small><button type="button" class="btn" id="comeceImportar">📥 Importar funcionários</button></div></li>
@@ -3308,7 +3315,8 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <hr>
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V451 · segurança do PDF</div>
+<div class="jcsolutions-signature"><img src="./jcsolutions-logo-transparent.png" alt="JCSOLUTIONS" width="100" height="100"></div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V452 · identidade JCSOLUTIONS</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
