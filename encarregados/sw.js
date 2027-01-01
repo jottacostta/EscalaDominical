@@ -1,7 +1,7 @@
 // PWA: pacote estático completo por versão; rede primeiro, cache íntegro offline.
-const CACHE='escala-encarregados-v2';
+const CACHE='escala-encarregados-v238';
 const ANTIGOS=/^escala-encarregados-v\d+$/;
-const ASSETS=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png'];
+const ASSETS=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./jcsolutions-logo-transparent.png'];
 const arquivos=new Set(ASSETS.map(a=>new URL(a,self.registration.scope).href));
 const documento=new URL('./index.html',self.registration.scope).href;
 const raiz=new URL('./',self.registration.scope).href;

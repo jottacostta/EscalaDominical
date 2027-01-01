@@ -13,10 +13,11 @@
 <meta name="apple-mobile-web-app-title" content="Encarregados">
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <!-- V82: correção da validação de navegação; usa o estado global real `equipe`, não `window.equipe`. -->
-<title>Escala 2×1 — Encarregados V237</title>
+<title>Escala 2×1 — Encarregados V238</title>
 <!-- V129: V128 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original. -->
 <!-- V130: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- HISTÓRICO DE VERSÕES
+V238 [ChatGPT] — IDENTIDADE JCSOLUTIONS: assinatura institucional com fundo transparente, preservando o produto e as regras.
 V237 [Claude] — ☁️ BACKUP E SINCRONIZAÇÃO DO HISTÓRICO NA NUVEM (opcional, offline-first): mesma camada da Escala de Setores (V364). Com login (⋮ → Conta e sincronização), os meses do histórico sobem para um backend Supabase e podem ser abertos em outro aparelho. O app segue 100% igual offline e sem login — o supabase-js só é baixado sob demanda. Ao "Guardar histórico do mês", o mês entra numa fila que sincroniza quando há internet (RPC idempotente salvar_escala; RLS por loja). Motor, geração, auditoria e histórico em JSON não mudam.
 V236 [Claude] — 📅 5×2 OBRIGATÓRIO A PARTIR DE 14/12/2026 (decisão da empresa): o corte obrigatório do 6×1 para o 5×2 passou de 16/12 para 14/12/2026 — 6×1 até 13/12, 5×2 a partir de 14/12. A empresa adotou o 5×2 antes da vigência da EC 141 (16/12/2026); como 14/12 é uma segunda-feira, o corte alinha com a virada da semana (não parte semana no meio). Só mudam as datas de corte (const CORTE no escalaMotor, no motor5x2 e no v322ModeloEscala) e os textos da tela e do Gabriel; motor, auditoria, geração e histórico não mudam. O aviso "6×1 só com CCT" (V235) continua valendo e pode aparecer em dezembro/2026 (mês misto). Testes de corte atualizados.
 V235 [Claude] — ⚠️ 6×1 SÓ COM CCT NA VIGÊNCIA DA EC 141 (aviso de conformidade — Portaria MTE 2.041/2026): quando o mês já está no 5×2 (a partir de 16/12/2026) e a caixa "Desativar a 2ª folga" (6×1, 1 folga por semana) está MARCADA SEM a "Compensação mensal (somente com CCT)", o quadro "📅 Folgas do 5×2" passa a mostrar um aviso de que, na vigência da EC 141, 1 folga por semana só vale sob regime compensatório autorizado por CCT — orientando a marcar a CCT (se houver convenção) ou voltar ao 5×2 (2 folgas). É só aviso na tela: não bloqueia a geração e não muda o motor. Antes de 16/12/2026 (6×1 ainda vigente) o aviso não aparece. Novo elemento #v194Aviso6x1Cct no renderStatus do motor 5×2. Desenvolvido com TDD (teste testarAviso6x1Cct). Só o Encarregados. NOTA PARA O MANUS: a conferência QUANTITATIVA do piso mensal de folgas (⌈dias×2÷7⌉) com a CCT ligada continua pendente — depende de o motor modelar/distribuir os 2 repousos semanais; o núcleo window.v362Compensatorio (V231) calcula e confere, mas o app ainda não produz os repousos nesse formato (medição: 4–6 repousos/mês numa escala 5×2, abaixo do mínimo 9). Essa é a próxima etapa de motor.
@@ -2176,6 +2177,11 @@ table.v196-tab td.v196-trab{color:var(--muted,#64748b)}
 #previaTabelaFolgas td.pv-click::after{content:"✎";position:absolute;top:0;right:1px;font-size:8px;line-height:1;opacity:.4}
 #previaTabelaFolgas td.pv-click:hover,#previaTabelaFolgas td.pv-click:active{outline:2px solid var(--brand,#2563eb);outline-offset:-2px}
 </style>
+<style id="jcsolutions-brand">
+.jcsolutions-signature{display:flex;align-items:center;justify-content:center;padding:6px 10px;margin:12px auto;color:#17223a;background:#fff;border-radius:12px;width:fit-content;max-width:100%}
+.jcsolutions-signature img{display:block;width:100px;height:100px;object-fit:contain}
+@media print{.jcsolutions-signature{display:none!important}}
+</style>
 </head>
 <body class="em-inicio">
 
@@ -2230,7 +2236,8 @@ table.v196-tab td.v196-trab{color:var(--muted,#64748b)}
 <button type="button" role="menuitem" data-action="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
 <hr/>
 <button data-action="reset" role="menuitem" type="button"><span class="mi">🔄</span> Recomeçar do zero</button>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V237 · Backup e sincronização do histórico na nuvem (opcional; offline continua igual)</div>
+<div class="jcsolutions-signature"><img src="./jcsolutions-logo-transparent.png" alt="JCSOLUTIONS" width="100" height="100"></div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V238 · identidade JCSOLUTIONS</div>
 </nav>
 
 <div aria-label="Etapas da escala" class="stepper" role="tablist">
@@ -2278,6 +2285,7 @@ table.v196-tab td.v196-trab{color:var(--muted,#64748b)}
 <p class="in-nota" id="inAtNota" hidden>Planilha, <span class="so-celular">WhatsApp, </span>impressão ficam disponíveis depois de gerar a escala.</p>
 </section>
 </div></div>
+<div class="jcsolutions-signature"><img src="./jcsolutions-logo-transparent.png" alt="JCSOLUTIONS" width="100" height="100"></div>
 <p class="in-rodape" id="inRodape"></p>
 </section>
 <section class="card step-panel" id="feriasCard" data-panel-id="ferias">
