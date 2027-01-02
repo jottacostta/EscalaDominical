@@ -52,6 +52,8 @@ As versões antigas ficam na pasta [`versoes_anteriores/`](versoes_anteriores/).
 - **17/10/2026** — Iniciada documentação em seis pilares: PRD, TRD, fluxos, Design System, modelo de dados e plano. Os documentos registram lacunas a validar; não alteram o comportamento nem as versões dos aplicativos. — *ChatGPT*
 
 ## Escala de Setores
+- **V455** — Na escala importada da Moavi, os **nomes ficam na mesma posição do PDF** (tabela, prévia, impressão e Excel), para facilitar a conferência (pedido do Gerente). Com mais de um PDF, vale a ordem do mês aberto. Quem está só na FPRE815 fica no fim. A ordem por cargo e nome continua nas escalas geradas no Gabriel. — *Claude*
+- **V454** — A marca **JCSOLUTIONS** saiu do meio da tela inicial e foi para o rodapé, abaixo dos setores (pedido do Gerente). Sem mudança no motor ou nos dados. — *Claude*
 - **V453** — **Moavi fiel ao PDF** (pedido do Gerente): a escala importada entra no Gabriel igual ao PDF, dia por dia, e só **Otimizar folgas** redistribui e equilibra. **Gerar escala** não mexe mais na escala importada. A janela de importação tem um só caminho, **Abrir na tabela mensal**: saiu "Gerar proposta 1×1", com a comparação de cobertura, o CSV e a impressão da proposta. O que mudou depois de otimizar continua em **Ver alterações para Moavi**. — *Claude*
 - **V452** — Assinatura institucional JCSOLUTIONS (PNG transparente), na tela inicial e no menu, sem mudar o motor. Cache offline atualizado. — *ChatGPT*
 - **V426** — Corrige a adição de pessoa além da meta no Por cargo; mantém os horários explícitos por função, protege confirmados e procura cobertura de abertura/fechamento dentro das vagas configuradas. Cinco regressões focadas e diagnóstico do salvamento fictício; CI integral pendente. — *ChatGPT*

@@ -130,7 +130,9 @@ export function combinarMoavi(arquivos){
   }
  }
  const cel=(p,data)=>p.celulas.get(data)||{data,tipo:'INDEFINIDA'};
- const equipe=[...pessoas.values()].filter(p=>datas.some(d=>p.celulas.has(d))).map(p=>({matricula:p.matricula,nome:p.nome,grupo:p.grupo,celulas:datas.map(d=>cel(p,d)),contextoAnterior:datasContexto.map(d=>cel(p,d))}));
+ // V455: posição dos nomes igual à do PDF do mês aberto; quem só está no PDF anterior fica depois.
+ const ordem=new Set([...arquivos].sort((a,b)=>b.inicio.localeCompare(a.inicio)).flatMap(a=>a.pessoas.map(p=>normalizarMatricula(p.matricula))));
+ const equipe=[...ordem].map(k=>pessoas.get(k)).filter(p=>datas.some(d=>p.celulas.has(d))).map(p=>({matricula:p.matricula,nome:p.nome,grupo:p.grupo,celulas:datas.map(d=>cel(p,d)),contextoAnterior:datasContexto.map(d=>cel(p,d))}));
  const herdados=datas.filter(d=>Number(d.slice(8))<=7&&new Date(d+'T12:00:00Z').getUTCDay()===0&&arquivos.some(a=>a.inicio<mes+'-01'&&a.datas.includes(d)));
  return {filial,inicio,fim,datas,datasContexto,domingosHerdados:herdados,pessoas:equipe,problemas};
 }
