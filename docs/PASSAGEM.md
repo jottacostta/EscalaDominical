@@ -42,6 +42,7 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 
 ## 1. Estado atual
 
+- **V453 (proposta):** a importação da Moavi copia o PDF; só **Otimizar folgas** redistribui a escala importada. **Gerar escala** não a altera. Detalhes no Diário.
 - **V450 (proposta):** limite de cinco dias consecutivos no Setores inclusive na virada de semana e mês; 6+3 desativado e auditoria exige correção antes de aprovar. Preserva a escala anterior e a V449 de impressão múltipla; prioriza a menor carga de domingos do mês entre candidatos elegíveis, com histórico para desempate.
 
 - **V427 / PR #244 (candidata):** cobertura de domingo considera a disponibilidade de quem pode entrar até 07h; mantém preferência pelas 06h, vagas por cargo e escolhas confirmadas. V426 é a versão em produção; publicação da V427 autorizada após todos os checks verdes.
@@ -49,7 +50,7 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 
 | App | Versão atual (arquivo na raiz) | Link fixo |
 |---|---|---|
-| Escala de Setores | `Escala_de_Setores_V452.html` | `setores/index.html` (cópia idêntica) |
+| Escala de Setores | `Escala_de_Setores_V453.html` | `setores/index.html` (cópia idêntica) |
 | Escala 2×1 de Encarregados | `Escala_2x1_encarregados_V238.html` | `encarregados/index.html` (cópia idêntica) |
 
 - **Testes no GitHub:** `.github/workflows/testes.yml` roda a suíte rápida (inclui 50 diálogos/250 turnos por app, com classificação de intenção interna/externa/ambígua/desconhecida), a completa de 12 meses e a bateria exploratória Gabriel de **100 perguntas (50 por app)** via `npm run test:gabriel-100`. O relatório ativo é `testes/relatorio-gabriel-100.json`; `testes/relatorio-gabriel-500.json` é histórico e não representa a bateria atual. Em cada PR, push no `main` e execução manual, o workflow mantém um único job com timeout de 60 minutos e cancelamento de execução obsoleta; após instalar o Playwright, as três etapas continuam mesmo se uma reprovar, para preservar o diagnóstico e o relatório. O resultado aparece na aba **Checks** do PR.
@@ -60,7 +61,7 @@ O teste automático (`testes/rodar.js`) confere se este arquivo cita a versão a
 - **PR #88 (Manus):** Setores V279 / Encarregados V187, bateria de diálogos e separação de intenções do Gabriel; mesclada em 18/10/2026 no merge commit `8f1e2fb`; o branch `chatgpt/gabriel-responde-versao` foi mantido.
 - **Conversa nova?** Comece por [`docs/INICIO_NOVA_CONVERSA.txt`](INICIO_NOVA_CONVERSA.txt): regras de continuidade e a mensagem para colar.
 - **Branches antigos do ChatGPT** (todos já incorporados ao `main` ou com PR fechado): `chatgpt/teste-integracao`, `chatgpt/propostas-*`, `chatgpt/setores-filtro-escala-manual`, `chatgpt/setores-v231-…`, `chatgpt/setores-v232-…`, `chatgpt/sugestoes-escala-manual` e os dois `chatgpt/setores-v233-…`. **Não use nenhum deles.** O Claude não consegue apagar branches deste ambiente; o dono pode apagá-los no GitHub (aba **Branches** → 🗑️).
-- **Próximo número de versão:** Setores **V453**, Encarregados **V239**.
+- **Próximo número de versão:** Setores **V454**, Encarregados **V239**.
 - **Política automática atual:** no Setores, gerar/recalcular usa só 5×2; 6×1 é histórico. Semana segunda–domingo, duas folgas totais: domingo trabalhado = duas de segunda a sábado; domingo de folga = uma de segunda a sábado. Uma fixa opcional permanece; o motor escolhe as demais. Seis dias consecutivos na virada só com aviso e fixa preservada; sete são rejeitados. Encarregados mantém política própria.
 - **Plano legal e de execução:** [`docs/PLANO_5x2.md`](PLANO_5x2.md) foi copiado da PR #96 para esta branch. Ele organiza o diagnóstico, o motor 5×2, os avisos de transição, a homologação e o go-live antes de 16/12/2026.
 - **Documentação em seis pilares:** PRD, TRD, fluxos, Design System, modelo de dados e plano foram iniciados na PR #82 (`chatgpt/documentacao-seis-pilares`). São mapas iniciais; as lacunas precisam ser verificadas contra o código, os testes e as decisões do gerente.
@@ -200,6 +201,7 @@ As camadas mais novas ficam por último e podem "embrulhar" funções antigas: g
 
 ## 4. Armadilhas — atualização V426
 
+- **Escala importada da Moavi (V453):** nenhum caminho automático pode redistribuir. Muita coisa clica em `#btnGerar` (barra de baixo, menu, atalho, passos 3 e 4); até a V452 isso chamava o otimizador sem o usuário pedir. Só `#btnOtimizarFolgas` chama `otimizarImportado(h)`.
 - V425: escolher primeiro um fechador habitual não escalado podia elevar de 7 a 8 operadores no Por cargo; além disso o mapa `horariosMinimos` podia sobrescrever os slots configurados na V267. Prefira quem já está escalado e, se necessário, substitua dentro do cargo e das vagas elegíveis; valide a atribuição projetada antes de mexer na equipe.
 
 - Não confundir descanso projetado do mês anterior com descanso já realizado na semana atual. Auditar e renderizar o plano aprovado; não remover dados históricos nem contar uma terceira folga.
@@ -207,6 +209,13 @@ As camadas mais novas ficam por último e podem "embrulhar" funções antigas: g
 - A main V407 já continha um trecho truncado literalmente neste documento. Preservamos o texto disponível e registramos a recuperação do trecho perdido como pendência, sem inventar informações.
 
 ## 5. Diário — entradas recentes
+
+### 2027-01-02 — Setores V453 — Moavi entra igual ao PDF — Claude
+- **O que mudou e por quê:** o Gerente pediu que o Gabriel reproduza fielmente a escala da Moavi e só redistribua ao tocar em **Otimizar folgas**. A leitura já copiava certo; dois botões mudavam a escala: "Gerar proposta 1×1" (abria a escala já otimizada) e "Gerar escala" (chamava o otimizador, decisão da V443, agora substituída).
+- **Onde no código:** bloco V437 de `setores/index.html`: `v437AbrirMoavi(dados,opcoes,origem,setor)` perdeu o parâmetro `proposta`; a troca de `gerarSetores`/`gerarSetoresCore` só redesenha, avisa e confere. Em `setores/moavi/interface.mjs` saíram a prévia da proposta, o CSV e a impressão dela. Motor, leitor e `worker.mjs` não mudaram.
+- **Testes:** teste "V453" em `testes/moavi-importacao.test.cjs` compara cada pessoa e dia com o PDF fictício ao importar, depois de Gerar escala e depois de reabrir; falhava antes. `rodar.js` verde antes e depois. Não testado com PDF real.
+- **Decisão do Gerente:** na tabela, os dias úteis trabalhados continuam em branco (regra da V443); o horário do PDF fica guardado e aparece ao tocar no dia.
+- **Para continuar:** o Manual da Escala de Setores (V343) é anterior à importação da Moavi; falta incluir esse assunto.
 
 ### 2027-01-01 — Setores V452 / Encarregados V238 — ChatGPT
 - Assinatura institucional JCSOLUTIONS em ambos os aplicativos e na Central, com PNG transparente aprovado. Não altera motores, histórico, nuvem ou dados.

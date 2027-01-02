@@ -42,7 +42,7 @@ function servir(){return new Promise(resolve=>{
  if(!f.startsWith(raiz+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);res.end();return;}
  const types={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json'};res.setHeader('Content-Type',types[path.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(res);
  });s.listen(0,'127.0.0.1',()=>resolve(s));});}
-test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria proposta em cópia sem rede externa',async()=>{
+test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e só mexe na escala ao abrir, sem rede externa',async()=>{
  const server=await servir(),url='http://127.0.0.1:'+server.address().port,b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
  try{
   const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -76,27 +76,20 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await dlg.getByText(/9 matrículas ·/).waitFor({timeout:25000});
   assert.match(await dlg.locator('.moavi-msg').innerText(),/1 pessoa protegida/);
   assert.ok(await dlg.getByText('AF · fora da operação',{exact:true}).isVisible());
-  assert.ok(await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).isVisible());
+  // V453: a importação tem um só caminho; a redistribuição fica em Otimizar folgas.
+  assert.ok(await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).isVisible());
   assert.equal(await dlg.getByLabel('Proteção de 20/01').inputValue(),'feriado');
   assert.equal(await dlg.getByLabel('Proteção de 24/01').inputValue(),'balanco');
-  await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).click();
-  await dlg.getByText('Tabela proposta completa',{exact:true}).waitFor({timeout:30000});
-  assert.match(await dlg.locator('.moavi-msg').innerText(),/Proposta calculada com pendências/);
-  assert.ok(await dlg.getByRole('columnheader',{name:'Intermediário proposta'}).isVisible());
-  assert.ok(await dlg.getByRole('heading',{name:'Pendências da auditoria'}).isVisible());
-  assert.ok((await dlg.locator('section').allInnerTexts().then(xs=>xs.some(x=>x.includes('Intermediário')))));
-  const dias=await dlg.getByRole('heading',{name:'4. Alterações para replicar na Moavi'}).locator('xpath=following-sibling::div[1]').locator('tbody tr td:nth-child(4)').allTextContents();
-  assert.ok(dias.length>0&&!dias.includes('20/01')&&!dias.includes('24/01'));
-  // Força o tick tardio de persistência, ainda com a proposta aberta.
+  // Força o tick tardio de persistência, ainda com a importação aberta.
   // Não pode normalizar uma competência incompleta nem tocar a escala.
   const estados=await p.evaluate(()=>{
     const antesSync=JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado]);
     window.v246Balancos.sync();
     return {inicial:JSON.parse(window.antesMoavi),antesSync:JSON.parse(antesSync),depoisSync:JSON.parse(JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado]))};
   });
-  assert.deepEqual(estados.antesSync,estados.inicial,'A proposta não altera equipe, domingos ou feriados');
+  assert.deepEqual(estados.antesSync,estados.inicial,'Ler o PDF não altera equipe, domingos ou feriados');
   assert.deepEqual(estados.depoisSync,estados.inicial,'A sincronização tardia não altera a escala completa');
-  assert.deepEqual(externo,[],'Nenhuma requisição externa durante importação e proposta');
+  assert.deepEqual(externo,[],'Nenhuma requisição externa durante a importação');
   // O PWA instala os módulos de PDF e o worker localmente para acesso offline.
   // A cópia só é considerada pronta depois da ativação do pacote completo.
   await p.waitForFunction(async()=>{const reg=await navigator.serviceWorker.getRegistration();return reg?.active?.state==='activated'&&!!(await caches.match(location.origin+'/setores/moavi/vendor/pdf.worker.min.mjs'))&&!!(await caches.match(location.origin+'/setores/moavi/interface.mjs'));},{},{timeout:15000});
@@ -113,18 +106,16 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   await dlg.getByRole('button',{name:/Limpar arquivos/}).click();
   await input.setInputFiles([pdf('a.pdf',pdfFixture([0,1,2,3,4])),pdf('b.pdf',pdfFixture([4,5,6,7,8],'0006'))]);
   await dlg.getByRole('button',{name:/Ler PDFs/}).click();await dlg.getByText(/mesma filial e período/).waitFor({timeout:20000});
-  assert.equal(await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).count(),0);
+  assert.equal(await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).count(),0);
   await dlg.getByRole('button',{name:/Limpar arquivos/}).click();
   await input.setInputFiles([pdf('a.pdf',pdfFixture([0,1,2,3,4])),pdf('b.pdf',pdfFixture([4,5,6,7,8],'0005',true))]);
   await dlg.getByRole('button',{name:/Ler PDFs/}).click();await dlg.getByText(/Matrícula repetida com informações divergentes/).waitFor({timeout:20000});
-  assert.equal(await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).count(),0);
+  assert.equal(await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).count(),0);
   await dlg.getByRole('button',{name:/Limpar arquivos/}).click();
   await input.setInputFiles([pdf('novo.pdf',pdfFixture([0,1,2,3,4,5,6,7,8,10]))]);
   await dlg.getByRole('button',{name:/Ler PDFs/}).click();
   await dlg.getByLabel('Cargo 1010').fill('Repositor');
-  await dlg.getByRole('button',{name:/Gerar proposta 1×1/}).click();
-  await dlg.getByText('Tabela proposta completa',{exact:true}).waitFor({timeout:30000});
-  assert.ok(await dlg.getByRole('heading',{name:'Afastados (AF): somente na FPRE815'}).isVisible());
+  assert.ok(await dlg.getByText('AF · fora da operação',{exact:true}).isVisible());
   assert.equal(await p.evaluate(()=>JSON.stringify([equipe,trabalhoDomingo,trabalhoFeriado])===window.antesMoavi),true);
   // V437: carrega o PDF original no projeto do setor e edita a própria tabela, sem regenerar.
   await dlg.getByRole('button',{name:/Limpar arquivos/}).click();
@@ -350,8 +341,8 @@ test('V434: lê arquivos múltiplos da Moavi, bloqueia divergência e cria propo
   assert.equal(await p.locator('#tabelaEscala td[data-moavi-data="2026-12-31"]').count(),0);
   const antesHistorico=JSON.stringify(h.pessoas.map(x=>x.contextoAnterior));
   const balancoOriginal=JSON.stringify(h.original.map(p=>p.celulas.find(c=>c.data==='2027-01-24')));
-  // Gerar escala também precisa ficar no motor do PDF, com o balanço intacto.
-  await p.evaluate(()=>{$('otimizarFolgasAviso').textContent='';$('btnGerar').click();});
+  // V453: só Otimizar folgas redistribui o PDF, com o balanço intacto.
+  await p.evaluate(()=>{$('otimizarFolgasAviso').textContent='';$('btnOtimizarFolgas').click();});
   await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
   h=await p.evaluate(()=>estadoFinalMes.moavi);
   assert.equal(JSON.stringify(h.pessoas.map(x=>x.contextoAnterior)),antesHistorico);
@@ -784,5 +775,64 @@ test('V447: A da Moavi é afastamento apenas naquele dia, inclusive no domingo h
   assert.equal(res.retorno,'TRABALHA');assert.equal(res.bloqueado,false);
   assert.equal(res.inapto,true);assert.ok(res.divergencias.some(x=>/restrição dominical/.test(x)));assert.ok(res.pend>0);assert.equal(res.pronta,false);
   assert.deepEqual(res.propAF,res.af);assert.equal(res.unknown,1);
+ }finally{await b.close();await new Promise(r=>server.close(r));}
+});
+
+test('V453: importar copia a escala da Moavi célula por célula; só Otimizar folgas redistribui',async()=>{
+ const server=await servir(),url='http://127.0.0.1:'+server.address().port,b=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+ try{
+  const ctx=await b.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'}),p=await ctx.newPage(),erros=[];
+  p.on('pageerror',e=>erros.push(e.message));
+  await p.route('**/*',r=>r.request().url().startsWith(url)||r.request().url().startsWith('blob:')?r.continue():r.abort());
+  await p.goto(url+'/setores/index.html');
+  await p.locator('#comeceFechar:visible').click({timeout:2500}).catch(()=>{});
+  await p.locator('[data-home-setor="Mercearia"]').evaluate(el=>el.click());
+  await p.locator('.is-abrir:visible').first().evaluate(el=>el.click());
+  await p.locator('#arquivoTxt').setInputFiles({name:'Equipe_Mercearia.txt',mimeType:'text/plain',buffer:Buffer.from(testeTXT)});
+  await p.waitForFunction(()=>equipe.length===10&&window.v246Balancos);
+  await p.evaluate(()=>{escalaSync.registrarImportacaoFPRE('05',equipe.map(f=>f.matricula));$('ano').value='2027';$('mes').value='0';$('mes').dispatchEvent(new Event('change',{bubbles:true}));window.v246Balancos.escolher(2027,0,24);});
+
+  // Gabarito calculado pela regra do PDF fictício, sem usar o leitor nem o motor do app.
+  // Pessoa 0 fica afastada em 06/01 e pessoa 1 tem compensação (CF) em 22/01.
+  const ids=[0,1,2,3,4,5,6,7,8],codigos={'0|2':'A','1|18':'CF'},gabarito={};
+  for(const i of ids)for(let k=0;k<28;k++){
+   const dow=k%7,w=Math.floor(k/7),dom=(Math.floor(i/2)+w)%2===0,a=Math.floor(i/2)%2===0;
+   const data=new Date(Date.UTC(2027,0,4+k)).toISOString().slice(0,10);
+   gabarito[(1000+i)+'|'+data]=codigos[i+'|'+k]==='A'?'AF':codigos[i+'|'+k]==='CF'?'FERIADO':i===8?'FERIAS':dow===6&&!dom||dow===1||dow===2&&dom?'FOLGA':a?'06:00-14:20':'14:00-22:20';
+  }
+  const naTela=()=>p.evaluate(()=>{
+   const rot={trab:'T',dom:'T',ftrab:'T',dsr:'FOLGA',fdom:'FOLGA',ffol:'FERIADO',ferias:'FERIAS',af:'AF'},dados={},tela={};
+   for(const x of estadoFinalMes.moavi.pessoas)for(const c of x.celulas){
+    const k=x.matricula+'|'+c.data,i=equipe.findIndex(f=>String(f.matricula)===x.matricula),[a,m,d]=c.data.split('-').map(Number);
+    dados[k]=c.tipo==='TRABALHA'?c.inicio+'-'+c.fim:c.tipo;tela[k]=rot[statusDiaSet(i,new Date(a,m-1,d))]||'?';
+   }return {dados,tela};
+  });
+  const tipos=g=>Object.fromEntries(Object.entries(g).map(([k,v])=>[k,/^\d/.test(v)?'T':v]));
+  const igualMoavi=async quando=>{const r=await naTela();assert.deepEqual(r.dados,gabarito,'dados '+quando);assert.deepEqual(r.tela,tipos(gabarito),'tela '+quando);};
+
+  await p.locator('#btnMenu').evaluate(el=>el.click());await p.locator('#menuOtimizarMoavi').evaluate(el=>el.click());
+  const dlg=p.locator('dialog.moavi-dialog');
+  await dlg.locator('input[type=file]').setInputFiles([{name:'m.pdf',mimeType:'application/pdf',buffer:pdfFixture(ids,'0005',false,'2027-01-04','2027-01-31',false,codigos)}]);
+  await dlg.getByRole('button',{name:/Ler PDFs/}).click();
+  await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).waitFor({timeout:25000});
+  assert.equal(await dlg.getByRole('button',{name:/proposta|otimizar/i}).count(),0,'a importação não oferece outra escala');
+  p.once('dialog',d=>d.accept());await dlg.getByRole('button',{name:/Abrir na tabela mensal/}).click();
+  await p.waitForFunction(()=>!!window.v437HistoricoMoavi?.()?.auditoria);
+  await igualMoavi('ao importar');
+
+  // Gerar escala (botão dos passos, menu e atalho) não pode mexer na escala importada.
+  await p.evaluate(()=>{$('otimizarFolgasAviso').textContent='';$('btnGerar').click();});
+  await p.waitForFunction(()=>$('otimizarFolgasAviso').textContent!==''&&!$('btnOtimizarFolgas').disabled);
+  await igualMoavi('depois de Gerar escala');
+  assert.match(await p.locator('#otimizarFolgasAviso').textContent(),/Otimizar folgas/);
+
+  // Guardar, abrir de novo e esperar as rotinas automáticas: continua igual.
+  await p.evaluate(()=>window.escalaSyncAdapter.restaurar(JSON.parse(JSON.stringify(window.v147MontarProjeto()))));
+  await p.waitForTimeout(1500);await igualMoavi('depois de reabrir');
+
+  await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
+  await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
+  assert.notDeepEqual((await naTela()).dados,gabarito,'Otimizar folgas redistribui');
+  assert.deepEqual(erros,[]);
  }finally{await b.close();await new Promise(r=>server.close(r));}
 });

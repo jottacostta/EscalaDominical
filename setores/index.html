@@ -13,10 +13,13 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V452</title>
+<title>Escala de Setores — V453</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V453 [Claude] — MOAVI FIEL (pedido do Gerente): a escala importada entra no Gabriel igualzinha ao PDF da Moavi, dia por dia. Só o botão
+       Otimizar folgas redistribui e equilibra. O botão Gerar escala não mexe mais na escala importada, e a janela de importação fica
+       com um só caminho: Abrir na tabela mensal (saiu Gerar proposta 1×1).
 V452 [ChatGPT] — IDENTIDADE JCSOLUTIONS: assinatura institucional com fundo transparente, preservando o produto e as regras.
 V451 [ChatGPT] — SEGURANÇA DO PDF: atualiza o leitor Moavi PDF.js para 6.2.108, corrigindo a vulnerabilidade CVE-2026-16633, e mantém desativada a execução de scripts do PDF. O motor 5×2 e a escala permanecem iguais.
 V450 [ChatGPT] — 5×2 ESTRITO: máximo de cinco dias trabalhados consecutivos, inclusive na virada de semana e mês. Desativa 6+3 em novas escalas; mantém duas folgas semanais e escolhas protegidas. Prioriza menos domingos escalados no mês, após cobertura e elegibilidade.
@@ -3316,7 +3319,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
 <div class="jcsolutions-signature"><img src="./jcsolutions-logo-transparent.png" alt="JCSOLUTIONS" width="100" height="100"></div>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V452 · identidade JCSOLUTIONS</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V453 · Moavi entra igual ao PDF; só Otimizar redistribui</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
@@ -23126,7 +23129,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
        quadro:equipe.map(f=>({...JSON.parse(JSON.stringify(f)),domingoInapto:domingoFixo(f)||estaNaoAptoDomingo(f)})),
        abertura:'07:00',fechamento:'22:00',fechamentoDomingo:finais.at(-1)||'20:20',
        horariosDomingo:horarios,feriados:fer,balancos:bal};
-   },(dados,opcoes,proposta)=>window.v437AbrirMoavi(dados,opcoes,proposta,origem,setorAntes));
+   },(dados,opcoes)=>window.v437AbrirMoavi(dados,opcoes,origem,setorAntes));
   }catch(e){console.warn('[Moavi PDF]',e);window.showToast?.('Não consegui abrir a leitura de PDF. Abra a versão instalada ou conecte-se uma vez para carregar o leitor local.','warn',true);}
   finally{btn.disabled=false;}
  });
@@ -23250,7 +23253,7 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    const pend=(auditoriaAtual(h)?.cobertura||[]).filter(x=>ds.includes(x.data));
    const rod=(auditoriaAtual(h)?.pendencias||[]).filter(x=>x.tipo==='rodizio'&&ds.includes(x.data));
 
-   const aud=auditoriaAtual(h)?'<details class="dom-card"><summary>🛡️ Conferência da escala importada · '+(pend.length||rod.length?pend.length+' domingo(s) com cobertura a revisar · '+rod.length+' pendência(s) de rodízio':'cobertura dominical conferida')+'</summary>'+(pend.length?'<ul>'+pend.map(x=>'<li>'+htmlEsc(x.data.split('-').reverse().join('/')+': '+x.faltas.join(', '))+'</li>').join('')+'</ul>':'')+(rod.length?'<ul>'+rod.map(x=>'<li>'+htmlEsc((x.nome?x.nome+' · ':'')+x.data.split('-').reverse().join('/')+': '+x.motivo)+'</li>').join('')+'</ul>':'')+'<p>Confira as demais pendências no Resumo. Gerar escala busca redistribuir sem alterar o balanço e o domingo confirmado anteriormente.</p></details>':'';
+   const aud=auditoriaAtual(h)?'<details class="dom-card"><summary>🛡️ Conferência da escala importada · '+(pend.length||rod.length?pend.length+' domingo(s) com cobertura a revisar · '+rod.length+' pendência(s) de rodízio':'cobertura dominical conferida')+'</summary>'+(pend.length?'<ul>'+pend.map(x=>'<li>'+htmlEsc(x.data.split('-').reverse().join('/')+': '+x.faltas.join(', '))+'</li>').join('')+'</ul>':'')+(rod.length?'<ul>'+rod.map(x=>'<li>'+htmlEsc((x.nome?x.nome+' · ':'')+x.data.split('-').reverse().join('/')+': '+x.motivo)+'</li>').join('')+'</ul>':'')+'<p>Confira as demais pendências no Resumo. Otimizar folgas busca redistribuir sem alterar o balanço e o domingo confirmado anteriormente.</p></details>':'';
    desenharCardsArea(area,h,'<p class="hint">Domingos da escala importada. Abra um dia e toque na situação para ajustar.</p>'+aud+ds.map(d=>cardDia(h,d,false)).join(''));
    if(mista)mista.innerHTML='';
  }
@@ -23308,10 +23311,10 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
  window.statusDiaSet=function(i,dt,...args){const h=ativo(dt.getMonth(),dt.getFullYear());if(!h)return statusAntes.call(this,i,dt,...args);const t=tipo(h,i,dt);return t==='TRABALHA'?(dt.getDay()===0?'dom':h.opcoes.feriados.includes(chaveDataLocal(dt))?'ftrab':'trab'):t==='FOLGA'?(dt.getDay()===0?'fdom':'dsr'):t==='FERIADO'?'ffol':t==='FERIAS'?'ferias':t==='AF'?'af':'sem_dado';};
  const descansoAntes=window.ehDescansoAssociado;
  window.ehDescansoAssociado=function(i,dt,...args){const h=ativo(dt.getMonth(),dt.getFullYear());return h?tipo(h,i,dt)==='FOLGA'&&dt.getDay()!==0:descansoAntes.call(this,i,dt,...args);};
- // V443: Gerar e Otimizar no histórico importado usam a mesma decisão, sem descartar o PDF.
+ // V453: Gerar não altera a escala importada; só Otimizar folgas redistribui.
  for(const nome of ['gerarSetores','gerarSetoresCore']){
    const gerarAntes=window[nome];if(typeof gerarAntes==='function')window[nome]=function(...args){
-     const h=ativo();if(h){window.v45GotoStep?.(5,false);return otimizarImportado(h);}
+     const h=ativo();if(h){window.v45GotoStep?.(5,false);render(h);$('otimizarFolgasAviso').textContent='A escala importada da Moavi não foi alterada. Para redistribuir e equilibrar, toque em Otimizar folgas.';conferir(h);return;}
      return gerarAntes.apply(this,args);
    };
  }
@@ -23368,17 +23371,16 @@ window.escalaSyncAdapter = { app:'setores', restaurar:function(p){ const restaur
    }
    folgasDaTabelaMensal={mes,ano,porDia};resumo(h);
    let botao=$('v437VerAlteracoes');if(!botao){botao=document.createElement('button');botao.type='button';botao.id='v437VerAlteracoes';botao.className='btn secondary so-tela';botao.textContent='Ver alterações para Moavi';$('otimizarFolgasArea').append(botao);botao.onclick=()=>{const atual=ativo();if(atual)comparar(atual);};}botao.hidden=false;
-   if(!manterAviso)$('otimizarFolgasAviso').textContent='Toque nos dias para ajustar. Gabriel pode redistribuir as folgas preservando férias, balanço, feriados e suas alterações manuais.';
+   if(!manterAviso)$('otimizarFolgasAviso').textContent='Toque nos dias para ajustar. Gabriel só redistribui quando você tocar em Otimizar folgas, preservando férias, balanço, feriados e suas alterações manuais.';
    desenharCardsMoavi(h);calcularCompensacoes(h);return true;
  }
  window.v437RenderMoavi=(mes,ano)=>{const h=ativo(mes,ano);if(!h){if($('v437VerAlteracoes'))$('v437VerAlteracoes').hidden=true;return false;}return render(h);};
  window.v437RenderPrevia=()=>{const h=ativo();if(!h)return false;if(!previaMoaviAtual(h))render(h);return true;}; // V439: a consulta de 1 s não recria a interface
  window.v437ExcelMoavi=(i,dt)=>{const h=ativo(dt.getMonth(),dt.getFullYear());if(!h)return null;const c=cel(h,i,dt),t=tipo(h,i,dt);return t==='TRABALHA'?(dt.getDay()===0?c.inicio+'-'+c.fim:h.opcoes.feriados.includes(chaveDataLocal(dt))?'TRAB FER.':''):t==='FOLGA'?(dt.getDay()===0?'FOLGA DOM':'DSR'):t==='FERIADO'?(c.feriadoOrigem?rotuloCompMoavi(c):'F FER'):t==='FERIAS'?'FÉRIAS':t==='AF'?'AF':'—';};
- window.v437AbrirMoavi=async function(dados,opcoes,proposta,origem,setor){
+ window.v437AbrirMoavi=async function(dados,opcoes,origem,setor){ // V453: sempre as células do PDF
    const m=await api();
    if(origem!==window.escalaSync?.importacaoFPRE?.()||setor!==$('setorSelecionado').value)throw Error('A filial ou o setor mudou. Importe de novo.');
    const h=m.criarHistorico(dados,opcoes,setor);
-   if(proposta)h.pessoas=cp(proposta);
    if(!confirm('Abrir a escala da Moavi de '+h.mes+' em '+setor+'? Isso troca a escala da tela. O histórico na nuvem não muda até você salvar.'))return false;
    window.v183SalvarSetorAtual?.();
    window.escalaSync?.desligarAutomaticoFPRE?.();
