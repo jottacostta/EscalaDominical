@@ -794,7 +794,7 @@ test('V453: importar copia a escala da Moavi célula por célula; só Otimizar f
 
   // Gabarito calculado pela regra do PDF fictício, sem usar o leitor nem o motor do app.
   // Pessoa 0 fica afastada em 06/01 e pessoa 1 tem compensação (CF) em 22/01.
-  const ids=[0,1,2,3,4,5,6,7,8],codigos={'0|2':'A','1|18':'CF'},gabarito={};
+  const ids=[4,0,8,6,2,1,7,3,5],codigos={'0|2':'A','1|18':'CF'},gabarito={};
   for(const i of ids)for(let k=0;k<28;k++){
    const dow=k%7,w=Math.floor(k/7),dom=(Math.floor(i/2)+w)%2===0,a=Math.floor(i/2)%2===0;
    const data=new Date(Date.UTC(2027,0,4+k)).toISOString().slice(0,10);
@@ -808,7 +808,11 @@ test('V453: importar copia a escala da Moavi célula por célula; só Otimizar f
    }return {dados,tela};
   });
   const tipos=g=>Object.fromEntries(Object.entries(g).map(([k,v])=>[k,/^\d/.test(v)?'T':v]));
-  const igualMoavi=async quando=>{const r=await naTela();assert.deepEqual(r.dados,gabarito,'dados '+quando);assert.deepEqual(r.tela,tipos(gabarito),'tela '+quando);};
+  // V455: nomes na mesma posição do PDF; quem está só na FPRE815 (9) fica no fim.
+  const nomes=id=>p.locator(id+' tbody tr td:first-child').allTextContents();
+  const mesmaOrdem=async quando=>{for(const id of ['#tabelaEscala','#previaTabelaFolgas'])assert.deepEqual(await nomes(id),[...ids,9].map(i=>'PESSOA FICTICIA '+i),id+' '+quando);
+   assert.deepEqual(await p.evaluate(()=>equipe.map(f=>f.nome)),[...ids,9].map(i=>'PESSOA FICTICIA '+i),'equipe (Excel) '+quando);};
+  const igualMoavi=async quando=>{await mesmaOrdem(quando);const r=await naTela();assert.deepEqual(r.dados,gabarito,'dados '+quando);assert.deepEqual(r.tela,tipos(gabarito),'tela '+quando);};
 
   await p.locator('#btnMenu').evaluate(el=>el.click());await p.locator('#menuOtimizarMoavi').evaluate(el=>el.click());
   const dlg=p.locator('dialog.moavi-dialog');
@@ -833,6 +837,15 @@ test('V453: importar copia a escala da Moavi célula por célula; só Otimizar f
   await p.locator('#btnOtimizarFolgas').evaluate(el=>el.click());
   await p.waitForFunction(()=>/ajustes aplicados/.test($('otimizarFolgasAviso').textContent));
   assert.notDeepEqual((await naTela()).dados,gabarito,'Otimizar folgas redistribui');
+  await mesmaOrdem('depois de otimizar');
   assert.deepEqual(erros,[]);
  }finally{await b.close();await new Promise(r=>server.close(r));}
+});
+
+test('V455: com mais de um PDF, a posição dos nomes segue o PDF do mês aberto',async()=>{
+ const {combinarMoavi,datasPeriodo}=await import('../setores/moavi/leitor.mjs');
+ const pdf=(inicio,fim,mats)=>{const datas=datasPeriodo(inicio,fim);return {filial:'5',inicio,fim,datas,problemas:[],pessoas:mats.map(m=>({matricula:m,nome:'Pessoa '+m,grupo:'Mercearia',celulas:datas.map(data=>({data,tipo:'FOLGA'}))}))};};
+ const dez=pdf('2026-12-07','2027-01-03',['1','2','3','9']),jan=pdf('2027-01-04','2027-01-31',['3','7','1']),janB=pdf('2027-01-04','2027-01-31',['5','2']);
+ // 9 só está no PDF anterior: fica depois de todos do mês aberto.
+ for(const lote of [[dez,jan,janB],[jan,dez,janB]])assert.deepEqual(combinarMoavi(lote).pessoas.map(p=>p.matricula),['3','7','1','5','2','9']);
 });
