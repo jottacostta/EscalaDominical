@@ -192,3 +192,11 @@ test('identidade JCSOLUTIONS: PNG aprovado, presente nos dois apps e na central'
    if(dir)assert.ok(fs.readFileSync(path.join(root,dir,'sw.js'),'utf8').includes('./'+nome),dir);
  }
 });
+
+test('V454: marca JCSOLUTIONS fica no rodapé da tela inicial, depois dos setores',()=>{
+  const html=require('node:fs').readFileSync(require('node:path').join(__dirname,'../setores/index.html'),'utf8');
+  const casa=html.slice(html.indexOf('<div class="home-setores" id="homeSetores"'),html.indexOf('id="inicioSetor"'));
+  const marca=casa.indexOf('class="jcsolutions-signature"');
+  assert.ok(marca>casa.indexOf('id="homeGrid"')&&marca>casa.indexOf('class="home-rod"'));
+  assert.equal(casa.split('class="jcsolutions-signature"').length,2,'uma só marca na tela inicial');
+});

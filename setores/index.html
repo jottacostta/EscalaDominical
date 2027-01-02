@@ -13,10 +13,11 @@
 <script>if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Escala de Setores — V453</title>
+<title>Escala de Setores — V454</title>
 <!-- V176: V175 + separação funcional de Caixa Geral e Auxiliar de Caixa Geral de equiparados a liderança nos dois fluxos: Assist de CPD e Caixa Geral = Encarregado; Aux de CPD = Subencarregado. Cargo ERP permanece original; equiparação é derivada. -->
 <!-- V177: Assistente de CPD = Encarregado; Aux. Proc. de Dados = Subencarregado. A classificação é derivada e o cargo ERP original permanece intacto. Caixa Geral continua Encarregada; Aux. Caixa Geral não é liderança. -->
 <!-- HISTÓRICO DE VERSÕES (toda alteração gera nova versão
+V454 [Claude] — MARCA NO RODAPÉ (pedido do Gerente): a marca JCSOLUTIONS saiu do meio da tela inicial e foi para o rodapé, abaixo dos setores.
 V453 [Claude] — MOAVI FIEL (pedido do Gerente): a escala importada entra no Gabriel igualzinha ao PDF da Moavi, dia por dia. Só o botão
        Otimizar folgas redistribui e equilibra. O botão Gerar escala não mexe mais na escala importada, e a janela de importação fica
        com um só caminho: Abrir na tabela mensal (saiu Gerar proposta 1×1).
@@ -3269,7 +3270,6 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
     <button type="button" class="erp-btn" id="btnFonteBaseHome" style="margin-left:8px">📍 Local da planilha <small id="fonteMiniHome" style="font-weight:600;opacity:.85"></small></button>
     <button type="button" class="erp-btn" id="btnAtualizarPaginaHome" style="margin-left:8px">🔄 Atualizar página</button>
     </div></div>
-  <div class="jcsolutions-signature"><img src="./jcsolutions-logo-transparent.png" alt="JCSOLUTIONS" width="100" height="100"></div>
 <section id="homeComece" class="comece" hidden>
     <h2>👋 Bem-vindo! Por onde começar?</h2>
     <ol class="comece-passos">
@@ -3296,6 +3296,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
     <div class="dist-bloco dist-largo" id="homeDistMapa"></div>
   </section>
   <div class="home-rod">Dica: a lista de funcionários pode ter todos os setores juntos. A escala usa só as pessoas do setor que você escolher. Para trocar de setor, toque em 🏬 no topo da tela.</div>
+  <div class="jcsolutions-signature"><img src="./jcsolutions-logo-transparent.png" alt="JCSOLUTIONS" width="100" height="100"></div>
 </div>
 
 <div class="home-setores inicio-setor" id="inicioSetor" role="dialog" aria-label="Início do setor"></div>
@@ -3319,7 +3320,7 @@ table.v292-tab-mes td.v292-comp,table.v292-tab td.v292-comp{background:#7c3aed;c
   <button type="button" role="menuitem" data-action="reset"><span class="mi">🔄</span> Recomeçar do zero</button>
 <button type="button" role="menuitem" data-v202="sobre"><span class="mi">ℹ️</span> Sobre o app</button>
 <div class="jcsolutions-signature"><img src="./jcsolutions-logo-transparent.png" alt="JCSOLUTIONS" width="100" height="100"></div>
-<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V453 · Moavi entra igual ao PDF; só Otimizar redistribui</div>
+<div class="menu-version" style="padding:8px 14px 4px;font-size:11px;color:var(--muted);text-align:right">Versão V454 · marca JCSOLUTIONS no rodapé</div>
 </nav>
 
 <div class="stepper" role="tablist" aria-label="Etapas da escala">
